@@ -180,7 +180,10 @@ def _matrix_values(spec: dict, where: str, base: Path) -> tuple[list[list[float]
         rows.setdefault(row_name, {})[col_name] = float(value)
     col_names = sorted({c for entry in rows.values() for c in entry})
     row_names = sorted(rows)
-    matrix = [[rows[r].get(c, 0.0) for c in col_names] for r in row_names]
+    missing = [(r, c) for r in row_names for c in col_names if c not in rows[r]]
+    if missing:
+        raise SpecError(f"{where}: missing matrix cells: {missing}")
+    matrix = [[rows[r][c] for c in col_names] for r in row_names]
     return matrix, {"rows": row_names, "cols": col_names}
 
 

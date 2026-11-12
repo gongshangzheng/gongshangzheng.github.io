@@ -91,6 +91,22 @@ Supported `kind` values: `line`, `bar`, `matrix`, `heatmap`. Unknown keys,
 missing data sources and out-of-set kinds exit non-zero with the offending key —
 they never render a partial figure. Multi-panel compositions stay hand-written.
 
+For `matrix` and `heatmap`, provide one long-form CSV with row names in
+`x.field`, column names in `y.field`, and numbers in `value_field`. Every
+combination of the observed rows and columns must be explicitly present:
+
+```csv
+row,col,value
+a,x,1
+a,y,0
+b,x,0
+b,y,2
+```
+
+Explicit zeros are preserved. Supplying only `a,x,1` and `b,y,2` fails with
+`missing matrix cells: [('a', 'y'), ('b', 'x')]` and writes no SVG/PNG for that
+figure. Missing observations are not zero; do not fabricate values to fill gaps.
+
 ## Symptoms and causes
 
 | Symptom | Cause | Fix |
