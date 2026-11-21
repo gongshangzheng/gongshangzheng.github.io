@@ -50,6 +50,7 @@ lib/
   toc.js                  # processHeadings, buildTocHtml, buildTocSidebar, buildTocTree
   plot-assets.js          # buildPlotAssets, injectPlotAssets — functionplot/jsxgraph 资产注入
   shortcodes/plots.js     # functionplot / jsxgraph shortcode 处理
+  slides.js               # 独立横向幻灯片构建
   media-images.js         # media/images 资源收集与转换
   utils.js                # copyDir, walkDir, writePublic
 src/
@@ -59,15 +60,17 @@ src/
     _footer.html          # 页脚 + back-to-top
   assets/media/           # 少量静态迁移保留媒体（新建媒体统一放根目录 media/）
   pages/                  # 博客源页面（*.html / *.md）
+  slides/                 # 独立幻灯片源码
 assets/
   css/
     modules/              # 全站样式模块源文件；构建时合并为 public/assets/css/hugo-theme.css
     plots.css             # functionplot / jsxgraph 样式
+    slides.css            # 幻灯片样式
   js/                     # 站点前端运行时脚本（dark-mode, search, citation, toc 等）
 public/                   # 构建输出（git deploy 目标，CI 自动生成）
 tests/
   run.js                  # 测试运行器（自动发现 tests/*.test.js）
-  *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / taxonomy-alias-redirect / toc
+  *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / slides / taxonomy-alias-redirect / toc
 ```
 
 ---
