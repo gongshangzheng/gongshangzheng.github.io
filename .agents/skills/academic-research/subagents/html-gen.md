@@ -30,45 +30,36 @@
 
 ## 图片处理（必须执行）
 
-配图优先级：用户截图 > arXiv source 原图 > arXiv/官方 HTML 原图 > 官方项目页/GitHub repo 图 > 高 DPI PDF 裁图 > mermaid/jsxgraph > 网络搜图。AI 生图完全禁止。Docling referenced 图片只用于定位，不得作为最终配图。
+配图优先级：用户截图 > arXiv source 原图 > arXiv/官方 HTML 原图 > 官方项目页/GitHub repo 图 > 高 DPI PDF 裁图 > SVG/mermaid/jsxgraph > 网络搜图。AI 生图完全禁止，低清预览截图不得作为最终配图。
 
-### 图片提取流程
+### 图片提取与制图流程
 
 1. **用户截图**：最高优先级，用户已有的截图、标注图
-2. **arXiv HTML 版本**：访问 `https://arxiv.org/html/<arxiv_id>`，获取高清矢量图
-3. **Docling PDF 提取**：从 PDF 中提取 figure（非整页截图）。禁止 docpage/dcoref
-4. **GitHub repo**：README/docs/assets/images 中的官方图
-5. **代码绘制**：mermaid/jsxgraph 用于架构图、流程图
-6. **网络搜图**：较少使用，必须本地化并标注
+2. **arXiv source / HTML 版本**：优先用 `~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv --assets-only` 或 `https://arxiv.org/html/<arxiv_id>` 提取原图
+3. **GitHub repo**：README/docs/assets/images 中的官方图
+4. **PDF 高清裁图**：`doc_intake.py crop-figures` 按 300–400 DPI 裁图
+5. **矢量与代码绘制**：全局 `~/.agents/skills/report-figures/SKILL.md`（原生 SVG / Matplotlib）、`{{< mermaid >}}`、`{{< jsxgraph >}}`
+6. **网络搜图**：通过 `~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py` 搜可靠公开图片并本地化转为 WebP
 
+### 代码与矢量绘制
 
-
-当论文原图无法直接提取时：
-- 用 `blog-images` skill 搜索论文官方项目页图、GitHub README 图
-- 从博客转载中获取论文架构图
-
-### 代码绘制（第三优先级）
-
-当代码绘制的图能比论文原图更清晰地表达核心思想时使用：
+当矢量绘制能更清晰表达架构对比、流程或函数关系时，与论文原图并列使用：
+- **精确架构图 / 多面板 / 定量图**：内联 `<svg>`、`.svg` 或 Matplotlib（遵循 `~/.agents/skills/report-figures/SKILL.md`）
 - **架构/流程图**：用 `{{< mermaid >}}` shortcode
 - **数学/函数图**：用 `{{< jsxgraph >}}` shortcode
-- 使用场景：多论文架构对比图、简化版方法流程图
 
 ### 图片规范
 
-- 复制到 `media/images/<slug>/`
-- 在 HTML 中插入关键图片（至少 3 张）
-- 每篇 `must-read-paper` 至少应有 1 张核心图片进入最终 survey；图片必须服务于方法结构、任务定义、结果对比或路线差异，而不是装饰图
-- 如果某篇 `must-read-paper` 无可用论文原图，必须使用官方项目页/仓库图，仍不可用时用 mermaid/jsxgraph 画结构图，并在 caption 中说明替代原因
+- 位图转为 `.webp` 复制到 `media/images/<slug>/`（`.svg` 同目录或内联）
+- 配图根据论证需要配置，不设固定最低张数；图注只写图片内容（出处统一列进文末 `.sources`）
 - 使用 `.photo` + `.cap` 组件：
   ```html
   <div class="photo">
-    <img src="media/images/<slug>/<filename>" alt="描述" loading="lazy">
-    <div class="cap">图 N：图片描述（来源：论文名, Fig.N / 官方项目页）</div>
+    <img src="media/images/<slug>/<filename>.webp" alt="描述" loading="lazy">
+    <div class="cap">图 N：图片内容描述</div>
   </div>
   ```
-- 优先使用 Survey 中的核心框架图
-- 图片命名：语义化文件名（如 `fig1-overview.png`）
+- 优先使用清晰的语义化文件名（如 `fig1-overview.webp`）
 
 ## 参考来源格式（必须）
 
@@ -100,9 +91,8 @@
 
 ## 引用语法
 
-引用使用 `$key$`（如 `$Hinton et al., 2015$`、`$KL Divergence$`），构建时转换为 `<cite>$key$</cite>`。
-纯数学符号（如 `$T^2$`、`$KL(p|q)$`）无空格，自动识别为行内公式，不产生引用标签。
+引用使用 `#key#`（如 `#Hinton et al., 2015#`、`#KL Divergence#`），构建时转换为 `<cite>#key</cite>`，并与底部 `.sources li[data-cite-key]` 联动。行内公式使用 `$...$` 或 `\(...\)`。
 
 ## 参考
 
-参考 `html-blog` SKILL 的组件规范，以及 `src/pages/article-template.html`。
+参考 `html-blog` SKILL 的组件规范，以及 `html-blog/templates/article-template.html`。写完单页后固定执行 `node lib/lint-html.js src/pages/<slug>.html` 检查结构并汇报统计结果。

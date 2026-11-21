@@ -305,25 +305,25 @@ cp media/images/<slug>/*.webp drafts/assets/<slug>/
   --title "<标题>" --type paper-reading --template paper-note --format md \
   --source "https://arxiv.org/abs/<id>" --tags "<tag1,tag2,tag3>"
 
-# 4. 读 raw/<slug>/sources/<slug>.md，填写草稿各节（Qoder 完成）
+# 4. 读 raw/<slug>/sources/<slug>.md，填写草稿各节（主 agent 按快读模板填充）
 ```
 
-与 `read-article` 的区别：
+与 `read-article`（`draft` 模式 vs `full` 模式）的区别：
 
-| | paper-note | read-article |
-|---|---|---|
-| 目标 | 快速记笔记 | 发布深度解读 HTML |
-| subagents | 无（单次） | direct 默认 0；复杂论文才按需启 1-3 个 analysis lane |
-| 产出 | `drafts/<slug>.md` | `src/pages/<slug>.html` |
-| 图片 | `drafts/assets/<slug>/` | `media/images/<slug>/` |
-| 后续 | 可升级为 read-article | — |
+| | `paper-note`（快读简记） | `read-article`（`draft` 模式） | `read-article`（`full` 模式） |
+|---|---|---|---|
+| 目标 | 快速记轻量要点 | 按 `paper-reading-deep.org` 分段共写深读草稿 | 发布深度解读 HTML |
+| subagents | 无（单次） | 主 agent 直读，按需委派 | direct 默认 0；复杂论文按需启 analysis lane |
+| 产出 | `drafts/<slug>.md` / `.org` | `drafts/<slug>.org`（六部分深读） | `src/pages/<slug>.html` |
+| 图片 | `drafts/assets/<slug>/` | `drafts/assets/<slug>/` | `media/images/<slug>/` |
+| 后续 | 可升级为深读草稿或 HTML | 经 OpenSpec 大纲确认后交 `html-blog` | — |
 
 ## 强制要求
 
 - **新建草稿默认生成 org 格式**（`draft.py new` 的 `--format` 默认 `org`）；需要 markdown 时必须显式 `--format md`，不要凭"已有草稿恰好是 md"就跟着建 md。
-- **论文笔记默认使用 `paper-reading-deep.org`**；只有用户明确要求快读/简记时才使用 `paper-note`。
+- **论文笔记默认使用 `paper-reading-deep.org`**，并通过 `read-article` `draft` 模式逐段共写；只有用户明确要求快读/简记时才使用 `paper-note`。
 - 草稿操作只用 `draft.py` / `draft-convert.py`，不手动编辑 frontmatter（避免时间戳/格式漂移）。
 - brainstorm 模板保持几乎空白——不预设章节限制用户思考。
-- 草稿正文由用户写，skill 不代写。**例外：paper-note 模板**——Qoder 读论文后填写各节，不需要用户手写。
+- brainstorm 草稿正文由用户写，skill 不代写。**例外：用户授权的共写任务**——包括 `read-article` `draft` 模式逐段共写 `paper-reading-deep.org`，以及用户明确要求快读简记时由主 agent 填充 `paper-note` 模板。
 - `drafts/_template.md` 已废弃（移到 skill 文件夹 templates/），不要再创建。
 - 发布后不删草稿，保留作归档。

@@ -65,9 +65,7 @@
    - 中文技术主题补英文版本
 
 3. **多源检索**
-   - 首选 `web_search`
-   - 结果不足时，再补 `mcp_MiniMax_web_search`
-   - 两者都不可用或召回明显不足时，回退 `~/.hanako/skills/web-search/scripts/ddgs_search.py`
+   - 统一遵循全局 `~/.agents/skills/web-search/SKILL.md`（优先 `open-websearch`、`web_fetch` 与 `scripts/search.py` 等可用通道；学术文献补充 `~/.agents/skills/google-scholar/SKILL.md` 与 `s2.py` / `openalex.py`）
 
 4. **去重与排序**
    - 按 canonical URL 去重
@@ -90,9 +88,7 @@
 
 **DDGS 回退命令**（使用统一虚拟环境）：
 ```bash
-~/scripts/py_scripts/.venv/bin/python3 \
-  ~/.hanako/skills/web-search/scripts/ddgs_search.py "搜索主题" \
-  --max_results 15 --timelimit m --region zh-cn --output search_result.md
+~/.venv/bin/python3 ~/.agents/skills/web-search/scripts/search.py "搜索主题"
 ```
 
 ### 来源标注

@@ -31,12 +31,13 @@ tags: [blog, syntax, html, components, reference]
 
 这些规则在写博客文章时**始终适用**，不需要读参考文件就应记住。它们是 agent 最常犯的错误。
 
-### 图片
+### 图片与矢量图
 
 - 永远用 `<div class="photo">` + `<div class="cap">`，**禁止** `<figure>` / `<figcaption>`
-- 图片必须是 `.webp` 格式，**禁止** `.png` / `.jpg`
+- 位图必须是 `.webp` 格式（**禁止** `.png` / `.jpg`），矢量图可用 `.svg` 或内联 `<svg>`（遵循全局 `~/.agents/skills/report-figures/SKILL.md`）
 - 路径写 `media/images/...`，**不带前导 `/``
 - **禁止** hotlink 外部 URL，必须下载到本地
+- `.cap` 只描述图片内容，不写来源 URL、论文图号或格式转换过程（出处统一进 `.sources`）
 
 ### Frontmatter
 
@@ -78,9 +79,9 @@ tags: [blog, syntax, html, components, reference]
 | **1. 写前规划** | 确定文章需要哪些组件类型 | 读 `references/component-selection-guide.md` |
 | **2. 写组件时** | 需要某个组件的 HTML 模板 | 运行 `~/.venv/bin/python3 scripts/component-snippet.py <组件名>` |
 | **3. 写公式时** | 确认 LaTeX 语法正确 | 读 `references/mathjax.md` |
-| **4. 画图时** | Mermaid/JSXGraph 语法 | 读 `references/mermaid.md` 或 `references/plots.md` |
-| **5. 加图片时** | 图片格式和路径规范 | 读 `references/images.md` |
-| **6. 写完后** | 运行自动修复 + lint 检查 | `~/.venv/bin/python3 scripts/fix-article.py <file> --dry-run` 然后 `node lib/lint-html.js <file>` |
+| **4. 画图时** | 选制图方法，再按站点规范嵌入 | 先读全局 `~/.agents/skills/report-figures/SKILL.md`；内嵌图再查 `references/mermaid.md` 或 `references/plots.md` |
+| **5. 加图片时** | 图片 HTML 语法与并排排布 | 读 `references/images.md`（来源优先级见 `blog-rules/references/image-priority.md`） |
+| **6. 写完后** | 运行自动修复 + 单页 lint 与元素统计 | `~/.venv/bin/python3 scripts/fix-article.py <file> --dry-run` 然后 `node lib/lint-html.js <file>`（单文件模式自动输出视觉/组件/引用统计） |
 
 > **核心原则**：先查组件模板再写，不要凭记忆猜语法。用 `component-snippet.py` 获取模板只需 1 秒，但修一个 lint 错误要 30 秒。
 
@@ -97,7 +98,7 @@ tags: [blog, syntax, html, components, reference]
 | `references/docref.md` | 课件引用（docref / docpage / docpages）完整语法 | 引用 PDF/PPT 课件时 |
 | `references/mermaid.md` | Mermaid 流程图/架构图语法 | 使用 Mermaid 时 |
 | `references/plots.md` | JSXGraph 绘图完整语法（函数图、离散序列、冲激、滑块、交互、踩坑记录） | 使用 JSXGraph 绘图时 |
-| `references/images.md` | 图片配图策略、来源验证、处理流程 | 处理图片时 |
+| `references/images.md` | 图片 HTML 标签规范、WebP/SVG 本地路径与多图并排排版（来源优先级与搜图见 `blog-rules/references/image-priority.md`） | 处理图片排布时 |
 | `references/style.md` | 调色板、排版规范、CSS 模块架构、常见错误速查、禁止事项 | 需要样式细节或排查错误时 |
 
 > **发布流程**不在本 skill 中。发布文章时请读取 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md`。
@@ -142,7 +143,7 @@ tags: [blog, syntax, html, components, reference]
 
 ### Lint 检查
 
-构建后验证：`npm run lint`（全量）/ `node lib/lint-html.js <file>`（单文件）。
+构建后验证：`npm run lint`（全量）/ `node lib/lint-html.js <file>`（单文件校验并自动汇报本页视觉/组件/引用元素统计）。
 
 ---
 

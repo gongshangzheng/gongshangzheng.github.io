@@ -22,7 +22,7 @@
 
 **处理**：
 1. 扩展搜索关键词，使用 3-5 个互补搜索变体
-2. 尝试不同的搜索引擎（web_search → mcp_MiniMax_web_search → ddgs_search.py）
+2. 按全局 `~/.agents/skills/web-search/SKILL.md` 切换或组合搜索引擎与工具（如 Open-WebSearch Bing / 官方文档直抓等）
 3. 如果仍然无结果，使用教材内容作为主要参考
 4. 在笔记中说明参考来源有限
 

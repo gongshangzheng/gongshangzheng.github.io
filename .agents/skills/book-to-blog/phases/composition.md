@@ -93,7 +93,7 @@ hero_tagline: "..."
 进入 Phase 5 前必须满足：
 
 - [ ] 所有文章骨架已由 capture.js 创建
-- [ ] frontmatter（title/aliases/sub_id/tags/hub）填写完整
+- [ ] frontmatter（title/aliases/sub_id/tags）填写完整，且确认无 `hub`/`categories`/`subcategory` 废弃字段
 - [ ] 每篇正文写完（方法论 + 名录 + 小结 + sources）
 - [ ] 小节标题带 class，图片用 `.photo` 包裹
 - [ ] `node build.js` 通过

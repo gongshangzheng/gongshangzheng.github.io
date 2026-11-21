@@ -65,7 +65,7 @@ def search_images(args: argparse.Namespace) -> list[dict[str, Any]]:
 
 def download_image(url: str, out_dir: Path, stem: str, index: int, delay: float = 0.3) -> str | None:
     try:
-        headers = {"User-Agent": "Mozilla/5.0 (Hanako image-search)"}
+        headers = {"User-Agent": "Mozilla/5.0 (Blog image-search)"}
         r = requests.get(url, headers=headers, timeout=20, stream=True)
         r.raise_for_status()
         ext = infer_ext(url, r.headers.get("content-type"))

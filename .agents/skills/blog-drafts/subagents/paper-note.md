@@ -87,7 +87,7 @@ cp media/images/<slug>/*.webp drafts/assets/<slug>/
 填写完后更新状态：
 
 ```bash
-~/.venv/bin/python3 scripts/draft.py set <slug> status=outlining progress=30
+~/.venv/bin/python3 .agents/skills/blog-drafts/scripts/draft.py set <slug> status=outlining progress=30
 ```
 
 ### Step 5：同步图片（可选）

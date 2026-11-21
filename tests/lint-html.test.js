@@ -11,12 +11,16 @@ const path = require('path');
 // We'll use child_process for the CLI entry point, but test the core logic inline.
 
 const LINT_HTML = path.join(__dirname, '..', 'lib', 'lint-html.js');
+const { collectPageStats } = require(LINT_HTML);
 
 // ── Helper: run linter as CLI and capture output ──
-function runLint(filePath) {
+function runLint(filePathOrArgs) {
   const { execSync } = require('child_process');
+  const cmdArgs = Array.isArray(filePathOrArgs)
+    ? filePathOrArgs.map((a) => `"${a}"`).join(' ')
+    : `"${filePathOrArgs}"`;
   try {
-    const out = execSync(`node "${LINT_HTML}" "${filePath}"`, { encoding: 'utf8', timeout: 10000 });
+    const out = execSync(`node "${LINT_HTML}" ${cmdArgs}`, { encoding: 'utf8', timeout: 10000 });
     return { exitCode: 0, output: out };
   } catch (err) {
     return { exitCode: err.status || 1, output: err.stdout || '', stderr: err.stderr || '' };
@@ -236,9 +240,9 @@ title: Test
     cleanTmp();
   },
 
-  // ===== Academic Survey Images =====
+  // ===== Academic Survey & SVG Parity =====
 
-  'academic survey: missing images fails': () => {
+  'academic survey: passes without fixed image quota': () => {
     const html = `---
 title: "数字人总报告"
 description: "AI 论文综述"
@@ -248,26 +252,33 @@ tags: [数字人, 论文综述]
 <div class="ch fade-in"><p>Survey content.</p></div>`;
     const f = writeTmp('survey_without_images.html', html);
     const result = runLint(f);
-    assert.notEqual(result.exitCode, 0, 'AI survey without images should fail');
-    assert(result.output.includes('at least 3 source-first images'), 'Should report missing survey images');
+    assert.equal(result.exitCode, 0, 'AI survey without 3 images should pass without quota error');
     cleanTmp();
   },
 
-  'academic survey: three images pass': () => {
+  'svg parity: .svg img and inline svg pass and count toward stats': () => {
     const html = `---
-title: "数字人总报告"
-description: "AI 论文综述"
+title: "SVG Test"
 aliases: ["categories/AI/test"]
-tags: [数字人, 论文综述]
+tags: [svg]
 ---
+<div class="wrap">
 <div class="ch fade-in">
-  <div class="photo"><img src="media/images/a/1.webp"></div>
-  <div class="photo"><img src="media/images/a/2.webp"></div>
-  <div class="photo"><img src="media/images/a/3.webp"></div>
+  <div class="photo">
+    <img src="media/images/a/arch.svg" alt="arch" loading="lazy">
+    <div class="cap">架构图</div>
+  </div>
+  <svg viewBox="0 0 100 100"><rect x="0" y="0" width="10" height="10" fill="#1a1028" /></svg>
+</div>
 </div>`;
-    const f = writeTmp('survey_with_images.html', html);
+    const f = writeTmp('svg_parity.html', html);
     const result = runLint(f);
-    assert.equal(result.exitCode, 0, 'AI survey with three WebP images should pass');
+    assert.equal(result.exitCode, 0, 'Both .svg img and inline <svg> should pass lint');
+    const stats = collectPageStats(html);
+    assert.equal(stats.images, 0);
+    assert.equal(stats.svgs, 2);
+    assert.equal(stats.visualTotal, 2);
+    assert.equal(stats.citations, 0, 'Hex color in SVG attribute should not count as citation');
     cleanTmp();
   },
 
@@ -466,6 +477,77 @@ mathjax: true
     const f = writeTmp('valid_fm.html', html);
     const result = runLint(f);
     assert.equal(result.exitCode, 0, 'Valid frontmatter should pass');
+    cleanTmp();
+  },
+
+  // ===== Page Element Stats =====
+
+  'stats: excludes admonition icons, code blocks, comments, and hex colors': () => {
+    const html = `---
+title: "Stats Test"
+aliases: ["categories/AI/test"]
+tags: [test]
+---
+<div class="wrap">
+<div class="ch fade-in">
+  <!-- <img src="media/images/a/commented.webp"> -->
+  <pre><code><div class="callout">fake</div> #FakeCite, 2025#</code></pre>
+  <div class="admonition tip">
+    <div class="admonition-title">
+      <svg class="icon" viewBox="0 0 24 24"><path d="M0 0"/></svg>
+      提示
+    </div>
+    <div class="admonition-content"><p>内容 #Author et al., 2025#</p></div>
+  </div>
+  <div class="callout" style="color:#ff00aa">真实要点</div>
+  <div class="def-box"><h3>定义</h3></div>
+  <div class="table-wrap"><table><tr><td>1</td></tr></table></div>
+  <div class="photo"><img src="media/images/a/fig1.webp" loading="lazy"><div class="cap">图 1</div></div>
+  {{< mermaid >}}flowchart TD; A-->B{{< /mermaid >}}
+  {{< jsxgraph title="sin" >}}JXG{{< /jsxgraph >}}
+  <div class="sources"><ul><li data-cite-key="Author-et-al.-2025"><a href="https://example.com">x</a></li></ul></div>
+</div>
+</div>`;
+    const stats = collectPageStats(html);
+    assert.equal(stats.images, 1);
+    assert.equal(stats.svgs, 0, 'Admonition <svg class="icon"> must not count as SVG figure');
+    assert.equal(stats.mermaids, 1);
+    assert.equal(stats.plots, 1);
+    assert.equal(stats.visualTotal, 3);
+    assert.equal(stats.admonitions, 1, 'admonition-title must not double-count admonition');
+    assert.equal(stats.callouts, 1);
+    assert.equal(stats.boxes, 1);
+    assert.equal(stats.tables, 1);
+    assert.equal(stats.citations, 1);
+    assert.equal(stats.sources, 1);
+  },
+
+  'stats CLI: single file always prints stats; multi-file prints only with --stats': () => {
+    const pageA = `---
+title: "Page A"
+aliases: ["categories/AI/test"]
+---
+<div class="wrap"><div class="photo"><img src="media/images/a/1.webp"></div></div>`;
+    const pageB = `---
+title: "Page B"
+aliases: ["categories/AI/test"]
+---
+<div class="wrap"><p>Text</p></div>`;
+    const fa = writeTmp('page_a.html', pageA);
+    const fb = writeTmp('page_b.html', pageB);
+
+    const single = runLint(fa);
+    assert.equal(single.exitCode, 0);
+    assert(single.output.includes('📊'), 'Single-file run must print stats even with 0 errors');
+    assert(single.output.includes('图片 1'), 'Stats should report 1 image');
+
+    const multiCompact = runLint([fa, fb]);
+    assert.equal(multiCompact.exitCode, 0);
+    assert(!multiCompact.output.includes('📊'), 'Multi-file run without --stats should stay compact');
+
+    const multiStats = runLint(['--stats', fa, fb]);
+    assert.equal(multiStats.exitCode, 0);
+    assert((multiStats.output.match(/📊/g) || []).length === 2, 'Multi-file run with --stats should print both');
     cleanTmp();
   },
 

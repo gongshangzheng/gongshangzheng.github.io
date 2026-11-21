@@ -234,23 +234,23 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> [--no
 | 第四 | 高 DPI PDF 裁图 | 300-400 DPI 渲染后裁剪关键 figure |
 | 第五 | 代码绘制（mermaid/jsxgraph） | 架构图、流程图补充绘制 |
 | 第六 | 网络搜图 | 较少使用，必须本地化并标注 |
-| 定位辅助 | Docling referenced 图片 / JSON | 只用于定位 figure、caption、页码，不得作为最终配图 |
+| 定位辅助 | PDF 版面 JSON（`mineru-layout`） | 仅配合 `doc_intake.py crop-figures` 高清裁图，不以低清预览替代原图 |
 | ❌ | AI 生图 | 完全禁止 |
 
 ### 论文原图提取流程
 
-1. **arXiv HTML 版本**：优先访问 `https://arxiv.org/html/<arxiv_id>`，直接获取高清矢量图
+1. **arXiv source / HTML 版本**：优先用 `doc_intake.py arxiv --assets-only` 提取源码包原图，或从 `https://arxiv.org/html/<arxiv_id>` 获取原始 figure
 2. **项目主页**：搜索 `<论文名> project page` 或 `<论文名> github`，获取官方图
-3. **PDF 截取**：对 PDF 中关键 figure 用截图工具提取，确保 DPI ≥ 150
-4. **图片来源标注**：每个图片的 caption 必须注明来源（如"来源：BLIP-2, Fig. 2"）
+3. **PDF 高清裁图**：用 `doc_intake.py crop-figures` 在源 PDF 上按 300–400 DPI 裁剪提取
+4. **图注与来源记录**：`.cap` 只描述图片内容与读图顺序，来源论文和图号统一写进 `.sources`
 
-### 代码绘制（第三优先级）
+### 矢量与代码绘制（与原图并列）
 
-当代码绘制的图能比论文原图**更清晰地表达核心思想**时使用：
+需要清晰展示多论文对比、机制流、函数关系或动态原理时使用：
 
+- **精确架构图 / 多面板 / 定量图**：遵循全局 `~/.agents/skills/report-figures/SKILL.md` 使用内联 `<svg>`、`.svg` 或 Matplotlib 出图
 - **架构/流程图**：用 `{{< mermaid >}}` shortcode
 - **数学/函数/信号图**：用 `{{< jsxgraph >}}` shortcode
-- 使用场景：多论文架构对比图、简化版方法流程图、时间线图
 
 ```html
 {{< mermaid >}}
@@ -264,17 +264,16 @@ graph LR
 
 ```html
 <div class="photo">
-  <img src="media/images/<slug>/<filename>" alt="描述" loading="lazy">
-  <div class="cap">图 N：图片描述（来源：论文名, Fig.N）</div>
+  <img src="media/images/<slug>/<filename>.webp" alt="描述" loading="lazy">
+  <div class="cap">图 N：图片内容描述</div>
 </div>
 ```
 
-### 数量要求
+### 配图原则
 
-- HTML 正文中至少 3 张关键图片
-- 架构对比优先用 mermaid 代码绘制
-- 方法示意图优先从论文提取
-- 实验结果优先用表格（不用图片）
+- 视内容论证需要合理配备论文原图或矢量自制图，不设固定张数下限
+- 架构与对比优先使用清晰原图、SVG 或 Mermaid
+- 实验结果优先用表格（不用低清截屏）
 
 ---
 
@@ -369,8 +368,7 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> [--no
 | ≥ 5 个关键定量结果（带数值） | 各论文 | — |
 | 开放问题列表（非泛泛） | Phase 3 综合 | ≥ 5 个 |
 | ≥ 1 个跨论文交叉对比发现 | Review | — |
-| 关键图片 | 配图策略 | ≥ 3 张（优先论文原图） |
-| 架构/流程图 | 代码绘制 | ≥ 1 张 mermaid/jsxgraph |
+| 视觉图示（原图 / SVG / Mermaid / JSXGraph） | 配图策略 + 视觉自查 | 按论证需要配置，写完跑 `node lib/lint-html.js <file>` 核对统计 |
 | HTML 正文总量 | — | ≥ 5000 字 |
 
 ---
@@ -379,11 +377,11 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> [--no
 
 进入 Phase 5 前必须同时满足：
 
-1. **HTML 主文完成**：目标 HTML 已写入 `src/pages/<slug>.html`，frontmatter、分类、`sub_id`、系列导航与 `updated_at` 均正确。
+1. **HTML 主文完成**：目标 HTML 已写入 `src/pages/<slug>.html`，frontmatter（使用 `aliases` 分类路径，无废弃字段）、`sub_id`、系列导航与 `updated_at` 均正确。
 2. **结构完整**：正文包含问题定义、读者导读、任务 taxonomy、技术路线 taxonomy、时间线/演进、方法矩阵、代表论文简要论述、开放问题和小结；系列文章还必须有前后篇导航。
 3. **论文覆盖完整**：所有 `must-read-paper` / `route-representative` 都在正文中有简要论述，不能只出现在表格、sources 或图片 caption 中。
-4. **图片覆盖完整**：每篇 `must-read-paper` 的核心图片已进入最终 HTML；若缺图，已在 Review 材料中说明原因并用 mermaid/jsxgraph 替代。
-5. **引用闭合**：重要事实句使用 `$@key$`，底部 `.sources li` 有对应 `data-cite-key`；无裸 URL、无未闭合引用。
+4. **图片与矢量图核验**：所有位图已本地化为 `.webp`，矢量图（SVG/Mermaid/JSXGraph）已完成视觉自查并运行过 `node lib/lint-html.js src/pages/<slug>.html`。
+5. **引用闭合**：重要事实句使用 `#key#`，底部 `.sources li` 有对应 `data-cite-key`；无裸 URL、无未闭合引用。
 6. **指针已转写**：最终 HTML 正文没有 raw 路径、`file_path:start_line-end_line`、ledger 路径、figure pointer 或“见原文指针”式占位。
 7. **HTML 规范通过**：无裸小节标题、无 `<p>\[...\]</p>` / `<p>$$...$$</p>`、图片路径符合 `media/images/<slug>/`。
 8. **字数达标**：正文总量、关键章节字数、表格和开放问题数量满足本阶段质量底线。

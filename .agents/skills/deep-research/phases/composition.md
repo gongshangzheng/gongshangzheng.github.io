@@ -50,20 +50,20 @@
 
 ```
 读取 ~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md
-# 写正文时按需读取 references/:
-# ~/gongshangzheng.github.io/.agents/skills/html-blog/references/html-components.md
-# ~/gongshangzheng.github.io/.agents/skills/html-blog/references/mathjax.md
+# 写正文时按需读取 blog-syntax references/:
+# ~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/html-components.md
+# ~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/mathjax.md
 ```
 
-关键规范（详见该文件）：
-- frontmatter 完整：`categories` 为 `["研究综述"]`（从 html-blog §1.3 允许列表选取）
+关键规范（详见上述文件与 `blog-categories`、`blog-rules`）：
+- frontmatter 完整：`aliases` 中填写 `categories/...` 路径（从 `blog-categories` skill 选取或新建；**禁止**使用已废弃的 `categories:`/`subcategory:`/`subsubcategory:`/`hub:` 字段）
 - LaTeX：行内 `$...$`，独立公式 `\[...\]`，`<` → `\lt`
 - 章节用 `.ch` / `.section` 组件，禁止裸 markdown
-- 参考来源用 `.sources` 组件，表格用 `.table-wrap`
+- 参考来源用 `.sources` 组件（`data-cite-key`）与 `#key#` 行内引用（禁止 `$@key$`），表格用 `.table-wrap`
 - 禁止 `<html>/<head>/<body>/<nav>/<footer>/<script>` 标签
 - 图片必须先复制到 `media/images/<slug>/`
-- 配图默认先走 `blog-images` 搜真实图片；只有搜图失败、找不到合格图片或只能做概念示意时，才允许回退到 AI 生图
-- 生成后执行 `node build.js` 验证
+- 配图优先走 `blog-rules/references/image-priority.md` 搜真实图片或用全局 `~/.agents/skills/report-figures/SKILL.md` / Mermaid / JSXGraph 绘制矢量图示（原生 SVG 与图片、Mermaid、JSXGraph 并列，按全局规则做视觉自查）；仅在非学术探索且真实配图不可得时允许按规则兜底 AI 生图
+- 生成后执行单页 `node lib/lint-html.js src/pages/<slug>.html` 检查错误与元素统计，再执行 `node build.js` 验证
 
 ## Gate 条件
 

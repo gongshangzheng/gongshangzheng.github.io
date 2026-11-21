@@ -16,7 +16,7 @@
 - 参考来源用 `.sources` 组件，表格用 `.table-wrap`
 - 禁止 `<html>/<head>/<body>/<nav>/<footer>/<script>` 标签
 - 图片源文件放 `media/images/<slug>/`，HTML 引用 `media/images/<slug>/<filename>`
-- 生成后执行 `node build.js` 验证
+- 写完单页先运行 `node lib/lint-html.js src/pages/<slug>.html` 检查结构与核对元素统计，全部页面完成后执行 `node build.js` 验证
 
 调研笔记完成后，按三个维度**统一审校**报告质量：保真度、完整性、HTML 与站点规范。默认由主 agent 连续执行（read-article Phase 6 同样口径）；仅当某一维度仍有独立且耗时的核查需求时，才按需委派对应的 Review lane。
 
@@ -112,7 +112,7 @@ html-blog 发布流程会自动检查 frontmatter 中的 `notify` 字段并发�
 进入 Phase 7 或结束任务前必须同时满足：
 
 1. **构建通过**：`cd ~/gongshangzheng.github.io && node build.js` 成功。
-2. **静态校验通过**：图片路径、引用闭合、`.sources data-cite-key`、MathJax、标题层级和 frontmatter 均无错误。
+2. **单页 lint 与静态校验通过**：每篇产出页面已执行 `node lib/lint-html.js src/pages/<slug>.html`（0 error 并核对元素统计），图片路径、引用闭合、`.sources data-cite-key`、MathJax、标题层级和 frontmatter 均无错误。
 3. **发布边界明确**：若需要 `git push` 或邮件通知，已按当前会话安全规则处理；未获确认时只完成发布准备，不擅自 push。
 4. **无残留占位**：最终 HTML 和相关 skill 文档无 TODO、TBD、占位、未实现、简化实现或不可用引用。
 5. **todo 状态正确**：Phase 6 标记为 `completed`；若需要 Hub，Phase 7 标记为 `in_progress`，否则任务结束。

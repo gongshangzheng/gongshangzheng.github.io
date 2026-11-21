@@ -1,109 +1,73 @@
-# 配图优先级与规则
+# 配图优先级、获取与规范
 
-> 本文档是博客配图来源优先级的唯一事实来源。所有 skill 的配图策略必须遵循本文档。
+> 本文档是博客配图来源优先级、搜图/AI 兜底、学术禁令与图注内容的**唯一事实来源**（原 `blog-images` skill 已并入本节，搜图脚本位于 `~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py`）。
+> HTML 标签容器与多图排布语法见 `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/images.md`。
 
 ---
 
-## 通用优先级（所有场景）
+## 一、来源优先级（所有场景）
 
 | 优先级 | 来源 | 说明 |
-|--------|------|------|
-| 🥇 首选 | 用户截图/笔记中的图片 | 用户已有的截图、标注图、笔记插图 |
-| 🥈 | arXiv source tarball 原始图片 | 从 `arxiv.org/e-print/<id>` 提取，质量最高 |
-| 🥉 | arXiv HTML 页面配图 | 论文 HTML 版 figure URL（通常不能直接 curl） |
-| 第四 | GitHub repo 中的配图 | README/docs/assets/images 中的官方图 |
-| 第五 | PDF 高 DPI bbox 裁图（脚本） | `doc_intake.py crop-figures`（`~/.agents/skills/doc-intake/scripts/doc_intake.py`）：读版面 JSON 坐标（`mineru-layout` 产物，兼容历史 docling JSON），PyMuPDF 在源 PDF 上 300-400 DPI clip 渲染。矢量 figure 也能正确渲染。仅当 tarball/HTML/repo 都拿不到图时兜底 |
-| 第六 | 代码绘制 | mermaid / jsxgraph 架构图、流程图 |
-| 第七 | 网络搜图 | blog-images 搜到的可靠公开图片 |
-| ❌ 禁止 | Docling 自家渲染图（referenced/_artifacts/docpage/144DPI） | `--image-export-mode referenced` / `_artifacts/` / `docpage/dcoref` 的 144 DPI 截图，矢量 figure 会空白。**不含**第五的脚本化裁图（脚本只借 bbox 坐标，渲染交 PyMuPDF） |
-| ❌ 禁止 | PDF `pdfimages` 碎片图 | 会被拆成每个 patch 一张，不适合 |
-| ❌ 禁止 | AI 生图 | 学术场景完全禁止；其他场景仅最后兜底 |
+|---|---|---|
+| 1（首选） | 用户截图 / 笔记附图 | 用户已在会话、草稿 `drafts/assets/` 或本地目录中提供的图 |
+| 2 | 论文官方原始图 | 通过全局 `~/.agents/skills/doc-intake/` 提取 arXiv source tarball 原图（`doc_intake.py arxiv <id> --slug <slug> --assets-only`）、arXiv HTML 原图或论文官方项目页图 |
+| 3 | 官方代码仓库配图 | 项目 GitHub README / `docs/` / `assets/` / `figures/` 中的官方架构图、效果对比图（必须下载到本地，禁止 hotlink） |
+| 4 | PDF 高清 bbox 裁图 | `doc_intake.py crop-figures`：读取 `mineru-layout` 坐标并用 PyMuPDF 在源 PDF 上按 300–400 DPI 裁剪渲染（含矢量图）；仅在拿不到源包原图时使用 |
+| 5 | 矢量与代码绘图（并列） | 原生内联 `<svg>` / `.svg`（遵循全局 `~/.agents/skills/report-figures/`）、`{{< mermaid >}}`、`{{< jsxgraph >}}`、`{{< functionplot >}}`、以及 Python Matplotlib 定量图 |
+| 6 | 网络搜索真实图片 | `scripts/image_search.py`（Wikimedia Commons / 官方站点 / 权威媒体等可靠公开图片） |
+| 7（仅非学术） | AI 生成示意图 | 仅当非学术场景无可用真实图、或用户明确要求 AI 配图时使用 |
 
-### 学术场景额外约束
+### 学术场景硬约束
 
-- AI 生图完全禁止，不得使用
-- 至少 3 张图，至少 1 张代码绘制（mermaid/jsxgraph）
-- 禁止 hotlink 远程 URL，所有图片必须下载到本地
-- 禁止 Docling `--image-export-mode referenced` / `docpage/dcoref` 的 144 DPI 渲染图作为配图（矢量会空白）；但允许脚本 `doc_intake.py crop-figures`（`~/.agents/skills/doc-intake/scripts/doc_intake.py`） 借 Docling JSON 的 picture bbox 做高清裁图
+- **禁止 AI 生图**：论文精读、学术综述等场景严禁使用 AI 生成图片，也不得以 AI 图冒充实验或事实证据。
+- **原图与矢量并行**：当论文已有架构图或实验图时优先提取原图（不要用低质预览或 AI 图顶替）；需要重新绘制结构图、机制图或信号流图时，原生 SVG 与 Mermaid、JSXGraph 同等可用。
+- **不设强制张数门禁**：配图服务于论证清晰度，不再以“至少 3 张图”或“零图片即失败”作为硬性报错门槛；写完单页后通过 `node lib/lint-html.js <page>` 查看视觉元素统计自查即可。
+- **禁用低清中间图**：禁止将临时低分辨率预览截图或 PDF `pdfimages` 碎片切片直接放进正文；所有位图最终本地化到 `media/images/<slug>/` 并转为 `.webp`（矢量图保留 `.svg` 或内联 `<svg>`）。
 
-### 非学术场景
+### 非学术场景补充约束
 
-- AI 生图仅 fallback：只有 blog-images 搜图失败、找不到合格图片、或主题没有现成图时
-- 可信度排序：真实图片 > 官方图表 > 公开可复用图 > AI 示意图
-- AI 生图必须视为示意图，不得伪装成事实证据图
+- 真实照片、官方图表和公共领域档案优先于 AI 生图。
+- AI 生图必须视为示意图，并在图注末尾附加 `<em>（AI 生成图像）</em>`，不得伪装成真实摄影或实验证据。
 
 ---
 
-## arXiv Source Tarball 提取图片
+## 二、SVG 与代码制图规范
 
-arXiv HTML 中的图片 URL **不能直接 curl 下载**（会被拦截返回 HTML）。正确方法：
+- **何时用哪类**：函数与离散序列用 JSXGraph；流程、时序、架构与状态机优先 Mermaid；需要精确结构图、多面板示意、信号流图、公式矢量或动效时，遵循全局 `~/.agents/skills/report-figures/SKILL.md`（含 `references/svg-layout-and-animation.md`）手写可编辑 SVG 或由脚本导出。
+- **视觉自查（替代阻塞式逐张审批）**：生成或修改 SVG、Mermaid、Matplotlib 图后，在写作与审校阶段自行检查渲染效果——确认无连线穿框、无标签遮挡、箭头方向与边距合理、暗色与亮色主题下均清晰可读即可，不再要求每插入一张 SVG 都先暂停等待用户单独确认。
+
+---
+
+## 三、正文图注与归属规范
+
+- **图注只描述图片内容**：`.cap` 只写读者应看什么（图中对象、读图顺序以及教学示意/未按比例等科学含义限制）。
+- **禁止把出处与制作过程写进图注**：不要在 `<div class="cap">` 里写图片来源 URL、作者、论文图号（如“（来源：XX, Fig.N）”）、版本许可，也不要写“转为 WebP / LaTeX 转矢量”等制作过程。所有文献出处、链接与许可说明统一写进文章底部的 `.sources` 列表。
+
+---
+
+## 四、网络搜图：`image_search.py`
+
+脚本路径：`~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py`（使用 `~/.venv/bin/python`；使用前需确认该环境已安装可选依赖 `~/.venv/bin/pip install ddgs requests`，否则会提示缺少 `ddgs` 依赖）。
 
 ```bash
-# 1. 下载 source tarball
-curl -sL "https://arxiv.org/e-print/<arxiv-id>" -o /tmp/<slug>-source.tar.gz
+# 基础搜索（仅输出 JSON）
+~/.venv/bin/python ~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py "秦始皇兵马俑"
 
-# 2. 解压
-mkdir -p /tmp/<slug>-source
-tar xzf /tmp/<slug>-source.tar.gz -C /tmp/<slug>-source
-
-# 3. 查找图片（语义化文件名，通常在 figures/ 目录）
-find /tmp/<slug>-source -name "*.pdf" -o -name "*.png" -o -name "*.eps" | sort
-
-# 4. 转换 PDF → WebP（200 DPI + cwebp Q80）
-pdftoppm -png -r 200 -singlefile \
-  /tmp/<slug>-source/figures/<figure>.pdf \
-  /tmp/<slug>_figure
-cwebp -q 80 /tmp/<slug>_figure.png \
-  -o ~/gongshangzheng.github.io/media/images/<slug>/<figure>.webp
-rm /tmp/<slug>_figure.png
-
-# 5. 验证（确认输出是 WebP）
-file ~/gongshangzheng.github.io/media/images/<slug>/<figure>.webp
+# 搜索并下载到本地，之后使用 cwebp / doc-intake 转为 WebP
+~/.venv/bin/python ~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py "拿破仑 油画" \
+  --size Wallpaper --type photo --max_results 5 \
+  --download ~/gongshangzheng.github.io/media/images/<slug>/
 ```
 
-**注意**：
-- source tarball 图片通常语义化命名（`pipeline.pdf`、`cluster.pdf`），比 PDF 提取的编号更易识别
-- 如果论文 arXiv 版本和最终发表版本图片不同，优先使用最终发表版本
+常用参数：`--region`（`zh-cn` / `us-en`）、`--size`（`Small` / `Medium` / `Large` / `Wallpaper`）、`--type`（`photo` / `clipart` / `gif` / `transparent` / `line`）、`--layout`（`Square` / `Tall` / `Wide`）、`--license`（`any` / `Public` / `Share` / `Modify`）、`--download <dir>`、`--output <json>`。
+
+下载后必须核对三项：来源权威且与正文事实一致、分辨率足够、格式已转为 `.webp`（`cwebp -q 80` 或通过 `doc_intake.py convert-figures`）且原件已清理。
 
 ---
 
-## 图片存储路径
+## 五、非学术 AI 生图兜底链
 
-```
-~/gongshangzheng.github.io/media/images/<slug>/<filename>
-```
-
-每张图必须：
-- 验证存在（`file` 命令确认是图片格式）
-- 标注来源
-- 分辨率足够（建议 ≥ 1200px 宽）
-
----
-
-## 图片 HTML 格式
-
-```html
-<div class="photo">
-media/images/<slug>/<filename>
-<div class="cap">图 N: 图片描述（来源：论文名, Fig.N）</div>
-</div>
-```
-
----
-
-## 图片理解协议
-
-图片用于方法解释或实验趋势时：
-1. 先读 caption 和正文引用段落
-2. 用 `Read` 工具读取图片（内置视觉模型）理解内容
-3. 与正文校验一致性
-
----
-
-## 禁止事项
-
-- ❌ Docling `--image-export-mode referenced` / `_artifacts/` / `docpage/dcoref` 的 144 DPI 渲染图作为配图（矢量 figure 会空白）
-- ❌ AI 生图伪装成论文原图或事实证据图
-- ❌ hotlink 远程 URL（必须下载到本地）
-- ❌ PDF `pdfimages` 提取的碎片图直接作为 Figure（会被拆成每个 patch 一张）
-- ✅ 允许：`doc_intake.py crop-figures`（`~/.agents/skills/doc-intake/scripts/doc_intake.py`） 的脚本化高清 bbox 裁图——只取 Docling JSON 的 picture 坐标，渲染交 PyMuPDF 300-400 DPI，不在上述禁止集
+1. **优先真实搜图**：先执行 `image_search.py` 并核验来源质量。
+2. **当前会话内置 AI 生图能力（如可用）**：适合非学术概念插图、风格参考或局部重绘，生成后下载并转为 `.webp` 放入 `media/images/<slug>/`。
+3. **MiniMax CLI 备选**：`mmx image generate --prompt "画面描述" --aspect-ratio 16:9 --out output.png --quiet`（随后转 `.webp` 并删原 PNG）。
+4. **均不可用时停止**：如实告知缺少合适配图或改用文本/表格表达，不强行塞入低质无关图片。

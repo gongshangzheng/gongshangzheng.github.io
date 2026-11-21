@@ -53,19 +53,20 @@
 
 **callout vs admonition 的选择**：callout 更轻量（纯文字 + 粗体标签），admonition 更醒目（带 SVG 图标 + 彩色边框）。一句话用 callout，需要视觉分级用 admonition。
 
-### 图片（最高频出错点）
+### 图片与矢量图（最高频出错点）
 
-```
-永远使用这个模式：
+```html
 <div class="photo">
   <img src="media/images/<slug>/<name>.webp" alt="描述" loading="lazy">
-  <div class="cap">图 N：说明文字（来源）</div>
+  <div class="cap">图 N：说明文字</div>
 </div>
 ```
 
+矢量图（`.svg` 文件或内联 `<svg>`，按 `~/.agents/skills/report-figures/SKILL.md` 绘制）与 `.webp`、Mermaid、JSXGraph 并列使用；图注只描述图片内容，出处放在文末 `.sources`。
+
 **禁止清单**：
 - ❌ `<figure>` / `<figcaption>` → 用 `<div class="photo">` / `<div class="cap">`
-- ❌ `.png` / `.jpg` → 必须 `.webp`
+- ❌ `.png` / `.jpg` → 位图必须 `.webp`（矢量可用 `.svg` 或内联 `<svg>`）
 - ❌ `src="/media/..."` → 路径不带前导 `/`
 - ❌ `src="https://..."` → 禁止 hotlink，下载到本地
 
@@ -83,6 +84,7 @@
 | 需求 | 用什么 | 详见 |
 |------|--------|------|
 | 流程图 / 架构图 / 思维导图 | `{{< mermaid >}}...{{< /mermaid >}}` | mermaid.md |
+| 精确方法架构图 / 信号流 / 多面板图 / 动效 | 内联 `<svg>` 或 `.svg` | `~/.agents/skills/report-figures/SKILL.md` |
 | 函数图 / 离散序列 / 交互绘图 | `{{< jsxgraph >}}...{{< /jsxgraph >}}` | plots.md |
 | 函数图（简单） | `{{< functionplot >}}...{{< /functionplot >}}` | plots.md |
 | 流程图 + 伪代码同阶段展示 | `<div class="code-tabs">` 两个 tab | html-components.md §多语言代码块 |

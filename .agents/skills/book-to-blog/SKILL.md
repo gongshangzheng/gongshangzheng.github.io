@@ -79,9 +79,10 @@ tags: [book, pdf, epub, translation, chinese, html-blog, review, series, hub]
 
 | 引用文件 | 内容 | 何时读取 |
 |---------|------|---------|
-| `~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md` | 分类路径、翻译注册表、新建分类规则 | 选分类路径、注册新书 subcategory 时 |
+| `~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md` | 分类路径、aliases、Taxonomy 替换、sub_id、注册规则 | 选分类路径、写 frontmatter、注册新书系列时 |
 | `~/gongshangzheng.github.io/.agents/skills/blog-categories/references/subcategory-organization.md` | 系列编号、谱段、已发布清单 | 分配 sub_id、登记新系列时 |
-| `~/gongshangzheng.github.io/.agents/skills/blog-aliases/SKILL.md` | aliases、sub_id、Hub 页别名 | 写 frontmatter 时 |
+| `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md` | 配图优先级、图注规范、SVG 并列与视觉自查 | 处理书中插图与绘制示意图时 |
+| `~/.agents/skills/report-figures/SKILL.md` | 原生 SVG 示意图规范与视觉自查 | 需要矢量图解时 |
 | `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` | HTML 写作规范、capture.js、组件语法 | Phase 4 撰写前必读 |
 | `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/html-components.md` | 全部 HTML 组件语法 | 写正文时 |
 | `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md` | 发布流程、验证清单 | 发布时 |
@@ -106,7 +107,7 @@ tags: [book, pdf, epub, translation, chinese, html-blog, review, series, hub]
 2. **创建 todo 清单**，记录书名、slug、源文件、目标分类路径、文章数预估
 3. **Phase 1 提取**：读取 `phases/extraction.md`，提取全书文本 + 识别章节/目录结构
 4. **Phase 2 结构规划**：读取 `phases/structure.md`，决定单篇 vs 系列、按什么维度拆篇、Hub 设计；输出结构图，用户确认后继续
-5. **注册分类**：若书归入新 subcategory（如 `categories/读书笔记/<书名>`），按 `blog-categories` SKILL 注册到 `data/category-names.json`、删 `taxonomy-slugs.json`、`node build.js`、登记到 `subcategory-organization.md`
+5. **注册分类**：若书归入新分类路径（如 `categories/读书笔记/<书名>`），按 `blog-categories` SKILL 注册到 `data/category-names.json`、删 `taxonomy-slugs.json`、`node build.js`、登记到 `subcategory-organization.md`
 6. **Phase 3 转写**：读取 `phases/translation.md` + `references/translation-standards.md`，确定人名/地名/术语处理、OCR 清洗规则
 7. **Phase 4 撰写**：读取 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` + `phases/composition.md`；**必须用 capture.js 建骨架**（系列文章用默认模板，Hub 用 `--hub`）；逐篇写 frontmatter + 中文正文
 8. **Phase 5 Review**：同时派出 3 个 Review subagent（`review-fidelity` / `review-completeness` / `review-html-format`），汇总修复 P0/P1

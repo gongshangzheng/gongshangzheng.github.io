@@ -61,18 +61,16 @@ mathjax: true
    ```
 3. **参考资源**（可选）：教材、课件、推荐阅读
 
-### 4. 更新章节文章的 frontmatter
+### 4. 更新章节导航与分类一致性
 
-在每篇章节文章的 frontmatter 中添加：
-
-```yaml
-hub: <course>-hub
-```
+不要在 frontmatter 中添加已废弃的 `hub:` 字段；确保章节文章共享 Hub 页的 `aliases` 分类路径（Hub 自身带 `/index` 后缀），并通过各文章底部的 `<div class="chapter-nav">` 双向链接串联 Hub 与上下篇。
 
 ### 5. 构建验证
 
 ```bash
-cd ~/gongshangzheng.github.io && node build.js
+cd ~/gongshangzheng.github.io
+node lib/lint-html.js src/pages/<course>-hub.html
+node build.js
 ```
 
 确认无错误后 git commit + push。
@@ -81,7 +79,7 @@ cd ~/gongshangzheng.github.io && node build.js
 
 ## Gate 条件
 
-1. Hub 页已创建且 build.js 通过
-2. 所有章节文章的 frontmatter 中已添加 `hub` 字段
+1. Hub 页已创建且单页 `lint-html.js` 与 `build.js` 通过
+2. 所有章节文章 `aliases` 路径与 Hub `/index` 路径一致，底部 `.chapter-nav` 已指向 Hub 页（未使用废弃的 `hub:` 字段）
 3. Hub 页的章节目录包含所有章节文章的链接
 4. todo 状态：Phase 6 标记 `completed`

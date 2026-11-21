@@ -36,7 +36,7 @@ metadata:
 
 ## 学术检索入口
 
-所有论文发现、引用追踪与文献核验，先读取 [学术检索与证据记录](references/scholarly-search.md)。网络与通道由 web-search 管理；数据库方法按 scientific-agent-skills 选择 paper-lookup、citation-management 或 literature-review。优先复用已有脚本，记录实际查询与版本，取得原文后交回 read-article；不能以搜索摘要代替深读。纯检索不自动触发本文的 HTML 发布阶段。
+所有论文发现、引用追踪与文献核验，先读取 [学术检索与证据记录](references/scholarly-search.md)。网络搜索与学术数据库脚本由全局 `~/.agents/skills/web-search/`（`deepxiv`、`s2.py`、`openalex.py`、Bing）与 `~/.agents/skills/google-scholar/` 管理，需要 arXiv 字段布尔检索时调用本库 `arxiv-paper-digest`（`src/arxiv_search.py`）。优先复用已有脚本，记录实际查询与版本，取得原文后交回 `read-article`；不能以搜索摘要代替深读。纯检索不自动触发本文的 HTML 发布阶段。
 
 ## 共享引用
 
@@ -85,10 +85,10 @@ Phase 2 通过 `read-article` 读取论文全文。`core-survey` 和 `must-read-
 3. 第三选择 PDF 结构化提取（`doc_intake.py extract` 自动路由 + pdftotext 兜底）
 
 **配图规则（强制）**：
-1. **必须优先提取论文原图**：所有 `must-read-paper` 必须在 Phase 2 通过 arXiv source tarball 或 PDF 提取至少 1 张核心原图，保存到 `media/images/<slug>/`
-2. **综述文章必须用论文原图**：survey / 领域导览 / 专题综述类文章的配图不能只用 mermaid/代码绘制，必须包含真实论文原图（至少 50% 的图片应来自论文）
-3. **配图优先级**：见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`。代码绘制（mermaid/jsxgraph）仅作为补充示意，**不得替代可获得的论文原图**
-4. **Docling 导出的图片只允许临时辅助定位**，不得作为最终配图
+1. **必须优先提取论文原图**：`must-read-paper` 在 Phase 2 优先通过 arXiv source tarball、HTML 或 PDF 高清裁图（`~/.agents/skills/doc-intake/scripts/doc_intake.py`）提取核心原图，保存到 `media/images/<slug>/`（`.webp` 格式）
+2. **原图与矢量制图并列**：当论文已有架构图、pipeline 图或实验图时优先使用原图；需要补充或重绘机制图、架构对比与定量图时，可并列选用原生内联 `<svg>` / `.svg`（遵循全局 `~/.agents/skills/report-figures/SKILL.md`）、`{{< mermaid >}}` 或 `{{< jsxgraph >}}`，**不设固定配图张数门槛**
+3. **配图优先级与图注规则**：见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`（图注只描述图片内容，出处放在文末 `.sources`；SVG 在写作与审校阶段做视觉自查）
+4. **禁用低清中间图**：禁止将低清预览截图或 `pdfimages` 碎片切片作为最终配图
 5. **AI 生图在学术场景中完全禁止**
 
 **Phase 2 交付物扩展**：
@@ -164,7 +164,7 @@ Phase 2 执行中发现新工作追加：
 1. 运行 `scripts/check-sub-id.py --category <分类关键词>` 查看现有编号分布
 2. 按 SKILL.md §5 规则分配（步长 10，新类型开新谱段）
 
-完整规则见 `~/gongshangzheng.github.io/.agents/skills/blog-aliases/SKILL.md` §5。
+完整规则见 `~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md`。
 
 ---
 
@@ -245,45 +245,19 @@ for p in recent[:10]:
 PYEOF
 ```
 
-### arXiv 图片提取（Phase 4 必做）
+### arXiv 图片提取（Phase 4 参考）
 
-每篇 `must-read-paper` 必须从 arXiv source tarball 提取至少 1 张核心原图：
-
-```bash
-SLUG="<slug>"
-IMG_DIR="$HOME/gongshangzheng.github.io/media/images/$SLUG"
-mkdir -p "$IMG_DIR" /tmp/arxiv-extract
-
-# 1. 下载并解压 source tarball
-cd /tmp/arxiv-extract
-curl -sL "https://arxiv.org/e-print/<arxiv-id>" -o "<arxiv-id>.tar.gz"
-mkdir -p "<arxiv-id>" && tar xzf "<arxiv-id>.tar.gz" -C "<arxiv-id>"
-
-# 2. 找到论文配图
-find "<arxiv-id>" -type f \( -name "*.png" -o -name "*.jpg" -o -name "*.pdf" -o -name "*.eps" \)
-
-# 3. 复制关键图并转为 WebP
-# PDF → WebP（推荐 200 DPI）
-pdftoppm -png -r 200 -singlefile "<arxiv-id>/figures/arch.pdf" /tmp/tmp_fig
-cwebp -q 85 /tmp/tmp_fig.png -o "$IMG_DIR/paper-arch.webp"
-rm /tmp/tmp_fig.png
-
-# JPG/PNG → WebP
-cwebp -q 85 "<arxiv-id>/figures/fig1.jpg" -o "$IMG_DIR/paper-fig1.webp"
-
-# 4. 验证文件存在
-ls -la "$IMG_DIR/"
-```
+优先通过 `~/.agents/skills/doc-intake/scripts/doc_intake.py` 一键提取 arXiv 源码包原图并转 300 DPI WebP（`doc_intake.py arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only`）。若需手工查看或补转单图，图片统一转为 `.webp` 放入 `~/gongshangzheng.github.io/media/images/<slug>/`。
 
 **关键原则**：
-- 优先选择架构图、pipeline 图、关键实验可视化
-- 每张图在 HTML 中用 `.photo` + `.cap` 组件插入，caption 标注来源（论文名, Fig.N）
+- 优先选择架构图、pipeline 图、关键实验可视化；矢量自制图（SVG / Mermaid / JSXGraph）与论文原图并列使用，遵循 `~/.agents/skills/report-figures/SKILL.md`
+- 每张图在 HTML 中用 `.photo` + `.cap` 组件插入，图注只写图片内容（出处统一列在 `.sources`）
 - 图片文件名要有语义（如 `igmn-overview.webp` 而非 `fig1.webp`）
-- **Phase 4 完成后必须 `grep '<img' <html-file>` 确认至少有 3 张图片**
+- **写完 HTML 后必须执行 `node lib/lint-html.js src/pages/<slug>.html`** 检查结构并核对自动汇报的元素统计
 
 ### Web 与学术补充检索
 
-按 [学术检索与证据记录](references/scholarly-search.md) 选择渠道；通用网页遵循 web-search 当前引擎规则。搜狗与 DuckDuckGo 不进入自动回退，不能调用旧 ddgs_search.py 示例。
+按 [学术检索与证据记录](references/scholarly-search.md) 选择渠道；通用网页与代理诊断遵循全局 `~/.agents/skills/web-search/SKILL.md` 当前引擎规则（默认 Bing CLI；搜狗与 DuckDuckGo 不进入自动回退）。
 
 ---
 
@@ -295,10 +269,9 @@ ls -la "$IMG_DIR/"
 - `must-read-paper` 只读 abstract，没有 read-article collect 产物
 - 关键 taxonomy、指标、时间线无法回到原始来源
 - 最终 HTML 只有论文条目堆叠，没有清晰问题定义和双 taxonomy
-- 重要论文没有正文论述和核心图片
-- 图片来自 Docling 临时图或 AI 生图
-- HTML 引用、图片路径、MathJax 或 build 校验未通过
-- **最终 HTML 零图片**（没有任何 `<img>` 标签）—— 必须从 arXiv source tarball 提取论文原图后重新插入
+- 重要论文缺少正文论述
+- 使用了低清预览截图或学术场景 AI 生图
+- HTML 引用、图片路径、MathJax、单页 `node lib/lint-html.js` 或 `node build.js` 校验未通过
 - **LaTeX 非标准命令**（如 `\vp`、`\eps` 等 MathJax 不支持的缩写）—— 必须替换为标准命令
 - **HTML 标签不配对**（孤立 `</p>`、`</div>` 等）—— 必须用 `node lib/lint-html.js` 验证并修复
 
@@ -312,8 +285,7 @@ ls -la "$IMG_DIR/"
 | 每篇目标论文至少被引用一次 | Phase 2 | — |
 | 关键定量结果（带具体数值） | 各论文 paper packets | ≥ 5 个 |
 | 开放问题列表 | Phase 4 | ≥ 5 个，每个 ≥50 字 |
-| 关键图片 | Phase 4 | ≥ 3 张；每篇 must-read-paper ≥ 1 张 |
-| 架构/流程图 | Phase 4 | ≥ 1 张 mermaid/jsxgraph |
+| 视觉图示（原图 / SVG / Mermaid / JSXGraph） | Phase 4 | 视论证需要配合图注与自查，写完跑 `node lib/lint-html.js <file>` 核对统计 |
 | 核心公式（MathJax） | paper packets → Phase 4 | 各论文的核心公式保留到最终 HTML |
 | 实验配置表 | Phase 4 | 数据集、硬件、训练/推理配置逐项标注披露状态 |
 | **HTML 正文总量** | — | **≥ 6000 字** |

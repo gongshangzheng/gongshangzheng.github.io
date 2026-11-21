@@ -13,11 +13,7 @@
 
 对每篇论文：
 1. 生成 slug
-2. 执行 Phase 1（素材获取）：
-   ```bash
-   ~/.venv/bin/python3 ~/gongshangzheng.github.io/.agents/skills/read-article/scripts/fetch-arxiv-paper.py <arxiv-id> --slug <slug>
-   ```
-   一键完成 tarball 下载→解压→图片提取→WebP 转换→TeX→Markdown→extraction-log 生成。若 tarball 不可用，回退到 arXiv HTML → PDF Docling + `pdftotext -layout`。不得只用 abstract、搜索片段或项目页简介替代全文
+2. 执行 Phase 1（素材获取）：使用 `deepxiv paper <arxiv-id> --raw` 与全局 `~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only` 双通道提取正文、源码包、图片（转 WebP）并生成 `extraction-log.md`；失败时按 `read-article/phases/extraction.md` 降级到 arXiv HTML → `doc_intake.py extract` → `pdftotext -layout`。不得只用 abstract、搜索片段或项目页简介替代全文
 3. 执行 Phase 2（按需分析）：按论文复杂度选 direct / assisted / deep；survey/长文建议启用 background + methodology + experiment + citation lane
 4. 执行 Phase 3（synthesis 导航索引）：生成 `raw/<slug>/synthesis.md`（仅索引，不复制内容）
 5. 自查：检查质量，补充缺口（collect 不创建发布文章 change、不写 HTML）

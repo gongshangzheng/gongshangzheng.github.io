@@ -10,7 +10,7 @@
 
 ## 调研维度
 
-先读取 ../references/scholarly-search.md 及 web-search。按主题设计查询，在官方来源和学术数据库之间交叉核验；不以固定搜索次数代替覆盖判断：
+先读取 `../references/scholarly-search.md` 及全局 `~/.agents/skills/web-search/SKILL.md`。按主题设计查询，在官方来源和学术数据库之间交叉核验；不以固定搜索次数代替覆盖判断：
 
 1. **当前最热的子方向**
    - 近 1-2 年的重大突破

@@ -65,7 +65,7 @@ metadata:
 
 ## 搜索策略
 
-Phase 2 (INVESTIGATION) 涉及网络搜索时，遵循用户级 `web-search` skill（`~/.agents/skills/web-search/SKILL.md`）的策略：通道选择、代理探测与可复用脚本（search.py / wiki.py / arxiv.py）都在那里。
+Phase 2 (INVESTIGATION) 涉及网络与外部检索时，统一遵循全局 `web-search` skill（`~/.agents/skills/web-search/SKILL.md`）及其网络/代理规则（`references/proxy-use.md`）；学术文献补充检索按需配合全局 `~/.agents/skills/google-scholar/SKILL.md` 与 `~/.agents/skills/doc-intake/SKILL.md`。
 
 ### 何时主要依赖 web 搜索
 
@@ -79,10 +79,10 @@ Phase 2 (INVESTIGATION) 涉及网络搜索时，遵循用户级 `web-search` ski
 
 1. **先判定意图**：`factual / status / comparison / tutorial / exploratory / news / resource`
 2. **再生成 query bundle**：围绕主题生成 3-5 个互补搜索变体
-3. **按优先级检索**：`~/.venv/bin/python ~/.agents/skills/web-search/scripts/search.py "<query>"`（自动探测代理：在线→DDG，离线→搜狗直连；离线时先告知用户「Proxy 没开」）；维基/arXiv 用同目录 `wiki.py` / `arxiv.py`
+3. **按全局 `web-search` 优先级检索**：按 `open-websearch`（Bing / Baidu / CSDN 等）、`~/.agents/skills/web-search/scripts/search.py`（Tavily / Brave）与 `wiki.py` / `openalex.py` / `s2.py` 选用当前可用通道（禁止写死局部代理端口或过时自动回退规则）
 4. **去重与初排**：优先保留官方来源、原始来源
 5. **必要时线程深挖**：对 GitHub issue / PR、论坛帖子继续追踪
-6. **内容抽取**：对高价值 URL 用 `curl` 抓正文（代理在线加 `-x http://127.0.0.1:7890`；JS 渲染页改用该站 API 或搜索摘要）
+6. **内容抽取**：按 `web-search` 与 `web_fetch` 抓取高价值页面原文；PDF/文档交 `~/.agents/skills/doc-intake/scripts/doc_intake.py extract` 解析
 7. **结构化输出**：搜索结果按统一 contract 整理
 
 ### 关键边界
@@ -125,14 +125,14 @@ Phase 2 (INVESTIGATION) 涉及网络搜索时，遵循用户级 `web-search` ski
 
 ### 执行步骤
 
-1. **统一分类**：所有系列文章共享同一 `subcategory`
+1. **统一分类**：所有系列文章在 `aliases` 中共享同一 `categories/...` 路径（禁止使用已废弃的 `categories:`/`subcategory:`/`hub:` 字段）
 2. **创建 Hub 页**：
    ```bash
    cd ~/gongshangzheng.github.io
    node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <hub-slug> --hub
    ```
 3. **填充 Hub 页**：引论 + 章节目录 + 研究资源索引
-4. **编号一致性检查**：先列出同一 subcategory 的现有 sub_id，确认无重复
+4. **编号一致性检查**：运行 `scripts/check-sub-id.py --category <分类关键词>` 检查同路径现有 `sub_id`，确认无重复
 5. **构建验证**：`node build.js` 确认无错误
 6. **Git push**
 
@@ -166,4 +166,4 @@ Phase 2 (INVESTIGATION) 涉及网络搜索时，遵循用户级 `web-search` ski
 | 开放问题/知识缺口 | ≥ 3 个，每个 ≥ 50 字 |
 | 来源数量 | ≥ 15 个已验证来源 |
 | core 来源注释 | 每个 ≥ 200 字 |
-| 引用 | 重要事实句全部带 `$@key$` |
+| 引用与结构体检 | 重要事实句全部带 `#key#`（与 `.sources li[data-cite-key]` 闭合）；运行 `node lib/lint-html.js src/pages/<slug>.html` 无 error 且检查元素统计 |
