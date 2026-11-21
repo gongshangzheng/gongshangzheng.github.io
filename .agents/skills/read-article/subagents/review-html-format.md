@@ -108,18 +108,17 @@ trigger: read-article Phase 6 HTML 规范维度按需委派
 ```html
 <div class="photo">
   <img src="media/images/<slug>/image_xxx.webp" alt="描述" loading="lazy">
-  <div class="cap">图 1：图片描述（来源：论文名, Fig.N）</div>
+  <div class="cap">图 1：图片内容描述</div>
 </div>
 ```
-- [ ] 使用 `.photo` + `.cap` 组件
+- [ ] 使用 `.photo` + `.cap` 组件（或原生 `<svg>`，并遵循 `~/.agents/skills/report-figures/SKILL.md` 做视觉自查）
 - [ ] 图片路径引用实际存在的文件（**必须用 `ls media/images/<slug>/` 验证文件存在**）
-- [ ] 图片格式为 WebP（`.webp` 后缀）
-- [ ] 至少 3 张关键图片（综述类文章 ≥ 5 张，每篇 must-read-paper ≥ 1 张原图）
-- [ ] 每张图有来源标注，明确区分"论文原图 / 官方图 / PDF crop / 网络图 / 代码绘制示意图"
-- [ ] arXiv 论文图片优先从 source tarball 提取；不得用代码绘制图替代可获得的论文原图
-- [ ] **零图片检查**：如果整篇文章没有任何 `<img>` 标签，标记为 P0（阻断级），必须从 arXiv source tarball 提取论文原图后重新插入
-- [ ] 关键图片的理解来源是否可追踪：caption / 正文解释 / read 工具视觉理解或 GLM MCP 视觉工具结果
-- [ ] 至少 1 张代码绘制图（mermaid/jsxgraph），仅作为补充示意
+- [ ] 静态光栅图片格式为 WebP（`.webp` 后缀）；原生矢量图可用 `.svg` 或内联 `<svg>`
+- [ ] 核心机制或实验有清晰图示（论文原图 / 原生 SVG / Mermaid / JSXGraph 并列，不设固定张数门禁）
+- [ ] `.cap` 只描述图片内容，出处记录在文末 `.sources`（不在图注写 `来源：`、URL 或页码）
+- [ ] arXiv 论文涉及原文实验结果或结构原图时，优先采用原图或准确重绘的矢量 SVG，不得捏造数据
+- [ ] 运行单页 `node lib/lint-html.js src/pages/<slug>.html` 无 error，并核对其输出的图示与引用统计
+- [ ] 关键图片与 SVG 渲染结果与正文表述一致
 
 ### 6. 字数检查
 

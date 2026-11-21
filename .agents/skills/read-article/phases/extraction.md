@@ -54,13 +54,13 @@ Slug：<slug>
    # ② 源码包/原图/WebP/extraction-log（doc-intake，--assets-only 不重复产正文）
    ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
      arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only [--html] [--pdf]
-   - deepxiv 失败 → 降级：source + pandoc（保护公式）→ arXiv HTML → MinerU/Docling PDF → pdftotext -layout。
+   - deepxiv 失败 → 降级：source + pandoc（保护公式）→ arXiv HTML → MinerU PDF → pdftotext -layout。
    - 超长论文或只需局部：deepxiv paper <id> --section "<从 --head 复制的准确章节名>"。
 
 1. 判断来源类型（非 arXiv）：
    - 本地文档（PDF/Office/EPUB/RTF/HTML/CSV/图片）→ `doc_intake.py extract <file> -o raw/<slug>/sources/`（自动路由 MinerU 首选）。
    - 普通网页 → web_fetch 抓正文；图片下载真实原图，禁止猜 URL。
-   - 每次提取都必须写 `sources/extraction-log.md`，记录 deepxiv / source / HTML / PDF / MinerU / Docling / pdftotext 的成功状态、失败原因和回源指针。
+   - 每次提取都必须写 `sources/extraction-log.md`，记录 deepxiv / source / HTML / PDF / MinerU / pdftotext 的成功状态、失败原因和回源指针。
 
 2. PDF fallback 文本/结构化提取命令（解析器只负责文本、表格、公式、layout，不负责最终截图）：
    # 使用全局 venv（见 SKILL.md Python 环境章节）
@@ -85,8 +85,7 @@ Slug：<slug>
      它创建 `sources` / `figures/<slug>` / `images/<slug>` / `analysis` 四个目录；
      手工初始化时也必须包含 `analysis/`，否则 Phase 2 lane 无输出位置。
 
-   > 工具位置：`~/.agents/skills/doc-intake/scripts/doc_intake.py`（全局管理层；旧 read-article 私有
-   > `fetch-arxiv-paper.py` 与 repo 级 `convert-figures.py` 已迁移至此，分别对应 `arxiv` 与 `convert-figures` 子命令）。
+   > 工具位置：`~/.agents/skills/doc-intake/scripts/doc_intake.py`（全局统一提取管理层，提供 `arxiv` 与 `convert-figures` 等子命令）。
    > 运行环境：全局 venv `~/.venv/bin/python3`（pymupdf/pillow/numpy/html-to-markdown/zxing-cpp/xlrd 已装齐）。
 
    ```bash
@@ -165,10 +164,10 @@ PY
    - 只有当 arXiv source tarball、arXiv/官方 HTML、官方仓库/项目页都拿不到可用图片时，才允许 PDF crop。
    - 使用前必须记录 fallback 原因。
    - bbox 来自 `mineru-layout` 产物的 content_list image 块（MinerU v4 云端版面检测），渲染由 PyMuPDF 按 bbox 在源 PDF 上 300-400 DPI clip 完成。
-   - **与 ❌ Docling referenced 图片的区别**：本脚本只借 Docling 的 bbox 坐标，**不使用** Docling 自家 `--image-export-mode referenced` 产出的 144 DPI 整页/区域截图（那玩意遇到矢量 figure 会空白，PerformRecast 踩过坑）。PyMuPDF 在源 PDF 上 clip 渲染矢量内容是正确的。
+   - **禁止使用低分辨率整页/区域截图**：未基于原 PDF 高 DPI clip 的低清渲染图遇到矢量 figure 容易空白或锯齿；必须由 `doc_intake.py crop-figures` 结合 `mineru-layout` 坐标与 PyMuPDF 渲染。
 
    ```bash
-   # 1. 先出版面坐标 JSON（MinerU v4 云端；docling 已移除）
+   # 1. 先出版面坐标 JSON（MinerU v4 云端）
    ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py mineru-layout \
      "<pdf-url 或本地 PDF>" -o ~/gongshangzheng.github.io/raw/${SLUG}/sources/${SLUG}-layout.json
 
@@ -187,32 +186,32 @@ PY
    ```
    工具同时写 `figures/<slug>/figures-manifest.json`，记录每张图的 page_no / bbox / self_ref / caption / 尺寸 / 空白嫌疑，供后续 HTML 配 `cap` 使用。如某张 `blank_suspect: true`，说明矢量渲染可能失败，需人工复核或回退到更高 DPI。
 
-   **优先级 E：blog-images 搜到的可靠公开图片（补充来源）**
-   - 当论文原始来源图不足，或需要背景配图/作者照片/机构示意图时，先读取并遵循 `~/gongshangzheng.github.io/.agents/skills/blog-images/SKILL.md`。
+   **优先级 E：可靠公开图片补充与原生 SVG（补充来源）**
+   - 当论文原始来源图不足，或需要背景配图/作者照片/机构示意图时，先读取并遵循 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`；架构/机理与数学/信号图示亦可与全局 `~/.agents/skills/report-figures/SKILL.md` 原生 SVG / Mermaid / JSXGraph 并列使用。
    - 只接受来源可靠、分辨率足够、与正文事实一致的图片；必须下载到本地，禁止 hotlink。
 
    **质量门槛**
    - 博客/报告最终图片宽度建议 ≥ 1200 px；
-   - 架构图、曲线图、重建对比图低于 1200 px 必须重提；
+   - 架构图、曲线图、重建对比图低于 1200 px 必须重提（或改用矢量 SVG / Mermaid / JSXGraph 重绘）；
    - 最终图片统一从 `figures/<slug>/` 复制到 `images/<slug>/`；
-   - Docling 产物不得复制到 `images/<slug>/`。
-   - **AI 生图完全禁止**（学术场景硬规则）：所有 source / HTML / GitHub / 用户截图 / PDF crop / blog-images 途径都失败时，改用表格重排、文字描述 + 原文锚点链接，或代码绘制示意图；不得生成假图
+   - 低分辨率整页解析预览图或 `_artifacts/` 临时产物不得复制到 `images/<slug>/`。
+   - **AI 生图完全禁止**（学术场景硬规则）：所有原图提取与搜图途径都不足以表达时，改用表格重排、文字描述 + 原文锚点链接，或按 `~/.agents/skills/report-figures/SKILL.md` / Mermaid / JSXGraph 绘制矢量示意图；不得生成假图
 
    ```bash
    mkdir -p ~/gongshangzheng.github.io/raw/<slug>/images/<slug>/
    cp ~/gongshangzheng.github.io/raw/<slug>/figures/<slug>/* \
       ~/gongshangzheng.github.io/raw/<slug>/images/<slug>/ 2>/dev/null || true
 
-   # 清理 Docling 临时图，防止误用
+   # 清理临时解析图目录，防止误用
    find ~/gongshangzheng.github.io/raw/<slug>/sources/ -name "*_artifacts" -type d -prune -exec rm -rf {} +
    ```
 
 4. 校验：
    - Markdown 非空，前 40 行有实质内容
    - JSON 格式验证通过
-   - 最终图片目录非空且非 Docling 来源：ls ~/gongshangzheng.github.io/raw/<slug>/images/<slug>/ | wc -l
+   - 检查最终图片目录：`ls ~/gongshangzheng.github.io/raw/<slug>/images/<slug>/ | wc -l`（若主要采用原生 SVG / Mermaid / JSXGraph，则允许图片目录为空）
    - 关键图片宽度 ≥ 1200 px（用 `python3 - <<PY ... PIL.Image.open ...` 或 `identify` 检查）
-   - 不存在 `sources/*_artifacts` 或 `temp-docling-images/` 遗留
+   - 不存在 `sources/*_artifacts` 等临时解析产物遗留
    - arXiv 论文：必须记录 source tarball 是否可用、source 路径、tex/figure 数量、HTML 是否可用、HTML URL、提取到的 figure URL 数量、PDF fallback 是否使用；提取标题/作者/机构/摘要/发表时间/分类
 
 5. 写 meta.md（Markdown 格式，便于后续 Phase 3/4 消费）：
@@ -269,7 +268,7 @@ raw/<slug>/
 ├── figures/
 │   └── <slug>/               ← 高质量原图/source/PDF crop
 ├── images/
-│   └── <slug>/               ← 最终可用于 HTML/blog 的图片（禁止 Docling artifacts）
+│   └── <slug>/               ← 最终可用于 HTML/blog 的图片（禁止低分辨率 artifacts）
 ├── analysis/                 ← Phase 2 按需生成的 analysis lane（可为空）
 └── (synthesis.md)            ← Phase 3 生成；OpenSpec change 由 Phase 4 创建
 ```

@@ -43,16 +43,16 @@
 
 ## 6.5 更新 Hub 页
 
-`node build.js` 已自动根据文章 frontmatter 的 `categories` / `subcategory` 生成 taxonomy index（`public/categories/<cat>/<subcat>/index.html`），无需手动维护。
+`node build.js` 已自动根据文章 `aliases` 中的 `categories/...` 路径生成 taxonomy index（`public/categories/<cat>/<subcat>/index.html`），无需手动维护。
 
 本步骤仅处理**手动维护的专题 Hub 页**（`src/pages/*-hub.html`）：
 
-1. 检查新文章的 `subcategory` 是否与某个 Hub 页匹配
+1. 检查新文章 `aliases` 中的 `categories/...` 路径是否与某个 Hub 页匹配
 2. 若匹配，在 Hub 页合适位置追加 `period-card` 链接，更新 `updated_at`
 3. `cd ~/gongshangzheng.github.io && node build.js`
 4. 无匹配 Hub 页则跳过
 
-> **Hub 页别名规范**：Hub 页应将 subcategory 的 taxonomy 路径设为 alias，如 `aliases: ["图论", "categories/数学/图论/index"]`。这样 build 系统会自动将 Hub 页内容写入对应的 subcategory index 页。
+> **Hub 页别名规范**：Hub 页应在 `aliases` 中声明 `/index` 替换路径，如 `aliases: ["图论", "categories/数学/图论/index"]`。这样 build 系统会自动将 Hub 页内容写入对应的分类 index 页。
 
 ---
 

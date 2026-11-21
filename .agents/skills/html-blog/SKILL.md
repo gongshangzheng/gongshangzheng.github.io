@@ -3,7 +3,7 @@ name: html-blog
 description: |
   管理并发布静态 HTML 博客文章到 ~/gongshangzheng.github.io。
   本 skill 是所有博客 HTML 生成的唯一入口，负责创建、frontmatter 规范和发布流程。
-  上游 skill（academic-research、deep-research、historical-narrative、read-article）通过本 skill 发布文章。
+  上游 skill（academic-research、arxiv-paper-digest、book-to-blog、course-notes、deep-research、github-repo-read、historical-narrative、read-article）通过本 skill 发布文章。
   MANDATORY TRIGGERS: 发布到博客, 写博客, 同步到博客, 更新博客, blog, 博客, post article, write blog, publish blog, 生成 HTML, 发布 HTML
 version: 3.1.0
 category: html-generation
@@ -12,7 +12,8 @@ documentation: |
   本文档是博客 HTML 写作规范的唯一事实来源（Single Source of Truth）。
   详细语法规范已拆分为独立 skill，按需读取：
   - blog-syntax skill（~/gongshangzheng.github.io/.agents/skills/blog-syntax/）— 包含全部 HTML 组件、数学公式、引用/Shortcode/Wiki 链接、图片、课件、Mermaid、JSXGraph、发布流程和样式参考；站内文章交叉引用优先使用标题语法 `[[@标题]]`，路径/锚点跳转使用 `[[path#anchor]]`
-  - blog-categories skill（~/gongshangzheng.github.io/.agents/skills/blog-categories/）— 分类映射表与判断规则
+  - blog-categories skill（~/gongshangzheng.github.io/.agents/skills/blog-categories/）— 分类映射表、判断规则、aliases、sub_id 与 Hub 索引替换规范
+  - blog-rules skill（~/gongshangzheng.github.io/.agents/skills/blog-rules/）— 共享系列规则、配图来源优先级、发布流程与 OpenSpec 内容门禁；注意库内 6 个博客定制 `openspec-*` skill 管内容门禁，与全局 `~/.agents/skills/openspec-workflow` 的 MCP 工具操作协议互补
   - templates/course-note-section-template.html — 课程笔记 HTML 片段模板，由 course-notes 等上游技能调用
 ---
 ## Python 环境
@@ -49,15 +50,15 @@ documentation: |
       ↓
 capture.js 创建骨架（本 skill 执行）
       ↓
-Phase 1: Frontmatter（填写 title / description / categories / tags / hero_* / papers / repos）
+Phase 1: Frontmatter（填写 title / description / aliases / tags / hero_* / papers / repos）
       ↓
-Phase 2: 正文（读取 blog-syntax skill 的 references/ 按需使用组件语法；图片必须按 html-components.md 的「图片」章节用 <div class="photo"> 包裹，禁止裸 <img>）
+Phase 2: 正文（读取 blog-syntax skill 的 references/ 按需使用组件语法；位图按 html-components.md 用 <div class="photo"> 包裹，禁止裸 <img>，SVG 遵循全局 report-figures）
       ↓
 Phase 3: 引用与参考来源配置（必做，不可跳过）
   ├─ 正文中用 #key# 标注所有重要事实性句子
   └─ 底部 .sources 列表中每条文献加 data-cite-key（slugify 后的 key）
       ↓
-复制图片 → 放置 PDF/PPT 到 `media/`（博客仓库根目录） → node build.js 验证 → git push
+复制图片 → 放置 PDF/PPT 到 `media/`（博客仓库根目录） → 单页 `node lib/lint-html.js src/pages/<slug>.html` 检查与核对元素统计 → `node build.js` 验证 → `git push`
       ↓
 检查 frontmatter 中 `notify` 字段
   ├─ `notify: true` → 发送邮件通知
@@ -70,8 +71,8 @@ Phase 3: 引用与参考来源配置（必做，不可跳过）
 3. ✅ 构建后编译产物中每个 `<cite>` 有对应的 `data-cite-key` 在 `.sources li` 中存在
 4. ✅ 源码中没有 `<p>$$...$$</p>` 或 `<p>\[...\]</p>`；display math 必须独占一行、不被 `<p>` 包裹
 5. ✅ 正文小节标题使用 `<h3 class="section-title">` / `<h4 class="ch-section">`，禁止裸 `<h3>` / `<h4>`（info-box / def-box / theorem-box / example-box / sources 内部标题除外）
-6. ✅ 运行 `node lib/lint-html.js <page.html>` 检查 HTML 结构（闭合标签、嵌套错误、未识别的 shortcode 等）
-7. ✅ 图片严格遵循 html-components.md 的「图片」语法：裸 `<img>` 必须包裹在 `<div class="photo">` 中，源文件使用 WebP 格式并存放在 `media/images/<slug>/` 下
+6. ✅ 完成单页后**固定运行** `node lib/lint-html.js src/pages/<slug>.html`，确认 HTML/Frontmatter 无错误并向用户/审核流读取汇报页面元素统计（视觉元素：图片 / SVG / Mermaid / 绘图；结构组件：Admonition / Callout / 知识框 / 表格；引用 / 来源）
+7. ✅ 图片与矢量图遵循 `blog-rules/references/image-priority.md` 与 `blog-syntax/references/images.md`：位图使用 WebP 放在 `media/images/<slug>/` 并用 `<div class="photo">` 包裹；`.svg` 与内联 `<svg>` 同等可用且需完成视觉自查
 
 > ⚠️ **常见翻车点**：`cp-ch05-baseband.html` 曾因 `<p>$$...$$</p>`、裸 `h3/h4` 小节标题、`.sources li` 缺 `data-cite-key` 导致页面渲染异常与引用联动失效。以上 7 项闸门即为此类问题的强制防线。
 
@@ -128,11 +129,9 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> --hub
 | `description` | ✅ | 一句话 meta description |
 | `created_at` | ✅ | `YYYY-MM-DDTHH:mm:ss`，精确到秒 |
 | `updated_at` | ✅ | `YYYY-MM-DDTHH:mm:ss`，精确到秒 |
-| `categories` | ❌ | 从 §1.4 选取，只能填 **1 个** |
-| `subcategory` | ❌ | 从 §1.4 选取，单值字符串 |
-| `sub_id` | ❌（**系列文章必填**） | 整数，用于 index 页面排序。详细赋值规则见 **blog-aliases** skill |
+| `aliases` | ❌（建议必填分类路径） | `["categories/<分类>/<子分类>", "别名1"]`，用于分类归属、搜索别名与 Hub 页替换 index。详细规范见 **blog-categories** skill |
+| `sub_id` | ❌（**系列文章必填**） | 整数，用于同级路径排序（Hub 页固定 `0`，其余步长 `10`）。详细规则见 **blog-categories** skill |
 | `tags` | ❌ | `["tag1", "tag2", ...]`，3-5 个 |
-| `aliases` | ❌ | `["别名1", "别名2"]`，用于搜索和 taxonomy 索引页替换。详细规范见 **blog-aliases** skill |
 | `pin` | ❌ | `true` 时在首页 Pinned 置顶区显示；默认不置顶 |
 | `papers` | ❌ | `["https://arxiv.org/abs/xxxx", ...]`，论文链接列表，自动渲染到文章头部和底部。arXiv 链接自动格式化为 `arXiv:xxxx.xxxxx` |
 | `repos` | ❌ | `["https://github.com/user/repo", ...]`，代码仓库链接列表，自动渲染到文章头部和底部。GitHub 链接自动格式化为 `user/repo` |
@@ -256,11 +255,11 @@ Hub 页模板 `templates/hub-template.html` 已内置上述三标签结构。创
 - `blog-syntax` skill 的 `references/syntax.md`
 - `templates/course-note-section-template.html`
 
-### 1.4 Category 与 Subcategory 规范
+### 1.4 分类路径规范（`aliases` 与 `sub_id`）
 
-> **已拆分为独立 skill**：完整的分类映射表、判断规则和新建规则见 `blog-categories` skill（`~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md`）。
+> **唯一事实来源**：完整的分类路径表、翻译注册表、`aliases` 别名用法、taxonomy 索引页替换和 `sub_id` 排序规则统一见 `blog-categories` skill（`~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md`）。
 >
-> 填写 `categories` / `subcategory` 时，必须先读取该 skill 中的分类映射表，从中选取。
+> `categories`、`subcategory`、`subsubcategory` 与 `hub` frontmatter 字段已废弃（`lib/lint-html.js` 会直接报错），一律改用 `aliases: ["categories/..."]`。
 
 ### 1.5 Frontmatter 填写阶段
 
@@ -271,9 +270,8 @@ capture.js 生成骨架后，**先完成 frontmatter 再写正文**：
 | 1 | `title` 写入最终标题 |
 | 2 | `description` 一句话概括 |
 | 3 | `created_at` 和 `updated_at` 格式为 `YYYY-MM-DDTHH:mm:ss`（精确到秒）|
-| 4 | `aliases` 从 blog-categories skill 选取已有分类路径，或按规则创建新的；数学型课程笔记必须使用 `categories/数学/...` 路径，不要机械保留 capture.js 默认的 `categories/课程/...` |
-| 4b | `subcategory` 从 §1.4 选取对应子分类（可选）；禁止填写不在 `blog-categories` skill 中的历史遗留值（如 `Semantic Communication`、`Communication & Coding` 等） |
-| 5 | `tags` 3-5 个 |
+| 4 | `aliases` 从 `blog-categories` skill 选取已有 `categories/...` 分类路径或按规则创建新的；数学型课程笔记必须使用 `categories/数学/...` 路径，不要机械保留 `capture.js --course` 的默认 `categories/课程/<课程名>` 占位；禁止填写已废弃的 `categories`、`subcategory`、`subsubcategory`、`hub` |
+| 5 | `tags` 3-5 个（超过 5 个触发 lint 警告） |
 | 6 | 含公式则 `mathjax: true` |
 | 7 | `hero_*` 根据文章类型填写 |
 | 8 | 论文解读文章必须填写 `papers`（arXiv/DOI 链接），开源项目文章必须填写 `repos`（GitHub 链接） |
@@ -281,7 +279,7 @@ capture.js 生成骨架后，**先完成 frontmatter 再写正文**：
 
 ### 1.6 CSS Modules（按需加载）
 
-博客 CSS 已拆分为模块，存放在 `src/assets/css/modules/`。构建时 `build.js` 根据清单自动合并。
+博客 CSS 已拆分为模块，存放在 `assets/css/modules/`（注意位于仓库根 `assets/`，非 `src/assets/`）。构建时 `build.js` 根据清单自动合并。
 
 **始终加载**（14 个核心模块，自动合并为 `hugo-theme.css`）：
 
@@ -325,15 +323,15 @@ css_modules: ["course"]
 
 构建器会自动注入 `<link rel="stylesheet" href="assets/css/modules/course.css">`。
 
-**模块配置文件**：`src/assets/css/css-manifest.json` 定义了哪些模块始终加载、哪些可选。修改模块归属后运行 `node build.js` 即可生效。
+**模块配置文件**：`assets/css/css-manifest.json` 定义了哪些模块始终加载、哪些可选。修改模块归属后运行 `node build.js` 即可生效。
 
 **编辑 CSS 的规则**：
-- 只编辑 `modules/*.css` 中的文件，不要编辑 `hugo-theme.css`（它是构建产物）
+- 只编辑 `assets/css/modules/*.css` 中的文件，不要编辑 `hugo-theme.css`（它是构建产物）
 - 修改后运行 `node build.js` 验证
 
-### 1.7 Aliases、sub_id 与 Taxonomy 索引页替换
+### 1.7 Aliases、`sub_id` 与 Taxonomy 索引页替换
 
-> **已迁移至独立 skill**：`blog-aliases`（项目级 `.agents/skills/blog-aliases/SKILL.md`）。
+> **已统一收口至 `blog-categories` skill**（项目级 `.agents/skills/blog-categories/SKILL.md`）。
 > 所有关于 `aliases`、`sub_id`、taxonomy index 替换、Hub 页别名、`sortable-list`/`post-graph` 短代码的规范，请读取该 skill。
 
 ---
@@ -429,7 +427,7 @@ slugifyKey 规则（来自 `citation.js`）：
 | 站点地址 | https://gongshangzheng.github.io |
 | 提交钩子 | `githooks/post-commit` → `scripts/skill-evolution-hook.js`（需 `git config core.hooksPath githooks`） |
 
-> **提交钩子（post-commit）— 架构变更 → skill 自进化提醒**：本仓库已配置 `core.hooksPath=githooks`。每次 `git commit` 后，钩子检查本次改动文件：若涉及**网站架构文件**（`lib/`、`scripts/`、`assets/js/`、`assets/css/`、`src/templates/`、`build.js`、`config.json`、`tests/`、`docs/`、`.agents/skills/`、`.github/workflows/`、`data/category-names.json` 等），会自动打印带 `[skill-evolution]` 标记的提醒并映射到可能受影响的 skill（如 `lib/taxonomy.js`→blog-categories/blog-aliases，`assets/css/`→site-design-language，默认→site-dev）。**文章提交**（`src/pages/*.html`）与**资源提交**（`media/`、`raw/`）**不会触发**，故常规发布流程不受影响。看到提醒时：阅读受影响 skill 的 SKILL.md，确认是否与架构变更产生偏差，若有则更新并提交，保持 skill 与站点架构一致。待办同时写入 `.cache/skill-evolution-pending.log`（gitignored）。新克隆需执行 `git config core.hooksPath githooks`。
+> **提交钩子（post-commit）— 架构变更 → skill 自进化提醒**：本仓库已配置 `core.hooksPath=githooks`。每次 `git commit` 后，钩子检查本次改动文件：若涉及**网站架构文件**（`lib/`、`scripts/`、`assets/js/`、`assets/css/`、`src/templates/`、`build.js`、`config.json`、`tests/`、`docs/`、`.agents/skills/`、`.github/workflows/`、`data/category-names.json` 等），会自动打印带 `[skill-evolution]` 标记的提醒并映射到可能受影响的 skill（如 `lib/taxonomy.js`→blog-categories/site-dev，`assets/css/`→site-design-language，默认→site-dev）。**文章提交**（`src/pages/*.html`）与**资源提交**（`media/`、`raw/`）**不会触发**，故常规发布流程不受影响。看到提醒时：阅读受影响 skill 的 SKILL.md，确认是否与架构变更产生偏差，若有则更新并提交，保持 skill 与站点架构一致。待办同时写入 `.cache/skill-evolution-pending.log`（gitignored）。新克隆需执行 `git config core.hooksPath githooks`。
 
 ### 2.3 可用组件速查
 
@@ -443,7 +441,7 @@ slugifyKey 规则（来自 `citation.js`）：
 | 引用块 | `<div class="quote"><p>「...」</p><div class="who">出处</div></div>` | 课程/文献原话 |
 | 行内标签 | `<div class="tags"><span class="tag">标签</span></div>` | 人物身份、机构、技术栈、论文属性等短标签 |
 | 表格 | `<div class="table-wrap"><table>...</table></div>`；长文本总览表可用 `<div class="table-wrap wide"><table>...</table></div>` + 显式 `<br>`；参数表用 `<div class="table-wrap param-table"><table>...</table></div>` | 对比、参数列表；长文本总览表优先用 `wide + <br>` 做语义换行；参数名/路径/命令列不应压缩换行，应横向滚动 |
-| 图片 | `<div class="photo"><img src="media/images/<slug>/xxx.webp" loading="lazy"><div class="cap">说明</div></div>` | 配图。**必须使用 WebP 格式**。源文件放 `media/images/<slug>/`，HTML 引用 `.webp` 后缀 |
+| 图片 | `<div class="photo"><img src="media/images/<slug>/xxx.webp" loading="lazy"><div class="cap">说明</div></div>`（矢量亦可用 `.svg` 或内联 `<svg>`） | 配图。位图统一 WebP，矢量按全局 `report-figures` 绘制；图注只写内容，出处放 `.sources` |
 | 课件引用 | `{{< docref "pdf/课程名/xx.pdf" page=12 title="标题" >}}` | 轻量引用课件出处 |
 | 课件展示 | `{{< docpage "pdf/课程名/xx.pdf" page=12 title="标题" >}}` | 沉浸式展示课件整页 |
 | 多页课件 | `{{< docpages "pdf/课程名/xx.pdf" pages="2,4-6" title="标题" >}}` | 连续展示多页课件 |
@@ -478,7 +476,7 @@ slugifyKey 规则（来自 `citation.js`）：
 3. **核心信息用内容块包裹。** 数学定义 → `def-box`，定理/准则 → `theorem-box`，一句话要点 → `callout`。禁止把核心定义裸露为普通段落。
    **例题特殊规则**：同一 `ch` 章内 ≥2 道例题时，必须用 `code-tabs collapsible example-tabs` 包裹所有 `example-box`，放在章末 `<h3 class="section-title">例题区</h3>` 下；仅 1 道例题时可单独用 `example-box`。
 4. **组件服务于内容，不决定内容。** 没有规定每个章节必须包含特定组件——用什么组件取决于内容本身需要什么形式。
-5. **大领域优先系列化。** 当主题覆盖多个技术范式、文章需要同时承担综述/教程/业务选型/工程成本等多重目标时，不要强行写成一篇超长文章。应拆成同一 `categories` / `subcategory` 下的系列文章，并用总览篇或 Hub 页提供阅读路径。系列文章要像写书一样先做结构规划：总览篇是“序章/目录”，专题篇是“章节”，最终篇是“结语/选型”；每篇文章开头交代本篇在系列中的位置，结尾提供前后篇导航和本篇小结。
+5. **大领域优先系列化。** 当主题覆盖多个技术范式、文章需要同时承担综述/教程/业务选型/工程成本等多重目标时，不要强行写成一篇超长文章。应拆成同一 `aliases` 分类路径下的系列文章，并用总览篇或 Hub 页提供阅读路径。系列文章要像写书一样先做结构规划：总览篇是“序章/目录”，专题篇是“章节”，最终篇是“结语/选型”；每篇文章开头交代本篇在系列中的位置，结尾提供前后篇导航和本篇小结。
 
 #### 各文章类型的结构入口
 
@@ -537,79 +535,26 @@ slugifyKey 规则（来自 `citation.js`）：
 
 ### 2.4 详细参考文档（按需读取）
 
+以下 HTML 写作语法文件由 **blog-syntax** skill（`~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/`）维护，按需读取：
+
 | 文件 | 何时读取 |
 |------|---------|
-> 以下参考文件已全部迁移至 **blog-syntax** skill（`~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/`），按需读取：
->
->| 文件 | 何时读取 |
->|------|---------|
->| `html-components.md` | 写正文时 — 全部 HTML 组件语法 |
->| `mathjax.md` | 含数学公式时 — 分隔符、转义规则 |
->| `syntax.md` | 使用引用/Shortcode/Wiki链接时 |
->| `plots.md` | 使用 functionplot / JSXGraph 数学函数图、信号图时 |
->| `docref.md` | 使用 docref / docpage / docpages 课件引用时 |
->| `mermaid.md` | 使用 Mermaid 流程图/架构图时 |
->| `images.md` | 处理图片时 — 配图策略、来源验证 |
->| `publish.md` | 发布时 — 构建、git push、邮件通知 |
->| `style.md` | 需要调色板/排版/排查错误时 |
+| `html-components.md` | 写正文时 — 全部 HTML 组件语法（含 Admonition 模板与 SVG 图标） |
+| `mathjax.md` | 含数学公式时 — 分隔符、转义规则 |
+| `syntax.md` | 使用引用/Shortcode/Wiki链接时 |
+| `plots.md` | 使用 functionplot / JSXGraph 数学函数图、信号图时 |
+| `docref.md` | 使用 docref / docpage / docpages 课件引用时 |
+| `mermaid.md` | 使用 Mermaid 流程图/架构图时 |
+| `images.md` | 图片 HTML 标签与并排排版语法（配图来源优先级与搜图见 `blog-rules/references/image-priority.md`） |
+| `style.md` | 需要调色板/排版/排查错误时 |
+
+发布与构建流程见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md`；矢量 SVG 与 Matplotlib 数据图规范见全局 `~/.agents/skills/report-figures/SKILL.md`。
 
 ---
 
-## 2.5 Admonition 组件详解
+## 2.5 Admonition 组件选择指南
 
-Admonition 是带图标和颜色编码的提示块，适用于**核心原则、技巧、警告**等需要视觉强调的场景。与 `callout`（一句话要点）和 `info-box`（背景说明）互补。
-
-### 完整模板
-
-```html
-<div class="admonition tip">
-  <div class="admonition-title">
-    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-    标题文字
-  </div>
-  <div class="admonition-content"><p>内容...</p></div>
-</div>
-```
-
-### 六种类型
-
-| 类型 | class | 颜色 | 适用场景 |
-|------|-------|------|----------|
-| note | `admonition note` | 🔵 蓝 | 重要原则、核心结论 |
-| tip | `admonition tip` | 🟡 金 | 技巧、建议、步骤指引 |
-| warning | `admonition warning` | 🟠 橙 | 注意事项、潜在问题 |
-| danger | `admonition danger` | 🔴 红 | 严重警告、禁止事项 |
-| info | `admonition info` | 🔵 蓝 | 补充信息、背景说明 |
-| success | `admonition success` | 🟢 绿 | 成功案例、确认结论 |
-
-### 各类型图标 SVG
-
-**note / info**：
-```html
-<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
-```
-
-**tip**：
-```html
-<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>
-```
-
-**warning**：
-```html
-<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-```
-
-**danger**：
-```html
-<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
-```
-
-**success**：
-```html
-<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 11-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-```
-
-### 选择指南
+Admonition 是带图标和颜色编码的提示块，适用于**核心原则、技巧、警告**等需要视觉强调的场景（`note` / `tip` / `warning` / `danger` / `info` / `success` 六种）。具体 HTML 模板与图标 SVG 统一见 `blog-syntax/references/html-components.md`。
 
 | 场景 | 推荐组件 |
 |------|----------|
@@ -617,18 +562,19 @@ Admonition 是带图标和颜色编码的提示块，适用于**核心原则、�
 | 较长背景说明（有 h3 标题） | `.info-box` |
 | 需要类型区分和图标的强调提示 | `.admonition` |
 
-> ⚠️ **禁止**凭记忆写 HTML 组件。不熟悉的组件必须先读取对应 reference 文件。
+> ⚠️ **禁止**凭记忆写 HTML 组件。不熟悉的组件必须先读取对应 reference 文件或运行 `~/.venv/bin/python3 scripts/component-snippet.py <组件名>`。
 
 ---
 
 ## 3. 上游 Skill 对接规范
 
-其他 skill（academic-research、deep-research、historical-narrative、read-article）发布文章时：
+其他内容生产 skill（`academic-research`、`arxiv-paper-digest`、`book-to-blog`、`course-notes`、`deep-research`、`github-repo-read`、`historical-narrative`、`read-article`）发布文章时：
 
 1. **调用 capture.js 创建骨架**，不要手动创建文件
-2. **frontmatter 规范**以本 skill §1 为准，不得自创规则
+2. **frontmatter 规范**以本 skill §1 为准，不得自创或使用废弃字段（`categories`/`subcategory`/`subsubcategory`/`hub`）
 3. **组件语法**以 **blog-syntax** skill 的 `references/` 为准，不得自行维护模板
 4. **上游 skill 可指定 template 参数**，capture.js 根据参数选择对应模板
-5. **发布后更新 Hub 页**：`node build.js` 自动更新 taxonomy index；仅当存在手动维护的专题 Hub 页（`src/pages/*-hub.html`）且新文章 aliases 分类路径匹配时，需更新 `chapter-list`、阅读路径、关系图入口或卡片目录，并重新 build。Hub 页别名与 `sub_id` 规范见 **blog-aliases** skill。
-7. **papers / repos 自动填充**：read-article、academic-research 发布论文解读时，必须将论文的 arXiv/DOI 链接写入 `papers` 字段；github-repo-read 发布源码解读时，必须将 GitHub 仓库 URL 写入 `repos` 字段。这两个字段会自动渲染到文章头部 meta 区和底部 footer 区。
-6. **系列文章交付**：上游 skill 判断主题过大时，应在同一 `aliases` 分类路径下创建多篇文章。总览篇负责领域地图、文章目录和推荐阅读顺序；专题篇负责单一问题的深讲；最终篇负责综合比较、业务选型、算力/成本和开放问题。所有系列文章 frontmatter 中的 `aliases` 分类路径、核心 tag 应保持一致，避免为系列临时新建不必要分类。系列必须包含：统一命名、统一导航、统一术语、跨篇引用、前后篇衔接、总览页目录，以及每篇各自完整的 sources。`sub_id` 赋值与总览篇接管分类 index 的具体规则见 **blog-aliases** skill。
+5. **发布后更新 Hub 页**：`node build.js` 自动更新 taxonomy index；仅当存在手动维护的专题 Hub 页（`src/pages/*-hub.html`）且新文章 aliases 分类路径匹配时，需更新 `chapter-list`、阅读路径、关系图入口或卡片目录，并重新 build。Hub 页别名与 `sub_id` 规范见 **blog-categories** skill。
+6. **系列文章交付**：上游 skill 判断主题过大时，应在同一 `aliases` 分类路径下创建多篇文章。总览篇负责领域地图、文章目录和推荐阅读顺序；专题篇负责单一问题的深讲；最终篇负责综合比较、业务选型、算力/成本和开放问题。所有系列文章 frontmatter 中的 `aliases` 分类路径、核心 tag 应保持一致，避免为系列临时新建不必要分类。系列必须包含：统一命名、统一导航、统一术语、跨篇引用、前后篇衔接、总览页目录，以及每篇各自完整的 sources。`sub_id` 赋值与总览篇接管分类 index 的具体规则见 **blog-categories** skill。
+7. **papers / repos 自动填充**：`read-article`、`academic-research` 发布论文解读时，必须将论文的 arXiv/DOI 链接写入 `papers` 字段；`github-repo-read` 发布源码解读时，必须将 GitHub 仓库 URL 写入 `repos` 字段。这两个字段会自动渲染到文章头部 meta 区和底部 footer 区。
+8. **单页写完即检**：每完成或实质改写一篇 `src/pages/<slug>.html`，固定运行 `node lib/lint-html.js src/pages/<slug>.html` 检查语法与核对自动输出的元素构成统计。

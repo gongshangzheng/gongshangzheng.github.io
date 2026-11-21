@@ -59,7 +59,7 @@ PYEOF
 
 | 层级 | 策略 | 数量 | 深度 |
 |------|------|------|------|
-| **Survey** | `arxiv-paper-digest` + `web-search` / `scientific-agent-skills` 检索 survey/review/tutorial/systematic review | 5~10 篇，精选 3~5 篇核心 survey | 必须获取全文并完整深读；不得只读 abstract |
+| **Survey** | `arxiv-paper-digest`（`src/arxiv_search.py`）+ 全局 `web-search`（`deepxiv` / `openalex.py` / `s2.py`）检索 survey/review/tutorial/systematic review | 5~10 篇，精选 3~5 篇核心 survey | 必须获取全文并完整深读；不得只读 abstract |
 | **Landmark** | Phase 0 landmark 列表 + 高引 | 5~10 篇 | read-article 全流程 |
 | **Recent** | 最近 3~6 月，按时间倒序 | 15~30 → 筛选 5~10 篇 | read-article 全流程 |
 

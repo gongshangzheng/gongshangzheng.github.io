@@ -121,7 +121,7 @@ function skillsForFile(file) {
   if (/^lib\/(shortcodes\/|replace\.js|shortcode-deps\.js|parser\.js)/.test(file)) {
     add('blog-syntax', 'site-dev');
   } else if (/^lib\/(taxonomy\.js|article-slugs\.js)/.test(file)) {
-    add('blog-categories', 'blog-aliases', 'site-dev');
+    add('blog-categories', 'site-dev');
   } else if (/^lib\/toc\.js$/.test(file)) {
     add('site-dev');
   } else if (/^lib\//.test(file)) {

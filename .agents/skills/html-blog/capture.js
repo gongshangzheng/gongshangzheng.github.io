@@ -101,7 +101,7 @@ function main() {
   // 检查通知标记
   const notify = args.includes('--notify');
 
-  // 构造 frontmatter（由 agent 后续补充 title / description / categories 等字段）
+  // 构造 frontmatter（由 agent 后续补充 title / description / aliases 等字段）
   const fmLines = [
     '---',
     `title: "${slug}"`,
@@ -110,20 +110,18 @@ function main() {
     `created_at: ${ts}`,
     `updated_at: ${ts}`,
     `tags: []`,
-    `categories: ${isCourse ? '["课程"]' : isAlgo ? '["编程"]' : '[]'}`,
+    `aliases: ${isCourse ? '["categories/课程/<课程名>"]' : isAlgo ? '["categories/编程/算法"]' : '[]'}`,
     `papers: []`,
     `repos: []`,
   ];
 
   if (isCourse) {
-    fmLines.push('subcategory: ""');
     fmLines.push('mathjax: true');
     fmLines.push(`hero_title: "${slug}"`);
     fmLines.push('hero_sub: "课程笔记"');
     fmLines.push('hero_tagline: ""');
   }
   if (isAlgo) {
-    fmLines.push('subcategory: "算法"');
     fmLines.push('mathjax: true');
     fmLines.push(`hero_title: "${slug}"`);
     fmLines.push('hero_sub: "来源平台 · 题号"');
@@ -167,7 +165,7 @@ function main() {
   console.log(`   模板: ${templateName}`);
   console.log(`   created_at: ${ts}`);
   console.log(`   updated_at: ${ts}`);
-  console.log(`\n下一步: 编辑 ${relPath}，补充 title / description / categories 等字段`);
+  console.log(`\n下一步: 编辑 ${relPath}，补充 title / description / aliases 等字段`);
 }
 
 main();

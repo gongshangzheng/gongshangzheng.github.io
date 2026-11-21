@@ -14,7 +14,7 @@
 
 除了 publishing.md 的通用清单，还需检查：
 
-- frontmatter 中 `categories` / `subcategory` 是否符合 `blog-categories` skill 规范（如"历史"→对应子分类）
+- frontmatter 中 `aliases` 的 `categories/...` 路径是否符合 `blog-categories` skill 规范（如 `categories/历史/...`，且无已废弃的 `categories:`/`subcategory:`/`hub:` 字段）
 - 文末参考来源块完整（史学来源标注清晰，区分一手/二手来源）
 - 编年体结构完整（每个时间段有独立 `.ch` 章节）
 - 关键场景、日期、数字和引语未被压缩删除
@@ -24,10 +24,12 @@
 
 ## 验证流程
 
-本地 build：
+本地单页 lint + build：
 
 ```bash
-cd ~/gongshangzheng.github.io && node build.js
+cd ~/gongshangzheng.github.io
+node lib/lint-html.js src/pages/<slug>.html
+node build.js
 python3 -m http.server 8080 --directory public
 ```
 
@@ -46,11 +48,11 @@ http://localhost:8080/<slug>.html
 
 ## 更新 Hub 页
 
-`node build.js` 已自动根据 frontmatter 生成 taxonomy index，无需手动维护。
+`node build.js` 已自动根据 `aliases` 中的 `categories/...` 路径生成 taxonomy index，无需手动维护。
 
 本步骤仅处理**手动维护的专题 Hub 页**（`src/pages/*-hub.html`）：
 
-1. 检查新文章的 `subcategory` 是否与某个 Hub 页匹配
+1. 检查新文章 `aliases` 中的 `categories/...` 路径是否与某个 Hub 页的 `/index` 路径匹配
 2. 若匹配，在 Hub 页合适位置追加 `period-card` 链接，更新 `updated_at`
 3. `node build.js` 重新构建
 4. 无匹配 Hub 页则跳过

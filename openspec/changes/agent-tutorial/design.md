@@ -119,7 +119,7 @@
 - CC Switch 的视频指引使用 B 站视频 BV1XwaH6AE9a 的 13:45 时间戳；链接发布前应确认时间参数可用，不将视频内容扩写为未经复核的步骤。
 - Codex App 支持平台、下载入口、账号/订阅要求均为动态信息，必须以 OpenAI 官方页面为准；若不能核实，正文明确标注核查日期和限制。
 
-**配图计划**：文章使用两张官方页面截图拼图，分别展示 Agent 产品入口与套餐/API 价格；另以 Mermaid 绘制三张简洁示意图，解释 Harness 工具调用循环、第四章上下文组成与权限边界、OpenSpec 规划和执行顺序。上下文图需说明任务请求、适用的 `AGENTS.md`、按需匹配的 Skill、相关代码/工具结果与工具说明如何按任务进入模型上下文，并将沙箱、工具权限和审批标为独立的执行边界；不追加装饰性产品截图或 CC Switch 操作截图。截图素材存放于 `media/images/agent-tutorial/`。
+**配图计划**：文章使用两张官方页面截图拼图，分别展示 Agent 产品入口与套餐/API 价格；另以 Mermaid 绘制三张简洁示意图，解释 Harness 工具调用循环、第四章上下文组成与权限边界、OpenSpec 规划和执行顺序。上下文图需说明任务请求、适用的 `AGENTS.md`、按需匹配的 Skill、相关代码/工具结果与工具说明如何按任务进入模型上下文，并将沙箱、工具权限和审批标为独立的执行边界；不追加装饰性产品截图或 CC Switch 操作截图；2026-11-16 已确认的 Magpie、cmux、Herdr 功能截图按下文增补计划执行。截图素材存放于 `media/images/agent-tutorial/`。
 
 ## Decisions
 
@@ -149,3 +149,21 @@
 - [第三方中转存在隐私、稳定性、计费与条款风险] → 不推荐商家、不输入敏感代码做测试；提醒读者查看服务条款和数据处理方式。
 - [AGENTS.md 的发现与优先级规则可能变化] → 以写作时的 Codex 官方文档为准，注明访问日期，并避免把规则描述泛化到所有 Agent。
 - [主题与既有 Agent/Harness 文章部分重叠] → 本篇聚焦从产品选择到任务规划的使用路径；Harness 只作选读解释，理论背景提供延伸链接，不复述既有长篇内容。
+
+## 2026-11-16 已确认增补
+
+用户于本轮对具体增补范围回复“好的”，批准更新规划并实施。沿用现有已批准文章作为增补上下文，不重建全文大纲。此前 `drafts/agent-tutorial.org` 的历史状态保留；本轮输入为用户明确要求的三款工具介绍和配图。
+
+### 第一章：Agent 终端界面
+
+在 Codex 入门段落后新增三级主题“Agent 终端界面”，用四级标题分别介绍 cmux 和 Herdr。解释多会话、分屏与等待接管的场景。cmux 依据 https://cmux.com/ 说明原生 macOS、libghostty、通知、内置浏览器和 CLI/socket API。Herdr 依据 https://herdr.dev/ 与 https://herdr.dev/tui 区分 TUI 与新版 App，解释后台会话、SSH、状态和平台；不得把退出客户端等同于主机停机后进程继续。每款一张官方界面图。
+
+### 第二章：Magpie 与模型服务管理
+
+在 CC Switch 视频指引之前新增 Magpie 介绍，依据 https://usemagpie.ai/zh/ 与 https://github.com/yetone/magpie 。说明统一供应商、本地协议转换、按任务路由、用量观测、本地脱敏与 TUI/CLI；以具体能力解释“更强”，不推断 CC Switch 没有协议转换或故障转移。供应商协议和工具语义兼容仍需检查；脱敏仅描述产品功能，不承诺绝不泄漏。配官网模型选择器图。
+
+### 文件与证据
+
+正文独占文件 `src/pages/agent-tutorial.html`；三图为 `media/images/agent-tutorial/{magpie-picker,cmux-workspace,herdr-code-layout}.webp`；资料清单为本 change 下 `tool-sources-2026-11-16.md`。事实引用放在正文和 `.sources`，图注只解释画面。使用原有 `.photo`，不新增 CSS。
+
+资料准备已由只读调查开始；Luna 子代理失败，无有效交付，改由主线程核验。实施严格串行；完成后可进行独立只读审阅，审阅者不修改仓库。验证证据包括 lint、构建、OpenSpec strict 校验及 impeccable 检测报告。

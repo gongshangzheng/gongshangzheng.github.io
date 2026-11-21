@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { buildSlides } = require('./lib/slides');
 const { CONFIG, RECENT_COUNT, PATHS } = require('./lib/config');
 const { parseFrontmatter, parseListField } = require('./lib/parser');
   const { copyDir, walkDir, walkFiles, writePublic, writtenPaths } = require('./lib/utils');
@@ -526,6 +527,8 @@ async function build() {
       });
     },
   });
+
+  buildSlides(PATHS, buildContext);
 
   const allPostsHash = postsFingerprint(allPosts);
   const derivedBaseHash = sha1([allPostsHash, globals.combined].join('|'));

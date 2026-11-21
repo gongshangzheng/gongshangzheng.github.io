@@ -11,7 +11,7 @@
 
 为什么区分：`core-survey` 和 `must-read-paper` 是最终 survey 正文的核心证据来源，需要完整的三路 Review 和博客发布，确保事实准确且可公开追溯。`route-representative` 和 `context-only` 只作为背景或对比参考，collect 模式的素材即可满足需求。
 
-`read-article` 的提取阶段必须遵守 source-first 优先级：arXiv source / LaTeX 源文件（使用 `~/gongshangzheng.github.io/.agents/skills/read-article/scripts/fetch-arxiv-paper.py` 一键提取）→ arXiv/官方 HTML → PDF Docling + `pdftotext -layout`。禁止只读 abstract、搜索结果片段或项目页简介。
+`read-article` 的提取阶段必须遵守双通道与 source-first 优先级：正文走 `deepxiv`（公式无损），源码与图片资产走全局 `~/.agents/skills/doc-intake/scripts/doc_intake.py`（`arxiv --assets-only`）→ arXiv/官方 HTML → `doc_intake.py extract`（MinerU 路由）+ `pdftotext -layout`。禁止只读 abstract、搜索结果片段或项目页简介。
 
 > 本阶段是 academic-research 的信息主采样阶段。
 > Phase 0-1 只负责定方向与选样本；真正可进入综述正文的证据、数据、图表、方法细节，主要来自这里。
@@ -41,7 +41,7 @@
 
 所有 subagent 完成后，验证：
 - [ ] 每篇目标论文都有 `raw/<slug>/sources/<slug>.md`（来自 source/HTML/PDF fallback 的全文 Markdown）
-- [ ] 每篇目标论文都有提取来源记录：source tarball、HTML、PDF Docling / pdftotext 哪些成功、哪些失败、失败原因是什么
+- [ ] 每篇目标论文都有提取来源记录：deepxiv、source tarball、HTML、PDF 提取 / pdftotext 哪些成功、哪些失败、失败原因是什么
 - [ ] 每篇目标论文都有 `raw/<slug>/synthesis.md`
 - [ ] 每篇 `must-read-paper` 都已通过 read-article 形成完整论文精读，并发布为可构建 HTML 论文页；若未发布，必须记录用户明确豁免原因
 - [ ] 每篇 `must-read-paper` 都至少提取 1 张核心图片候选，记录来源、caption、最终 survey 使用位置；若无可用图片，必须记录原因和替代图计划
@@ -87,11 +87,11 @@ raw/<slug>/
 ├── sources/
 │   ├── <slug>.md           # source/HTML/PDF fallback 提取的全文 Markdown
 │   ├── <slug>.json         # 可选结构化 JSON；PDF fallback 或需要表格/layout 时生成
-│   └── extraction-log.md   # source/HTML/PDF/Docling/pdftotext 状态与失败原因
-├── source.tar               # arXiv e-print tarball（fetch-arxiv-paper.py 下载）
+│   └── extraction-log.md   # deepxiv/source/HTML/PDF/pdftotext 状态与失败原因
+├── source.tar               # arXiv e-print tarball（doc_intake.py arxiv 下载）
 ├── source-tar/             # 解压后的 .tex 源码
 ├── figures/<slug>/          # 提取的原始图片文件（PDF/PNG/EPS）
-├── images/<slug>/           # WebP 图片（convert-figures.py 输出）
+├── images/<slug>/           # WebP 图片（doc_intake.py convert-figures 输出）
 └── synthesis.md             # 综合分析
 ```
 

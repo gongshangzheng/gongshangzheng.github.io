@@ -45,7 +45,7 @@ trigger: 课程笔记 Review · 完整性审查
 
 - [ ] HTML 正文总量：≥ 3000 字
 - [ ] 每个核心概念章节 ≥ 500 字
-- [ ] 至少 3 张关键图片（优先代码绘制：mermaid/jsxgraph）
+- [ ] 核心概念、系统框图、信号或推导有清晰的视觉呈现（Mermaid / JSXGraph / `report-figures` 原生 SVG / 课件 `docpage` 或局部裁图，不设固定张数配额）
 - [ ] 至少 2 个完整数学公式（含推导过程）
 - [ ] 至少 2 个完整例题（含解题步骤）
 
@@ -60,7 +60,7 @@ trigger: 课程笔记 Review · 完整性审查
 **frontmatter 检查：**
 - [ ] `title` 非空
 - [ ] `created_at` / `updated_at` 格式为 `YYYY-MM-DDTHH:mm:ss`
-- [ ] `categories` 从 blog-categories skill 选取
+- [ ] `aliases` 含 `categories/` 路径（从 `blog-categories` skill 选取，禁止已废弃的 `categories`/`subcategory`/`hub` 字段）
 - [ ] 含公式的论文有 `mathjax: true`
 - [ ] `hero_title` / `hero_sub` / `hero_tagline` 均非空
 
@@ -93,7 +93,7 @@ trigger: 课程笔记 Review · 完整性审查
 
 ## 字数与配图统计
 - 总字数：<实际> / ≥ 3000
-- 配图数：<实际> / ≥ 3
+- 图示分布：<实际统计>（以 `node lib/lint-html.js src/pages/<slug>.html` 输出的图片 / SVG / Mermaid / JSXGraph 计数为准）
 - 公式数：<实际> / ≥ 2
 - 例题数：<实际> / ≥ 2
 - 外部参考：<实际> / ≥ 3

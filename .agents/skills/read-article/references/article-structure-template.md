@@ -203,7 +203,7 @@ Phase 4 将写作规划直接记录在 OpenSpec change 的 `design.md`「文章�
 | 至少 1 个消融发现 | `analysis/experiment.md` | — |
 | 失败案例或局限 | `analysis/experiment.md` + 原文 | — |
 | 引用链 top 3 | `analysis/citation.md` + 原文 | — |
-| 关键图片 | Phase 1 素材 | ≥ 3 张 |
+| 关键图表 | Phase 1 原图 + 原生 SVG / Mermaid / JSXGraph | 按论点需要配置 |
 | 架构/流程图 | 代码绘制 | ≥ 1 张 mermaid/jsxgraph |
 | HTML 正文总量 | — | 常规 ≥ 3000；复杂 ≥ 4000 |
 

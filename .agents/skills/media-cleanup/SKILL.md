@@ -96,8 +96,8 @@ npm run build
 
 注意：这会改写提交哈希，需要 `git push --force`。
 
-## 相关 Skill
+## 压缩参考文档（已并入本管线）
 
-- `.agents/skills/compress-pdf/` — PDF 压缩参数详细说明
-- `.agents/skills/compress-video/` — 视频压缩参数详细说明
+- [`references/compress-pdf.md`](references/compress-pdf.md) — Ghostscript PDF 压缩参数（五档 `PDFSETTINGS`、DPI 精调、CJK 字体、修复与合并、`pypdf` 备选）
+- [`references/compress-video.md`](references/compress-video.md) — ffmpeg 视频压缩参数（H.265/AV1/VP9、CRF、preset、硬件加速、`ffprobe` 诊断）
 - `scripts/convert-videos-to-av1.js` — 视频 AV1 转码实现参考

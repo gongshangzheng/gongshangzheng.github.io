@@ -10,17 +10,13 @@
 
 - `论文`: 1 篇论文的 arXiv ID / URL 和标题（full 模式建议每篇单独分配 subagent）
 - `研究领域`: 当前调研主题
-- `分类信息`: categories / subcategory / sub_id（由上游 academic-research 提供）
+- `分类信息`: `aliases`（如 `categories/AI/...`）与 `sub_id`（由上游 `academic-research` 按 `blog-categories` 提供）
 
 ## 执行步骤
 
 按 read-article 新流程执行（详见 `read-article/SKILL.md`）：
 
-1. **Phase 1 · 素材获取**：
-   ```bash
-   ~/.venv/bin/python3 ~/gongshangzheng.github.io/.agents/skills/read-article/scripts/fetch-arxiv-paper.py <arxiv-id> --slug <slug>
-   ```
-   一键完成 tarball 下载→解压→图片提取→WebP 转换→extraction-log 生成
+1. **Phase 1 · 素材获取**：使用 `deepxiv paper <arxiv-id> --head/--raw` 与全局 `~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only` 双通道提取正文、源码包、原图并生成 `extraction-log.md`
 2. **Phase 2 · 按需分析**：按论文复杂度选 direct / assisted / deep；需要时启用 background / citation / experiment / methodology / terminology / code-analysis / image-collection lane
 3. **Phase 3 · synthesis 导航索引**：生成 `raw/<slug>/synthesis.md`（仅索引，不复制内容）
 4. **Phase 4 · 在 OpenSpec change 中规划文章**：将单篇 7-Part 结构写入 change 的 `design.md`「文章内容大纲」。被 academic-research 批量调用时，若上游主题 change 已获用户批准，单篇结构与素材来源写回上游 change，不重复要求确认。
@@ -43,7 +39,7 @@
 ## 约束
 
 - **full 模式**：执行完整管线，包括在 OpenSpec change 中规划文章、HTML 生成、统一审校、博客发布、邮件通知
-- 使用上游提供的 categories / subcategory / sub_id 填写 frontmatter
+- 使用上游提供的 `aliases` 分类路径与 `sub_id` 填写 frontmatter（禁止填写废弃字段 `categories`/`subcategory`/`hub`）
 - sub_id 分配前必须运行 `scripts/check-sub-id.py` 确认编号不冲突
 - 标题格式遵循系列规则：
   - core-survey 参考页：`<子分类>参考：survey 标题`

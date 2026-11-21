@@ -1,15 +1,14 @@
 ---
 name: blog-categories
 description: |
-  博客分类体系的唯一事实来源（Single Source of Truth）。
-  基于 alias 路径的任意深度分类系统：aliases 中的 categories/ 路径决定文章在分类树中的位置。
-  翻译注册表 data/category-names.json 存储中文名→英文 slug 映射，无翻译时回退拼音。
-  URL 用英文/pinyin slug，侧边栏等显示中文。sub_id 仅在同级排序。
-  所有需要填写或校验分类的 skill（html-blog、content-creator、deep-research 等）必须读取本 skill。
-  MANDATORY TRIGGERS: 分类, category, categories, subcategory, subsubcategory, 博客分类, 分类体系, 选分类, 归类, categorize
-version: 3.2.0
+  博客分类与排序体系的唯一事实来源（Single Source of Truth）。
+  统一管理：基于 aliases 中 `categories/` 路径的任意深度分类体系、翻译注册表 data/category-names.json、
+  搜索别名（aliases）、taxonomy 索引页替换、Hub 页别名、sub_id 同级排序规则，以及 sortable-list/post-graph 短代码。
+  所有需要填写或校验分类、aliases、sub_id 的 skill（html-blog、read-article、academic-research、deep-research 等）必须读取本 skill。
+  MANDATORY TRIGGERS: 分类, category, categories, subcategory, subsubcategory, 博客分类, 分类体系, 选分类, 归类, categorize, aliases, alias, 别名, sub_id, taxonomy index, Hub 别名, 索引页替换, sortable-list, post-graph
+version: 4.0.0
 category: blog-taxonomy
-tags: [blog, taxonomy, categories, aliases, alias-path]
+tags: [blog, taxonomy, categories, aliases, alias-path, sub_id, hub, shortcode]
 ---
 ## Python 环境
 
@@ -103,6 +102,7 @@ sub_id: 0
 | 数字人 | digital-human |
 | 数字人论文精读 | digital-human-paper-reading |
 | 数字人工程解读 | digital-human-engineering |
+| 可交互式数字人 | interactive-digital-human |
 | 图像压缩 | image-compression |
 | 图像压缩论文精读 | image-compression-paper-reading |
 | 图像压缩调研 | image-compression-research |
@@ -245,6 +245,7 @@ sub_id: 0
 | | `数字人` | 数字人、Talking Head、Lip Sync、Avatar（主系列） |
 | | `数字人/数字人论文精读` | 单篇论文深度解读 |
 | | `数字人/数字人工程解读` | 源码解读/工程拆解/Benchmark |
+| | `数字人/可交互式数字人` | 交互能力、聆听响应、全双工与交互指标（系列《可交互式数字人》） |
 | | `架构` | Transformer、MoE、蒸馏、数据集、框架 |
 | | `论文每日摘要` | 每日/每周 arXiv 摘要 |
 | **编程** | `前端` | HTML/CSS/JS/PHP、前端框架 |
@@ -382,3 +383,70 @@ sub_id: 0
 - **可以新建**：如果文章主题确实无法归入任何已有路径（比如一门全新的课程），可以直接创建新的分类路径
 - 新建时遵循：命名用中文 2–6 字或英文专有名词（如 `DSP`、`IGA`），必须可复用于后续同类文章
 - 新建后**必须同步更新本文件的分类路径表**和 `data/category-names.json` 翻译表
+
+---
+
+## 搜索别名、Taxonomy 替换与 `sub_id` 排序规则（原 `blog-aliases` 并入）
+
+### 1. 搜索别名与多路径用法
+
+`aliases` 字段既用于 `categories/` 分类归属，也为文章设置可搜索别名：
+
+```yaml
+---
+title: "1D 视觉分词器综述"
+aliases: ["categories/AI/视觉分词器", "1D-Tokenizer", "TiTok", "离散分词器"]
+---
+```
+
+搜索框输入任一别名均可命中该文章。
+
+### 2. Taxonomy 索引页替换与 Hub 别名规范
+
+Hub 页在 `aliases` 中写入中文简称及以 `/index` 结尾的完整 taxonomy 路径时，构建系统自动用该 Hub 页替换对应的 taxonomy 索引页（注意**路径用中文原名，不用 slug**，构建器会自动转换）：
+
+```yaml
+---
+title: "机器学习——枢纽页"
+aliases: ["机器学习Hub", "categories/课程/机器学习/index", "categories/课程/机器学习"]
+sub_id: 0
+---
+```
+
+同理也适用于 tag 索引页替换：`aliases: ["tags/Mamba/index"]`。发布系列新文章后需同步更新对应 Hub 页的 `chapter-list`、阅读路径并重新 `node build.js`。
+
+### 3. Taxonomy URL 格式
+
+| 类型 | 生成 URL 格式 |
+|------|--------------|
+| Tag | `tags/{tag-slug}/index.html` |
+| Category（顶层） | `categories/{cat-slug}/index.html` |
+| Subcategory | `categories/{cat-slug}/{sub-slug}/index.html` |
+| Deep path | `categories/{slug1}/{slug2}/{slug3}/index.html` |
+
+旧格式 URL 会在构建期自动生成重定向页。
+
+### 4. 短代码 `sortable-list` 与 `post-graph`
+
+```text
+{{< sortable-list "categories/AI" >}}
+{{< sortable-list "tags/Mamba" >}}
+{{< post-graph "categories/数学" >}}
+```
+
+构建时自动展开为可排序文章列表与文章关系图谱。
+
+### 5. `sub_id` 同级编号与排序规则
+
+分类索引页按 `sub_id` **升序**排列（缺失时按创建时间倒序）。所有深层路径采用**同级编号**：每条同级分类路径内独立从 `10` 开始，**步长统一为 `10`**（不同路径互不影响）：
+
+| 内容类型 | `sub_id` | 说明 |
+|---------|--------|------|
+| Hub / 总览入口 | `0` | 替换分类索引页 |
+| 系列章节 / 正文 | `10, 20, 30...` | 同级路径内从 10 开始 |
+| 同路径多谱段 | 正文 `10–90`，精读 `100+` | 同一 3 级路径下用 `sub_id` 段区分 |
+
+**强制要求与禁令**：
+- 分配前必须先检查同路径已有编号：`~/.venv/bin/python3 scripts/check-sub-id.py --category <分类关键词> --suggest`（并可对照 `references/subcategory-organization.md`）。如有冲突，先修旧文编号。
+- 系列文章每篇必须填写 `sub_id`，总览篇设 `sub_id: 0` 并用 `categories/.../index` 接管索引页。
+- ❌ 禁止步长 ≠ 10（如 100、50、5）；❌ 禁止旧版跨系列分段编号（`1000-1999`、`2000-2999`、`3000-3999` 等已全部废弃）。

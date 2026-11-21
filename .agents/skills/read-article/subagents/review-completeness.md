@@ -57,13 +57,13 @@ trigger: read-article Phase 6 完整性维度按需委派
 - [ ] HTML 正文总量：常规论文 ≥ 3000 字；复杂系统/综述论文 ≥ 4000 字
 - [ ] 方法核心章节 ≥ 1000 字
 - [ ] 实验分析章节 ≥ 600 字
-- [ ] 至少 3 张关键图片；arXiv 论文必须先检查 HTML figure URL / 论文原图，不得用代码绘制图替代可获得的论文原图
+- [ ] 关键机制与实验视觉呈现充足；arXiv 论文优先检查 HTML figure URL / e-print 原图，同时可将原生 SVG（`report-figures`）/ Mermaid / JSXGraph 与原图并列使用（不设固定张数门禁）
 - [ ] **每张图片文件大小 > 1KB**（小于 1KB 的 WebP 几乎必然是空白图）
-- [ ] **图片来源验证**：确认图片来自 arXiv e-print tarball 的 figures/ 目录（而非 Docling 整页截图）。检查 raw/<slug>/figures/<slug>/ 是否包含原始 PDF/PNG 文件
-- [ ] **视觉抽查**：用 `read` 工具读取至少 2 张图片，确认内容不是空白或裁切错误
-- [ ] **综述/导览类文章：至少 50% 的图片必须来自论文原图，mermaid/jsxgraph 仅作补充示意**
-- [ ] 关键图片是否已完成视觉理解：caption + 正文段落 + `read` 工具或 GLM MCP 视觉工具交叉校验
-- [ ] 至少 1 张代码绘制图（mermaid/jsxgraph），仅作为补充示意
+- [ ] **图片来源验证**：确认论文原图来自 arXiv e-print tarball 的 `figures/`、官方 HTML/Repo 或 `doc_intake.py crop-figures` 高 DPI clip（非低分辨率整页截图）
+- [ ] **视觉抽查**：用 `read` 工具读取至少 2 张图片（及关键原生 SVG 渲染截图），确认内容不是空白、遮挡或裁切错误
+- [ ] **综述/导览类文章**：优先采用代表作原图与清晰矢量示意图（不设固定原图占比门槛）
+- [ ] 关键图片与原生 SVG 是否已做好视觉理解与一致性校验
+- [ ] 涉及数学曲率或系统架构图时，确认 Mermaid / JSXGraph / SVG 选型合理且运行单页 `node lib/lint-html.js src/pages/<slug>.html` 检查统计分布
 - [ ] 至少 2 个完整数学公式（非综述类论文）
 - [ ] 至少 1 个 baseline 对比表（含具体数值）
 
@@ -72,7 +72,8 @@ trigger: read-article Phase 6 完整性维度按需委派
 **frontmatter 检查：**
 - [ ] `title` 非空
 - [ ] `created_at` / `updated_at` 格式为 `YYYY-MM-DDTHH:mm:ss`
-- [ ] `categories` 从 blog-categories skill 选取
+- [ ] `aliases` 含 `categories/` 路径（从 `blog-categories` skill 选取，禁止已废弃的 `categories`/`subcategory`/`hub` 字段）
+- [ ] `node lib/lint-html.js src/pages/<slug>.html` 无 error（并检查图示与引用统计）
 - [ ] 含公式的论文有 `mathjax: true`
 - [ ] `hero_title` / `hero_sub` / `hero_tagline` 均非空
 - [ ] `papers` 已填写（arXiv/DOI 链接）

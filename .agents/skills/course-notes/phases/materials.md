@@ -12,7 +12,7 @@
 ## 操作
 
 - 用 `find` / `grep` 定位相关文件。
-- PDF/DOCX/PPTX/扫描件统一经全局 `doc-intake` 管理层提取（`~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py extract <file> -o <outdir>`，自动路由 MinerU/Office/Docling 后端），理解知识点。**提取结果只用于写笔记时的内容参考，不作为博客配图来源。**
+- PDF/DOCX/PPTX/扫描件统一经全局 `doc-intake` 管理层提取（`~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py extract <file> -o <outdir>`，自动路由 MinerU/Office 后端），理解知识点。**提取结果只用于写笔记时的内容参考，不作为博客配图来源。**
 - 纯图片 PDF（无文本输出）：先把关键页面渲染为 PNG，再用可用视觉能力分析截图内容（每篇选取 5-15 张代表性页面）。**当前工作机专属**：可使用 `~/.venv` + `PyMuPDF` 渲染指定页，再用 `read_file` 读取图片视觉确认；其他环境需先检查 `pdftoppm` / 视觉 MCP 是否可用。
 - 大文件（50+ 页）逐个处理，不并行；参考 SKILL.md §大文件与超时处理。
 - 对每个主题抽取：

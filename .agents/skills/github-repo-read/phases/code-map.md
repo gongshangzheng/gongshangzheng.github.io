@@ -102,7 +102,7 @@ grep -R "__all__\|export" -n . --include='*.py' --include='*.ts' | head -50
 
 文字依赖图之外，**强烈推荐**用 Mermaid 画出架构/依赖关系——图比文字更能传达"框架"。按项目复杂度灵活决定画几张（不卡 Gate）：
 
-> 产出博客时，Mermaid 通过 html-blog 的 `{{< mermaid >}}` shortcode 渲染，构建器自动注入依赖，**不需手写 `<script>`**。详细语法见 blog-syntax skill 的 `references/mermaid.md`。
+> 产出博客时，Mermaid 通过 html-blog 的 `{{< mermaid >}}` shortcode 渲染，构建器自动注入依赖，**不需手写 `<script>`**。详细语法见 `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/mermaid.md`（若改用精确静态系统图，可用全局 `~/.agents/skills/report-figures/SKILL.md` 绘制原生 SVG）。
 
 **(1) 系统架构图 / 模块依赖图**（C4 的 L2–L3，最常用）：
 
