@@ -5,7 +5,7 @@ description: 每日 arXiv 论文追踪。Python-only pipeline：抓取 cs.AI + c
 
 # arxiv-paper-digest
 
-本 skill 是 `~/gongshangzheng.github.io/.agents/skills` 下的独立 submodule。代码已经扁平化，爬虫直接位于本目录，不再使用嵌套爬虫目录。
+本 skill 位于 `~/gongshangzheng.github.io/.agents/skills/arxiv-paper-digest/`，属于博客主仓库内的项目级 skill。代码已经扁平化，爬虫直接位于本目录，不再使用嵌套爬虫目录。
 
 > **前置 · 库内检索（必做）**：开始生成前，先按 [`blog-rules/references/pre-generation-search.md`](../blog-rules/references/pre-generation-search.md) 做库内检索——判断是新建、扩充已有文章、还是接力草稿，并收集关联文章供正文交叉引用。跳过此步导致重复创作是典型错误。
 
@@ -172,11 +172,7 @@ results = search_by_keywords("visual tokenizer", field="abstract", max_results=2
        sys.exit(1)
    ```
 
-5. **异常通知**: 任何自检失败必须通知频道
-   ```python
-   import subprocess
-   subprocess.run(['open', 'hanako://channel/notify?msg=arxiv-pipeline-异常'])
-   ```
+5. **异常通知**: 任何自检失败需记录到日志并以非零退出码返回（如有本地通知渠道再按环境配置触发告警）。
 
 ### launchd plist 模板
 

@@ -19,7 +19,7 @@
 | 概念定义 | 直觉 + 数学定义 + 符号解释，先从概念本身出发，不以题目要求代替定义 |
 | 推导 | 关键公式至少展开一条推导链 |
 | 例题 | 每个核心概念后至少配 1 个具体例子；涉及题目时，至少 2 道完整步骤 |
-| 图片 | 博客长文至少 3 张本地图或明确说明材料不足 |
+| 图片与图示 | 核心机制与关键信号/架构图有清晰的 SVG / Mermaid / JSXGraph / docpage / 局部图呈现（不设硬性张数配额） |
 | 网页参考 | 至少 2 个合格网页来源或记录失败原因 |
 | 复习速查 | 表格或 checklist 汇总公式、条件、题型入口 |
 | 来源 | 本地课程材料和网页参考分开列出 |
@@ -40,8 +40,8 @@
 - **课件局部/需要裁剪标注**：先将目标 PDF 页导出 PNG 到 `media/images/<slug>/`，再裁剪/标注后用 `<div class="photo"><img>`；**当前工作机专属**可用 `~/.venv` + `PyMuPDF` 导出指定页，其他环境可用 `pdftoppm -png -r 300` 等可用工具。解析器提取的图片质量足够好时也可直接用，但必须视觉检查清晰度。
 - **数学/信号函数图**：优先用 `jsxgraph`（首选），functionplot 为旧语法兼容。
 - **架构图/流程图/时序图**：优先用 `mermaid`。
-- **精确 SVG 图示 / SVG 动画**：当 Mermaid / JSXGraph 无法表达标准工程符号、复杂路径、渐变、遮罩、逐步显隐或动画说明时，读取 `svg-animations` skill，用内联 SVG / SVG 动画实现；必须提供可访问性标签，并兼容 `prefers-reduced-motion`。
-- **非课件配图**（实验结果截图、手绘示意图等）：复制到 `media/images/<slug>/`，用 `<div class="photo"><img>` 引用，每张图有 caption。
-- **配图优先级**：能用代码绘制的图（函数/信号/流程/架构/SVG 精确图示）不要用静态图替代；代码图可交互、可缩放、矢量清晰，维护成本远低于静态图片。
+- **精确 SVG 图示 / SVG 动画**：当 Mermaid / JSXGraph 无法表达标准工程符号、复杂路径、渐变、遮罩、逐步显隐或动画说明时，遵循全局 `~/.agents/skills/report-figures/SKILL.md`（及其 `references/svg-layout-and-animation.md`），用内联 SVG / `.svg` 实现；提供可访问性标签，动画兼容 `prefers-reduced-motion` 并完成视觉自查。
+- **非课件配图**（实验结果截图、手绘示意图等）：复制到 `media/images/<slug>/`，用 `<div class="photo"><img>` 引用，每张图有说明画面内容的 `.cap`。
+- **配图优先级**：能用代码绘制的图（JSXGraph / Mermaid / `report-figures` 原生 SVG）与 `docpage`/高清裁剪图并列服务理解，不要用低清晰度整页截图替代矢量清晰图表。
 - 不使用 `<html>/<head>/<body>/<nav>/<footer>/<script>`。
-- 执行 `node build.js` 并修正错误。
+- 执行单页 `node lib/lint-html.js src/pages/<slug>.html`（检查错误与元素统计）和 `node build.js`，并修正错误。

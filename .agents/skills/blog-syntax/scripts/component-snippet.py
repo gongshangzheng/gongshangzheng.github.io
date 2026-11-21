@@ -91,7 +91,7 @@ SNIPPETS = {
     # ── 图片（最高频出错）──
     'photo': '''<div class="photo">
   <img src="media/images/{{slug}}/{{name}}.webp" alt="{{图片描述}}" loading="lazy">
-  <div class="cap">图 {{N}}：{{说明文字}}（来源：{{来源}}）</div>
+  <div class="cap">图 {{N}}：{{说明文字}}</div>
 </div>
 <!-- 禁止: <figure>/<figcaption>、.png/.jpg、/media前导斜杠、hotlink -->''',
 

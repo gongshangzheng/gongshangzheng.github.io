@@ -4,8 +4,8 @@
 
 > **进入本阶段前必须读取**：
 > - 已注册的 `html-blog` skill 主文档
-> - 处理图片时读取已注册的 `blog-syntax` 的 `references/images.md`
-> - 使用 Mermaid、组件、数学、引用时读取 `blog-syntax` 对应 reference
+> - 处理图片时读取 `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/images.md`（及配图规则 `blog-rules/references/image-priority.md`）
+> - 使用 Mermaid、组件、数学、引用时读取 `~/gongshangzheng.github.io/.agents/skills/blog-syntax/` 对应 reference
 
 ## 8.1 输出模式判断
 
@@ -49,7 +49,7 @@
 使用模板前必须先完成：
 
 1. 读取已注册的 `html-blog` skill 主文档。
-2. 按实际组件读取 `blog-syntax` reference，例如 Mermaid 读 `references/mermaid.md`，引用读 `references/syntax.md`，图片读 `references/images.md`。
+2. 按实际组件读取 `blog-syntax` reference，例如 Mermaid 读 `blog-syntax/references/mermaid.md`，引用读 `blog-syntax/references/syntax.md`，图片读 `blog-syntax/references/images.md`。
 3. 用 Phase 7 的真实提纲、Phase 4/5 的源码证据、Phase 3 的图片资产填充模板变量。
 4. 生成到 `src/pages/` 的最终 HTML 页面后，必须确认没有任何 `REPLACE_` 模板变量残留。
 
@@ -101,7 +101,7 @@ node /Users/tangwen/.agents/skills/html-blog/capture.js "${SLUG}-ch02"
 
 | 区域 | 填充要求 |
 |------|----------|
-| frontmatter | `subcategory` 与 hub 页完全一致；`hub` 指向 hub slug |
+| frontmatter | `aliases` 含与 Hub `/index` 一致的 `categories/...` 路径，并设同级 `sub_id`；通过 `.chapter-nav` 指向 Hub slug（禁止废弃的 `categories`/`subcategory`/`hub` 字段） |
 | 中心问题 | 每篇只回答一个问题，不把多个模块混写 |
 | 证据表 | 列出 README/docs、入口文件、核心实现文件 |
 | 调用链 | 使用真实函数、真实文件路径和 Mermaid 图 |
@@ -119,7 +119,7 @@ cp ~/gongshangzheng.github.io/raw/${SLUG}/figures/${SLUG}/* \
 ### 禁止事项
 
 - ❌ 远程图片 URL
-- ❌ Docling `_artifacts`
+- ❌ 解析器自动导出的 `_artifacts` 低分辨率渲染图
 - ❌ 不存在的图片文件名
 
 ## 8.7 HTML 结构要求
@@ -143,9 +143,10 @@ html-blog 的构建器会**自动注入** Mermaid / JSXGraph 的 CSS/JS（检测
 
 | 组件 | 用途 | 写法 | 详细语法 |
 |------|------|------|----------|
-| **Mermaid** | 架构图 / 模块依赖图 / 主调用链时序图 / ERD | `{{< mermaid >}}graph TD ...{{< /mermaid >}}` | blog-syntax `references/mermaid.md` |
-| **伪代码** | 核心算法逻辑提炼 | Algorithm 组件，推荐与 Mermaid 放同一 `code-tabs`（一 tab 图、一 tab 伪代码） | blog-syntax 模板 |
-| **JSXGraph** | 仅当算法涉及数学函数/几何/坐标变换等**适合交互演示**时 | `{{< jsxgraph title="..." height="300" >}}JS{{< /jsxgraph >}}` | blog-syntax `references/plots.md` |
+| **Mermaid** | 架构图 / 模块依赖图 / 主调用链时序图 / ERD | `{{< mermaid >}}graph TD ...{{< /mermaid >}}` | `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/mermaid.md` |
+| **原生 SVG** | 精确数据流/系统框图 | 内联 `<svg>` 或 `.svg` 文件 | 全局 `~/.agents/skills/report-figures/SKILL.md` |
+| **伪代码** | 核心算法逻辑提炼 | Algorithm 组件，推荐与 Mermaid 放同一 `code-tabs`（一 tab 图、一 tab 伪代码） | `blog-syntax` 模板 |
+| **JSXGraph** | 仅当算法涉及数学函数/几何/坐标变换等**适合交互演示**时 | `{{< jsxgraph title="..." height="300" >}}JS{{< /jsxgraph >}}` | `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/plots.md` |
 
 **JSXGraph 定位（可选增强）**：
 
@@ -158,10 +159,10 @@ html-blog 的构建器会**自动注入** Mermaid / JSXGraph 的 CSS/JS（检测
 ```yaml
 ---
 title: "项目名：一句话定位"
-date: YYYY-MM-DD
+created_at: YYYY-MM-DDTHH:mm:ss
+updated_at: YYYY-MM-DDTHH:mm:ss
 tags: [github, source-code, 项目真实主题]
-categories: [按文章真实分类填写]
-subcategory: "真实子分类"
+aliases: ["categories/按文章真实分类/子分类"]
 description: "用一句真实摘要说明本文读者收益"
 ---
 ```
@@ -171,7 +172,7 @@ description: "用一句真实摘要说明本文读者收益"
 ```bash
 PAGE="$HOME/gongshangzheng.github.io/src/pages/${SLUG}.html"
 grep -n 'REPLACE_' "$PAGE" && echo "template variables remain" && exit 1
-cd "$HOME/gongshangzheng.github.io" && node build.js
+cd "$HOME/gongshangzheng.github.io" && node lib/lint-html.js "src/pages/${SLUG}.html" && node build.js
 ```
 
 ### 常见问题排查

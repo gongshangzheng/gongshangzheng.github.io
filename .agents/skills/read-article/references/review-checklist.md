@@ -90,12 +90,12 @@
 
 - [ ] HTML 正文总量：常规论文 ≥ 3000 字；复杂系统/综述 ≥ 4000 字
 - [ ] 方法核心章节 ≥ 1000 字；实验章节 ≥ 600 字
-- [ ] ≥ 3 张关键图片；arXiv 论文优先论文原图，不得用代码绘制图替代可获得的原图
+- [ ] 机制与实验图表清晰服务论证；arXiv 论文优先论文原图，原生 SVG（`report-figures`）/ Mermaid / JSXGraph 与图片并列使用（不设固定张数配额）
+- [ ] 已运行单页 `node lib/lint-html.js src/pages/<slug>.html` 检查错误并确认图示统计（SVG / 图片 / Mermaid / JSXGraph 分布）
 - [ ] 每张图片文件 > 1KB（更小几乎必然是空白图）
 - [ ] 图片来源可追溯：`raw/<slug>/figures/<slug>/` 含原始 PDF/PNG
-- [ ] 用 `read` 工具视觉抽查 ≥ 2 张图，确认非空白、非裁切错误
-- [ ] 综述/导览类：≥ 50% 图片来自论文原图
-- [ ] ≥ 1 张代码绘制图（mermaid/jsxgraph），仅作补充示意
+- [ ] 用 `read` 工具视觉抽查 ≥ 2 张图（及关键原生 SVG 渲染截图），确认非空白、无遮挡或裁切错误
+- [ ] 综述/导览类：优先使用论文原图与准确矢量示意（不设固定比例门槛）
 - [ ] ≥ 2 个完整数学公式（非综述类）
 - [ ] ≥ 1 个 baseline 对比表（含具体数值）
 - [ ] ≥ 3 个超参数具体数值
@@ -125,7 +125,7 @@
 - [ ] `papers` 已填（论文解读必填）
 - [ ] `repos` 已填（有开源代码时）
 - [ ] `paper_*` 可选字段填写且无正文重复 info-box
-- [ ] 系列文章 `hub` 已填
+- [ ] 禁止使用已废弃的 `categories`、`subcategory`、`subsubcategory`、`hub` 字段（分类由 `aliases` 中的 `categories/` 路径决定，系列关联通过 `.chapter-nav` 完成）
 
 ### C3 组件规范
 
@@ -150,10 +150,10 @@
 
 ### C6 图片
 
-- [ ] `.photo` + `.cap` 组件
+- [ ] `.photo` + `.cap` 组件（或原生 `<svg>`，遵循 `report-figures` 视觉自查）
 - [ ] 路径引用实际存在的文件（用 `ls media/images/<slug>/` 验证）
-- [ ] WebP 格式
-- [ ] 每张图有来源标注（论文原图 / 官方图 / PDF crop / 网络图 / 代码绘制）
+- [ ] WebP 格式（矢量图可用 `.svg` 或内联 `<svg>`）
+- [ ] `.cap` 只写图片/图示自身内容说明，出处放入文末 `.sources`（不在图注写来源/页码/URL）
 
 ### C7 引用
 
@@ -167,6 +167,7 @@
 cd ~/gongshangzheng.github.io && node build.js
 ```
 
+- [ ] 运行单页 `node lib/lint-html.js src/pages/<slug>.html` 无 error（并检查元素统计）
 - [ ] 构建零失败
 - [ ] `npm test` 通过
 
@@ -176,7 +177,7 @@ cd ~/gongshangzheng.github.io && node build.js
 
 | 级别 | 判据 | 处理 |
 |------|------|------|
-| P0 | 事实错误、零图片、标签不配对、build 失败、裸 LaTeX 非标准命令 | **必须修复后才能进 Phase 7** |
+| P0 | 事实错误、标签不配对、废弃 frontmatter 字段、build 失败、裸 LaTeX 非标准命令 | **必须修复后才能进 Phase 7** |
 | P1 | 字数不达标、tags > 5、来源标注缺失、缺少消融/局限 | 强烈建议修复；不修复须说明理由 |
 | P2 | 表述可优化、图片可替换、补充材料 | 可选 |
 

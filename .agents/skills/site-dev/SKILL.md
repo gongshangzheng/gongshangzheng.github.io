@@ -24,7 +24,7 @@ description: |
 
 ## 强制规则
 
-1. **每次修改 lib/ 或 src/ 后必须跑测试**：`node tests/run.js`，117 tests 全绿才能继续
+1. **每次修改 lib/ 或 src/ 后必须跑测试**：`node tests/run.js`，全部测试全绿才能继续
 2. **修改行为必须同步更新测试**：改了 lib/ 里的函数行为，对应 tests/ 里的断言必须一起改，不许留红灯
 3. **不许留 debug 脚本**：调试完删除临时脚本，不要 commit `debug-*.js`
 4. **构建验证**：改完后跑 `node build.js` 确认无报错，build.js 自带 pre-build 测试门禁
@@ -38,37 +38,36 @@ description: |
 ```
 build.js              # 入口：tests → clean → copy → collect → build
 lib/
-  config.js           # CONFIG, PATHS, RECENT_COUNT（21 行）
-  parser.js           # parseFrontmatter (YAML/TOML), parseListField, render（133 行）
-  generator.js        # buildArticles, buildPostsPage, buildTaxonomyPages, buildSearch, buildIndex 等（632 行）
-  toc.js              # processHeadings, buildTocHtml, buildTocSidebar, buildTocTree（191 行）
-  replace.js          # processBody (wiki/arxiv/github links), processShortcodes（439 行）
-  plot-assets.js      # buildPlotAssets, injectPlotAssets — functionplot/jsxgraph 资产注入（23 行）
-  shortcodes/
-    plots.js          # functionplot / jsxgraph shortcode 处理（178 行）
-  utils.js            # copyDir, walkDir, writePublic（44 行）
+  config.js               # CONFIG, PATHS, RECENT_COUNT
+  parser.js               # parseFrontmatter (YAML/TOML), parseListField, render
+  generator.js            # 聚合生成器入口（委托 lib/generators/*）
+  generators/             # articles.js, feeds.js, meta.js, page.js, post-graph.js, post-list.js, scripts.js, taxonomy-pages.js, transform.js
+  taxonomy.js             # 分类路径解析与翻译注册表
+  article-slugs.js        # 中文标题转拼音 slug 注册表
+  lint-html.js            # Frontmatter/HTML/Shortcode/图片格式校验，单页模式自动输出元素构成统计
+  math.js                 # LaTeX 公式与 #key# 引用预处理
+  replace.js              # processBody (wiki/arxiv/github links), processShortcodes
+  toc.js                  # processHeadings, buildTocHtml, buildTocSidebar, buildTocTree
+  plot-assets.js          # buildPlotAssets, injectPlotAssets — functionplot/jsxgraph 资产注入
+  shortcodes/plots.js     # functionplot / jsxgraph shortcode 处理
+  media-images.js         # media/images 资源收集与转换
+  utils.js                # copyDir, walkDir, writePublic
 src/
   templates/
-    _base.html        # <base href>, Tailwind CDN, Prism.js, 字体, CSS
-    _header.html      # 导航栏 + 移动端 TOC drawer + 搜索框
-    _footer.html      # 页脚 + back-to-top
-  assets/
-    css/
-      modules/        # 全站样式模块源文件；构建时自动合并为 public/assets/css/hugo-theme.css
-      plots.css       # functionplot / jsxgraph 样式
-    js/
-      dark-mode.js    # 主题切换 + TOC + hamburger + Prism + 搜索下拉（19 KB）
-      functionplot-runtime.js  # functionplot 运行时
-      jsxgraph-runtime.js      # JSXGraph 运行时
-  pages/              # 291 个源文件（288 .html + 3 .md）
-public/               # 构建输出（git deploy 目标，CI 自动生成）
+    _base.html            # <base href>, Tailwind CDN, Prism.js, 字体, CSS
+    _header.html          # 导航栏 + 移动端 TOC drawer + 搜索框
+    _footer.html          # 页脚 + back-to-top
+  assets/media/           # 少量静态迁移保留媒体（新建媒体统一放根目录 media/）
+  pages/                  # 博客源页面（*.html / *.md）
+assets/
+  css/
+    modules/              # 全站样式模块源文件；构建时合并为 public/assets/css/hugo-theme.css
+    plots.css             # functionplot / jsxgraph 样式
+  js/                     # 站点前端运行时脚本（dark-mode, search, citation, toc 等）
+public/                   # 构建输出（git deploy 目标，CI 自动生成）
 tests/
-  run.js              # 测试运行器（当前 117 tests 全绿）
-  parser.test.js      # 28 tests — parseFrontmatter, parseListField
-  generator.test.js   # 57 tests — extractFirstDiv, buildArticles, buildFooter 等
-  toc.test.js         # 27 tests — processHeadings, buildTocHtml, slugify
-  replace.test.js     # processShortcodes + processBody 联合测试（自运行式）
-  plot-assets.test.js # 2 tests — plot 资产注入
+  run.js                  # 测试运行器（自动发现 tests/*.test.js）
+  *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / taxonomy-alias-redirect / toc
 ```
 
 ---
@@ -82,18 +81,19 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 ```
 
 **build.js 流程**：
-1. `runTests()` — 117 tests 门禁
+1. `runTests()` — 全部回归测试门禁
 2. `rm public/` — 清理旧构建
 3. `convertMediaImagesToWebP()` — 自动转换 `media/images/` 中的 PNG/JPG/PDF 为 WebP，删除原件，并更新文章中的图片引用
-4. `copyDir(assets)` — 复制 CSS/JS/图片到 public/assets/
-5. `copyDir(media)` — 复制 WebP/PDF/PPT/音频/视频到 public/media/
+4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`
+5. `copyDir(media)` — 复制 WebP/SVG/PDF/PPT/音频/视频到 `public/media/`
 6. `copyDir(media → audio/)` — 兼容旧路径 `/audio/*.mp3`
-6. `collectPosts()` — 遍历 `src/pages/` 收集所有文章元数据
-7. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body → TOC → meta → footer → sidebar）
-8. `buildPostsPage()` — 生成 posts.html 列表页
-9. `buildTaxonomyPages()` — 生成 tags/、categories/（含 subcategory）索引页
-10. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
-11. `buildIndex()` — 生成 `post-index.json`（slug → title 映射）
+7. `collectPosts()` — 遍历 `src/pages/` 收集所有文章元数据
+8. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body → TOC → meta → footer → sidebar）
+9. `buildPostsPage()` — 生成 `posts.html` 列表页
+10. `buildTaxonomyPages()` — 生成 `tags/` 与多层 `categories/` 索引页
+11. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
+12. `buildIndex()` — 生成 `post-index.json`（slug → title 映射）
+13. Post-build lint：`node lib/lint-html.js src/pages/*.html` 批量校验（单页模式可输出元素构成统计）
 
 ---
 
@@ -205,7 +205,7 @@ date = 2025-01-01
 +++
 ```
 
-关键字段：title, date, created_at, updated_at, tags, categories, subcategory, description, pin, mathjax, page_style, hero_title, hero_sub, hero_tagline, audio_src, draft, toc, notify。`pin: true` 会让文章进入首页 Pinned 置顶区。
+关键字段：title, date, created_at, updated_at, tags, aliases, sub_id, description, pin, mathjax, page_style, hero_title, hero_sub, hero_tagline, audio_src, draft, toc, notify（`categories`/`subcategory`/`subsubcategory`/`hub` 为历史废弃字段，`lib/lint-html.js` 会报 error）。`pin: true` 会让文章进入首页 Pinned 置顶区。
 
 ---
 
@@ -236,17 +236,7 @@ date = 2025-01-01
 
 ## 分类体系
 
-当前站点分类统计：
-
-| Category | 文章数 | 主要 Subcategory |
-|----------|--------|-----------------|
-| AI | 91+ | Visual Tokenizer, Diffusion, Vision Models, LLM, Multimodal, Architecture, Autoregressive, Image Compression, RL, 论文每日摘要 |
-| 课程 | 107+ | Math, Programming, DSP, 通信原理, 旋量代数, 概率论, IGA, 认知科学, 计算机系统, 高等数学, 线性代数, 数字信号处理, 论文写作 |
-| 编程 | 25+ | Frontend |
-| 历史 | 25+ | Chinese, World, Japanese, Military, Economic, Cultural |
-| 方法论 | 11+ | Research, Productivity, Writing, Economics, Philosophy |
-| 音乐 | 2+ | Theory, World |
-| 杂识 | 14+ | （无子分类） |
+全站分类体系、路径规范、翻译注册表、`aliases` 索引页替换与 `sub_id` 排序规则统一维护在 [blog-categories skill](../blog-categories/SKILL.md)（不要在本文件重复抄录分类计数表）。文章归类一律使用 frontmatter `aliases: ["categories/..."]`，禁止填写已废弃的 `categories`、`subcategory`、`subsubcategory`、`hub` 字段。
 
 ---
 
@@ -266,12 +256,10 @@ date = 2025-01-01
 
 ## 测试约定
 
-- 测试文件在 `tests/*.test.js`，当前 5 个文件 117 tests
-- `generator.test.js` 有内联的 extractFirstDiv / parseListField 等函数副本（隔离测试，不依赖 lib/）
-- `toc.test.js` 和 `parser.test.js` 直接 require lib/ 模块
-- `replace.test.js` 为自运行式（不导出 tests 对象，直接执行断言）
-- `plot-assets.test.js` 有 2 个测试
-- processHeadings 先处理 `.ch-title` 再处理 `h2-h6`，所以 headings 数组顺序是处理顺序而非文档顺序
+- 测试文件在 `tests/*.test.js`，由 `node tests/run.js` 自动发现并运行
+- `lint-html.test.js` 覆盖 Frontmatter、标签/Shortcode 闭合、图片格式，以及单页/批量模式下的 `collectPageStats` 元素统计
+- `toc.test.js` 和 `parser.test.js` 直接 require `lib/` 模块；`replace.test.js` 为自运行式
+- `processHeadings` 先处理 `.ch-title` 再处理 `h2-h6`，headings 数组顺序是处理顺序而非文档顺序
 - slugify 保留大小写（`Section` 不是 `section`）
 - 新增功能必须加对应测试
 

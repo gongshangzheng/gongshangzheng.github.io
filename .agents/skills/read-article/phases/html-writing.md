@@ -36,7 +36,7 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> --not
 
 ## 2. Frontmatter 填写
 
-规范以 SKILL.md「Frontmatter 规范」为准（标题系列规则、`paper_*` 字段、`sub_id` 编号、`hub`、`tags` ≤5）。填写检查项：
+规范以 SKILL.md「Frontmatter 规范」为准（标题系列规则、`paper_*` 字段、`sub_id` 编号、禁止 `categories`/`subcategory`/`hub` 废弃字段、`tags` ≤5）。填写检查项：
 
 | # | 检查项 |
 |---|--------|
@@ -49,7 +49,7 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> --not
 | 7 | `hero_title` / `hero_sub` / `hero_tagline` 填写 |
 | 8 | `papers` 填写论文的 arXiv/DOI 链接（必填）；有开源代码则填 `repos` |
 | 9 | `paper_*` 可选字段填写（由构建系统渲染为正文顶部「论文信息」info-box，勿在正文重复手写） |
-| 10 | `hub` 填写系列 Hub 页 slug（系列文章必填） |
+| 10 | 禁止填写 `categories` / `subcategory` / `subsubcategory` / `hub` 废弃字段（系列通过 `aliases` 与 `.chapter-nav` 关联） |
 | 11 | 用到可选 CSS 模块时填写 `css_modules` |
 
 **论文解读文章的 frontmatter 模板**：
@@ -64,7 +64,7 @@ tags: [<领域>, <方法>, <关键技术>]
 aliases: ["categories/AI/<从 blog-categories 选取>"]
 papers: ["https://arxiv.org/abs/xxxx.xxxxx"]
 repos: []
-hub: <hub-page-slug>  # 系列文章必填，独立文章省略
+sub_id: <步长 10>  # 可选：系列文章用于同级排序
 paper_title: "<论文原标题>"
 paper_authors: "<作者，逗号分隔>"
 paper_affiliation: "<单位，分号分隔>"
@@ -278,7 +278,7 @@ cp ~/gongshangzheng.github.io/raw/<slug>/images/<slug>/* ~/gongshangzheng.github
 ```html
 <div class="photo">
   <img src="media/images/<slug>/<filename>" alt="描述" loading="lazy">
-  <div class="cap">图 N：图片描述（来源：论文名, Fig.N）</div>
+  <div class="cap">图 N：图片内容描述</div>
 </div>
 ```
 
@@ -356,7 +356,7 @@ graph TD
 **规则**：
 
 - 属于系列文章时：prev 指同系列上一篇，hub 指系列枢纽页，next 指下一篇
-- 独立论文解读时：hub 指向 subcategory 枢纽页或分类页，prev/next 可省略
+- 独立论文解读时：hub 指向对应分类页或专题 Hub 页，prev/next 可省略
 - 占位符（无链接）使用 `<div class="nav-card current">`，渲染为半透明虚线边框
 - **class 必须包含方向**：`nav-prev`、`nav-hub`、`nav-next`，不能只写 `nav-card`
 
@@ -392,7 +392,7 @@ graph TD
 | 总字数 | 常规论文 ≥ 3000 字；复杂系统/综述论文 ≥ 4000 字 |
 | 结构对齐 | 与 change 已确认大纲逐节一致；偏离须先走 `openspec-update-change` |
 | 草稿覆盖 | 逐章对照 Design 链接的原始草稿，核对解释、例子、中间推导、图示与引用；重要内容的删减或移位须有明确理由并记录取舍 |
-| 配图数 | ≥ 3 张 |
+| 图表呈现 | 论文原图 / 原生 SVG / Mermaid / JSXGraph 服务论证，并用 `node lib/lint-html.js src/pages/<slug>.html` 检查统计分布（不设固定张数配额） |
 | 代码绘制 | ≥ 1 张 |
 | 公式数 | ≥ 2 个（非综述类） |
 | 对比表 | ≥ 1 个（含具体数值） |

@@ -87,15 +87,14 @@ trigger: 课程笔记 Review · HTML 格式规范审查
 
 ```html
 <div class="photo">
-  <img src="media/images/<slug>/image_xxx.png" alt="描述" loading="lazy">
-  <div class="cap">图 1：图片描述（来源：课件名, 页码）</div>
+  <img src="media/images/<slug>/image_xxx.webp" alt="描述" loading="lazy">
+  <div class="cap">图 1：图片内容描述</div>
 </div>
 ```
-- [ ] 使用 `.photo` + `.cap` 组件
+- [ ] 使用 `.photo` + `.cap` 组件（或原生 `<svg>` + `report-figures` 视觉自查）
 - [ ] 图片路径引用实际存在的文件
-- [ ] 至少 3 张关键图片
-- [ ] 每张图有来源标注，明确区分"课件截图 / 代码绘制示意图 / 网络图"
-- [ ] 优先使用代码绘制图（mermaid/jsxgraph），除非课件截图更合适
+- [ ] 图示服务于核心概念（原图 / SVG / Mermaid / JSXGraph 并列，不设固定张数门禁），出处放 `.sources` 不写进 `.cap`
+- [ ] 优先使用矢量绘制图（Mermaid / JSXGraph / `report-figures` SVG），除非课件原图/实拍图更合适
 - [ ] 关键图片的理解来源是否可追踪：caption / 正文解释
 
 ### 6. 字数检查

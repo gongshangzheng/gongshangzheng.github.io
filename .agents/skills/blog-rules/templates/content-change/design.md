@@ -68,7 +68,7 @@
 #### 3 方法
 - **写什么**：<按信息流解释方法及关键模块>
 - **素材来源**：`analysis/methodology.md` §x
-- **必备元素**：架构图 `figures/<name>.png`；核心公式（MathJax）；超参数 ≥3 个
+- **必备元素**：架构图 `figures/<name>.webp`（或矢量 `.svg`）；核心公式（MathJax）；超参数 ≥3 个
 
 #### 4 训练 / 推理
 - **写什么**：<说明训练或推理过程及关键设置>
@@ -90,7 +90,7 @@
 - <数值>（来源：论文 Table N；复现条件：分辨率 / GPU / 步数）
 - <对比结论>（与库内 <某篇> 的数据交叉对照时，标注口径差异）
 
-**配图计划**：<N> 张；<框架图 + 主结果图>；来源按 `blog-rules/references/image-priority.md`；目标 `media/images/<slug>/<name>.png`
+**配图计划**：<N> 张；<框架图 + 主结果图>；来源按 `blog-rules/references/image-priority.md`；目标 `media/images/<slug>/<name>.webp`（或 `.svg`）
 
 <!-- 多篇时复制上面的小节 -->
 

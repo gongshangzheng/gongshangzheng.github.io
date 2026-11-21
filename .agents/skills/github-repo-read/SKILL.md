@@ -39,7 +39,7 @@ metadata:
 4. **可视化 + 核心代码入文**：架构/依赖关系用 Mermaid 图，主调用链用时序图。源码解读不能只写路径和口头概括——关键函数/类的核心代码片段直接用代码框插入正文，标注来源路径与函数名。读者需要看到真实代码，而不是"该函数实现了 XX 功能"。
 5. **证据优先**：每个技术判断都要能回到 README、Wiki、文档、代码文件或配置项。区分 repo 事实 `[repo]`、外部官方补充 `[external]`、分析推断 `[inference]`，最终写作时不能把推断写成 repo 明示事实。
 6. **用法落地**：阅读时单独梳理"如何使用"。从 README、docs、examples、scripts、CLI、notebooks 中提取安装、训练、推理、评估、部署、API 调用命令。每个关键命令解释参数用途、输入输出含义、路径如何替换，不能只贴命令。
-7. **图片优先级**：用户笔记图 > GitHub 仓库中的 README/docs/assets/figures 图片 > arXiv source > PDF crop。所有图片本地化，详见 `blog-images` skill。
+7. **图片优先级**：用户笔记图 > GitHub 仓库中的 README/docs/assets/figures 图片 > arXiv source > PDF 高 DPI crop；结构框图/数据流图可使用 Mermaid 或原生 SVG（全局 `~/.agents/skills/report-figures/SKILL.md`）。所有图片本地化，详见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`。
 8. **默认只读**：除非用户明确要求修改代码，否则只 clone/read，不写入仓库内部文件。
 
 ## Phase 0 · OpenSpec 门禁 [blog / blog-multi]
@@ -70,11 +70,11 @@ metadata:
 | 场景 | 读取文件 |
 |------|---------|
 | 每个 Phase 开始前 | 对应的 `phases/<phase>.md` |
-| 配图时 | `~/gongshangzheng.github.io/.agents/skills/blog-images/SKILL.md` |
+| 配图时 | `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`（及矢量 SVG `~/.agents/skills/report-figures/SKILL.md`） |
 | 写 HTML 前 | `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` |
 | HTML 组件语法 | `~/gongshangzheng.github.io/.agents/skills/blog-syntax/` 对应 reference |
 | blog 模式确定分类时 | `~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md` |
-| 确定 subcategory 后填写 title/sub_id 时 | ① 先用 `blog-search` skill 检索该 subcategory 下的现有文章，确认系列结构和下一个可用编号；② 再读 `~/gongshangzheng.github.io/.agents/skills/blog-categories/references/subcategory-organization.md` |
+| 确定分类路径后填写 title/sub_id 时 | ① 先用 `blog-search` skill 检索该分类路径下的现有文章，确认系列结构和下一个可用编号；② 再读 `~/gongshangzheng.github.io/.agents/skills/blog-categories/references/subcategory-organization.md` |
 | 发布时 | `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md` |
 
 ## 触发场景
@@ -117,7 +117,7 @@ metadata:
 └── ...
 ```
 
-Hub 页使用 `capture.js --hub` 创建，所有子页面和 hub 页的 `subcategory` 一致。详细规范参见 `html-blog` skill。
+Hub 页使用 `capture.js --hub` 创建（`aliases` 中带 `/index` 后缀），所有子页面与 Hub 页共享相同的 `categories/...` 分类路径并通过 `.chapter-nav` 关联（禁止已废弃的 `categories`/`subcategory`/`hub` 字段）。详细规范参见 `html-blog` 与 `blog-categories` skill。
 
 ## 阶段索引
 
@@ -171,7 +171,7 @@ Phase 2 涉及外部上下文搜索时：
 4. 去重初排：优先保留官方来源、原始来源
 5. 区分 repo 事实 / 外部文档补充 / 推断
 
-配图搜索详见 `blog-images` skill。
+配图搜索遵循 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`；矢量架构/模块图遵循 Mermaid 与全局 `~/.agents/skills/report-figures/SKILL.md`，发布前运行单页 `node lib/lint-html.js src/pages/<slug>.html`。
 
 ## Review 与 Revision
 

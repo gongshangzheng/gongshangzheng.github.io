@@ -1,0 +1,36 @@
+## 1. 审批门禁
+
+- [x] 1.1 用户确认 `reorganize-repo-skills` 的 `proposal.md`、`design.md`、`specs/` 与 `tasks.md` 改造方案（未确认前不修改任何 skill、代码或全局目录）
+
+## 2. 单页语法检查与统计报告（`lib/lint-html.js`）
+
+- [x] 2.1 修改 `lib/lint-html.js`：移除 `lintAcademicSurveyImages` 固定 3 图报错逻辑，新增并导出 `collectPageStats(raw)`（剥离注释/代码块/样式脚本，排除 `.icon` / `.admonition-title` 图标统计 SVG，准确计数位图、SVG、Mermaid、JSXGraph/FunctionPlot、Admonition、Callout、知识框、表格、正文 `#key#` 引用及 `.sources` 条目），并在单文件模式或 `--stats` 参数下始终输出统计报告；执行 `node lib/lint-html.js src/pages/agent-tutorial.html` 验证单页统计正常输出
+- [x] 2.2 更新 `tests/lint-html.test.js`：将原缺图失败测试替换为无固定配图数量限制测试，并补充 `collectPageStats` 统计（`.icon` 排除、代码块与 `#hex` 忽略）、单文件输出统计与多文件精简模式测试；运行 `node tests/run.js` 确认全部测试通过
+
+## 3. 全局与库内边界迁移及精简合并
+
+- [x] 3.1 创建泛化全局 skill `~/.agents/skills/report-figures/`（以 `/Users/zhengxinyu/code/CyberVerse/.agents/skills/report-figures/` 的 §§1–7、`scripts/`、`assets/`、`references/` 为基础，去掉 CyberVerse 专属落点表，并将本库 `svg-animations` 的布局、信号流与动画规范合入 `references/svg-layout-and-animation.md` 且删除原博客禁画 SVG 条款），随后删除库内 `.agents/skills/scientific-svg/` 与 `.agents/skills/svg-animations/`；核验全局 `report-figures` 的文件存在与 `svg_tools.py doctor` 可调用
+- [x] 3.2 将 `.agents/skills/compress-pdf/SKILL.md` 与 `.agents/skills/compress-video/SKILL.md` 的实用参数与命令合并写入 `.agents/skills/media-cleanup/references/compress-pdf.md` 与 `compress-video.md`，更新 `.agents/skills/media-cleanup/SKILL.md` 的引用指针，随后删除 `.agents/skills/compress-pdf/` 与 `.agents/skills/compress-video/`；确认 `media-cleanup` 下所有脚本和引用文件可解析（可与 3.1 并行）
+- [x] 3.3 将 `.agents/skills/blog-aliases/SKILL.md` 中的 `aliases`、taxonomy 索引替换、Hub 别名、`sortable-list`/`post-graph` 与 `sub_id` 排序规则合并至 `.agents/skills/blog-categories/SKILL.md`（保留已有用户修改的分类表，避免覆盖），更新 `scripts/skill-evolution-hook.js` 移除 `'blog-aliases'` 映射，随后删除 `.agents/skills/blog-aliases/`；核验 `blog-categories` 与 `skill-evolution-hook.js` 语法无误（可与 3.1–3.2 并行）
+- [x] 3.4 将 `.agents/skills/blog-images/` 的 `scripts/image_search.py` 迁至 `.agents/skills/blog-rules/scripts/image_search.py`，在 `.agents/skills/blog-rules/references/image-priority.md` 统一配图来源优先级（撤销固定配图数要求、确立 SVG 并列地位、加入写入/审校阶段视觉自查而不阻断单图、改用通用 AI 生图兜底描述、保持学术禁 AI 生图与图注只写内容规则），精简 `.agents/skills/blog-syntax/references/images.md`（只留 HTML 排布与 WebP/SVG 路径写法，移除重复优先级、手工 `pdftoppm -r 200` 与 DSP 第八讲页码表），随后删除 `.agents/skills/blog-images/`；确认 `image_search.py` 路径和导入正常（可与 3.1–3.3 并行）
+- [x] 3.5 去重 CyberVerse 的本地 `report-figures` 并同步 Magpie Library（依赖 3.1）：将旧 `report-figures` 第 8 节中的实验与大媒体落点补充进 `/Users/zhengxinyu/code/CyberVerse/.agents/skills/documentation/SKILL.md` 并更新其 `SKILL.md` 与 `CyberVerse/pyproject.toml` 指针到 `~/.agents/skills/report-figures/`，删除 `/Users/zhengxinyu/code/CyberVerse/.agents/skills/report-figures/`；在 `~/.config/magpie/library/skills/` 建立 `report-figures -> ~/.agents/skills/report-figures` 软链接并删除重复的 `arxiv-paper-digest`；核验两处目录状态正常（可与 3.2–3.4 并行）
+
+## 4. 博客核心规范与站点工程 Skill 消冲突
+
+- [x] 4.1 更新 `.agents/skills/blog-rules/SKILL.md`（新增「全局与库内 Skill 边界速查」，移除 `content-creator`、`asu`、`hanako` 等残留引用）、`references/publishing.md`（将 `$@key$` 改为 `#key#`、删去 `hub:`/`categories`/`subcategory` 与固定图片数要求、接入单页 `node lib/lint-html.js <file>` 检查与统计汇报）、`references/series-rules.md`（`blog-aliases` 指向改为 `blog-categories`，消除废弃字段示例），以及 `templates/content-change/design.md`（更新配图后缀示例为 `.webp`/`.svg`）；确认各参考文件交叉引用有效
+- [x] 4.2 更新 `.agents/skills/html-blog/SKILL.md`、`capture.js` 与 `templates/{article-template,algorithm-template,hub-template}.html`（从脚本、字段表与模板中清除 `categories`/`subcategory`/`hub` 并统一输出 `aliases:`，修正 `src/assets/css/` 为 `assets/css/`，移除失效的 `blog-syntax/references/publish.md` 引用与重复的 Admonition SVG 大块示例，将 `blog-aliases`/`blog-images` 指向改为 `blog-categories`/`blog-rules`，修复图注中含来源与 `.jpg` 的旧示例，在质量闸门加入单页 `lint-html.js` 统计汇报，并说明 6 个博客定制 `openspec-*` skill 与全局 `openspec-workflow` 的互补分工），并同步更新 `references/tutorial-writing.md` 与 `.agents/skills/blog-syntax/SKILL.md`、`references/component-selection-guide.md`（支持 SVG 并列制图与单页检查流程）；核验模板、脚本与指针均指向有效路径（可与 4.1 并行）
+- [x] 4.3 更新 `.agents/skills/blog-drafts/SKILL.md` 与 `templates/paper-note.md`（清除 `Qoder` 残留，明确 `read-article` `draft` 模式为主流论文草稿共写机制、去掉过时 `target_hub` 说明、更新 `doc-intake` 与全局指针）、`.agents/skills/site-dev/SKILL.md`（修正 `assets/css` 与 `assets/js` 路径，删除过时分类统计表改为指向 `blog-categories`，同步 `lib/`、`tests/` 与 `lint-html.js` 单页统计行为），以及 `.agents/skills/site-design-language/SKILL.md`（移除死路径 `~/.pi/agent/skills/impeccable`）；确认三份文档无死路径与矛盾表述（可与 4.1–4.2 并行）
+
+## 5. 内容生产与科研工作流 Skill 消冲突与断链修复
+
+- [x] 5.1 更新 `.agents/skills/academic-research/` 下 `SKILL.md`、`references/scholarly-search.md`、`phases/phase0-1.md`、`phases/phase2.md`、`phases/phase4.md`、`phases/phase5-6.md`、`subagents/web-scan.md`、`subagents/read-article-collect.md`、`subagents/read-article-full.md`、`subagents/html-gen.md`：移除不存在的 `scientific-agent-skills`、`arxiv.py`、`scholarly`、`fetch-arxiv-paper`、`Docling`、手工 `pdftoppm -r 200`、DDG/搜狗自动回退与硬编码配图配额，统一对齐全局 `web-search`、`google-scholar`、`doc-intake`、`report-figures`、库内 `arxiv-paper-digest`、`blog-categories` 与 `blog-rules`（含图注不写来源、SVG 并列定位、单页 `lint-html.js` 统计检查）；确认目录内无失效工具名与死链接
+- [x] 5.2 更新 `.agents/skills/read-article/`（`SKILL.md`、`phases/extraction.md`、`phases/html-writing.md`、`subagents/image-collection.md`、`subagents/review-completeness.md`、`references/review-checklist.md`）与 `.agents/skills/arxiv-paper-digest/SKILL.md`：清除 `hub:` 字段、`fetch-arxiv-paper`、`Docling`、硬性"≥ 3 张图 / ≥ 1 张代码图"门禁、图注写来源示例以及过时的"独立 submodule"与 `~/.hanako/` 引用，对齐 `blog-categories`、`blog-rules`、`report-figures` 与单页 `lint-html.js` 检查；确认目录内无失效引用（可与 5.1 并行）
+- [x] 5.3 更新 `.agents/skills/deep-research/`（`SKILL.md`、`phases/investigation.md`、`phases/hub-page.md`、`phases/failure-paths.md`、`references/methodology_patterns.md`）：移除 `arxiv.py`、`ddgs_search.py`、`~/.hanako/`、硬编码 `127.0.0.1:7890`、`$@key$`、`hub:` 与 `subcategory:`，对齐全局 `web-search`、`google-scholar`、`doc-intake`、`report-figures`、库内 `blog-categories`、`#key#` 与单页 `lint-html.js` 检查；确认目录内无旧检索与旧语法残留（可与 5.1–5.2 并行）
+- [x] 5.4 更新 `.agents/skills/historical-narrative/`（修复 `SKILL.md` 中 11 处断链指向真实 `phases/`/`checks/`/`reviewers/`/`templates/`，移除废弃 `reference/original-full.md`，对齐 `blog-rules`/`report-figures`/`#key#`/`lint-html.js`）、`.agents/skills/course-notes/`（明确用户 `drafts/` 输入与禁止代理输出中间笔记代替 HTML 发布的区分，清除自相矛盾的禁 SVG 条款与 `hub:`/`subcategory`/`Docling`/`~/.hanako/`/`html-blog/references/syntax.md` 错链）、`.agents/skills/book-to-blog/`（`blog-aliases`/`blog-images` 指向改为 `blog-categories`/`blog-rules`，对齐 `report-figures` 与 `lint-html.js`）与 `.agents/skills/github-repo-read/`（移除 `assets/source-analysis-chapter.html` 中 `hub:` 与 `Docling` 残留，将 `blog-images`/`blog-aliases` 指向改为 `blog-rules`/`blog-categories`，接入 `report-figures` 与 `lint-html.js`）；确认四个目录内部相对链接全部可解析（可与 5.1–5.3 并行）
+
+## 6. 全量校验与验收
+
+- [x] 6.1 运行 `~/.venv/bin/python3 scripts/check-skill-paths.py`，确认跨树死路径为 0、镜像违规为 0（退出码 0），并运行脚本扫描 `.agents/skills/` 下全部相对路径与旧工具名（`scientific-agent-skills`、`content-creator`、`scholarly`、`fetch-arxiv-paper`、`Docling`、`Qoder`、`hanako`、`\$@`、`src/assets/css`、`src/assets/js`），确认断裂链接与意外残留为 0
+- [x] 6.2 运行 `node tests/run.js`（全部测试通过）、`node build.js`（全站构建通过且批量 lint 兼容）以及单文件测试 `node lib/lint-html.js src/pages/agent-tutorial.html`（确认自动输出单页元素统计报告）
+- [x] 6.3 运行 `openspec validate reorganize-repo-skills --strict` 确认 OpenSpec 校验通过，并检查 `git status --short` 确认未破坏仓库中原有用户未提交文件
+- [x] 6.4 移除 Magpie 全局库中 `arxiv-paper-digest` 的残留注册、路由索引及同名命令；确认只保留仓库内 `.agents/skills/arxiv-paper-digest/`，并运行其 14 个单元测试。

@@ -15,7 +15,7 @@
 
 搜索时遵循 `web-search` skill 的关键词扩展策略：围绕主题生成 3-5 个搜索变体（如"XX 历史""XX 背景""XX 关键事件""XX 影响"），依次搜索后合并去重。
 
-**搜索工具回退**：内置 `web_search` → MCP 搜索 → `~/.agents/skills/web-search/scripts/ddgs_search.py`
+**搜索工具调度**：统一遵循全局 `~/.agents/skills/web-search/SKILL.md`（优先 `open-websearch` / 已配搜索通道与官方档案馆/文献库检索）。
 
 > **注意**：如果用户已经提供了参考文献（如文章链接、PDF、书籍片段），**必须**将其作为核心参考写入调研和写作过程，不得忽略。
 
@@ -23,21 +23,21 @@
 
 在搜集故事素材的同时，**同步搜集配图素材**，不要等到写作完成后再找图：
 
-1. **搜索真实历史图片**：使用 `blog-images` skill（统一虚拟环境）
+1. **搜索真实历史图片**：遵循 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`
    ```bash
-   ~/.venv/bin/python \
-     ~/gongshangzheng.github.io/.agents/skills/blog-images/scripts/image_search.py "主题 历史照片" \
+   ~/.venv/bin/python3 \
+     ~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py "主题 历史照片" \
      --size Large --type photo --download ~/gongshangzheng.github.io/media/images/<slug>/
    ```
-2. **搜索 Wikimedia Commons、Wikipedia、档案馆**等可用的历史照片
+2. **搜索 Wikimedia Commons、Wikipedia、档案馆**等可用的历史照片；历史地图、战役形势图、时期演变图可用原生 SVG（按 `~/.agents/skills/report-figures/SKILL.md` 制作并视觉自查）
 3. 对带标注/说明的图片直接使用
-4. 对无标注的图片用 `mmx vision describe --image <path> --prompt "描述这张图片"` 理解内容后决定是否采用
-5. **必要时 AI 生成补充图**：当真实历史图片不足时，使用 `blog-images` skill
-6. 将可用的图片 URL 和来源记录在素材中
-7. 所有图片必须下载到本地 `~/gongshangzheng.github.io/media/images/<slug>/`，禁止引用远程 URL
+4. 对无标注的图片结合多模态读图能力理解内容后决定是否采用
+5. **必要时 AI 生成补充图**：当真实历史图片不足且仅作历史场景示意时，按 `blog-rules/references/image-priority.md` 规范处理
+6. 将可用的图片 URL 和来源记录在素材中（发布时进入文末 `.sources`，不写进 `<div class="cap">`）
+7. 所有图片必须下载或转换到本地 `~/gongshangzheng.github.io/media/images/<slug>/`（推荐 `.webp`），禁止引用远程 URL
 
 > 本阶段搜图可以减少后期配图阶段的工作量，也避免写作完成后再回头找图的脱节。
-> 真实历史图片优先，AI 生成图最多 2 张（见主 SKILL.md "硬规则"）。
+> 真实历史图片与精确矢量示意图优先，AI 生成图最多 2 张（见主 SKILL.md "硬规则"）。
 
 ## SubAgent 分工
 
