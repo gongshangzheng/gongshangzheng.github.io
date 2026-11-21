@@ -607,7 +607,8 @@ async function build() {
   if (BUILD_FORCE || firstBuild) {
     for (const file of walkFiles(PATHS.public, (p) => p.endsWith('.html'))) {
       const relOut = path.relative(PATHS.public, file).replace(/\\/g, '/');
-      if (writtenPaths.has(relOut)) continue;
+      // copyDir already removes stale static assets. Copied HTML does not go through writePublic.
+      if (relOut.startsWith('assets/') || writtenPaths.has(relOut)) continue;
       fs.unlinkSync(file);
       prunedOutputs++;
     }
