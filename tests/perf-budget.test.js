@@ -84,6 +84,16 @@ const tests = {
     assert.ok(Array.isArray(tree) && tree.length > 0, '分类树为空');
   },
 
+  'delivery: the Three.js entry referenced by the built article is published': () => {
+    const publicDir = path.join(__dirname, '..', 'public');
+    const article = path.join(publicDir, 'determinant-linear-algebra.html');
+    if (!fs.existsSync(article)) return; // Run after build, as in CI.
+    const html = fs.readFileSync(article, 'utf8');
+    const entry = html.match(/\bdata-threejs-demo="([^"]+)"/);
+    assert.ok(entry, 'The determinant lesson is missing the Three.js entry');
+    assert.ok(fs.existsSync(path.join(publicDir, entry[1])), `Missing published Three.js entry: ${entry[1]}`);
+  },
+
   'detect: hasCodeBlock 只认带 language- 的代码块': () => {
     assert.equal(hasCodeBlock('<pre><code class="language-js">x</code></pre>'), true);
     assert.equal(hasCodeBlock('<pre><code>x</code></pre>'), false);
