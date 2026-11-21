@@ -138,3 +138,10 @@ Harness Engineering 章节 MUST 以“修复登录失败并补回归测试”或
 #### Scenario: 读者评估操作风险
 - **WHEN** Agent 请求访问敏感信息、联网、执行高影响命令或采用第三方 Skill
 - **THEN** 文章建议读者核验来源、检查权限与脚本、保护密钥，并在必要时拒绝或要求人工审批
+
+### Requirement: Model management and agent terminal interfaces
+The tutorial MUST introduce Magpie in the model services chapter and cmux and Herdr in the programming agent chapter, with one official interface image per tool and traceable official sources. It MUST distinguish model management from terminal interfaces, describe concrete advanced Magpie features without unsupported exclusive comparisons, and distinguish Herdr TUI from the separate Herdr App.
+
+#### Scenario: Reader chooses an auxiliary tool
+- **WHEN** a reader compares these tools
+- **THEN** the article explains the use case, platform boundary and relationship to existing agents, and the three local WebP images render successfully.

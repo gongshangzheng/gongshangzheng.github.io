@@ -34,3 +34,7 @@
 - 外部资料：Codex 官方文档、模型服务与计费页面，以及关于 CC Switch 接入国产模型的视频指引。
 - 构建验证：`node build.js`、`npm test`。
 - **不涉及**：修改现有 Agent 工具代码、生产服务或数据库。
+
+## 2026-11-16 增补：模型管理与 Agent 终端
+
+用户已确认在现有六章中增补 Magpie、cmux 与 Herdr，并配官方界面图。第一章介绍 Agent 终端的用途、平台与选择；第二章说明 Magpie 和 CC Switch 的关系及其进阶能力。新增媒体仍位于 `media/images/agent-tutorial/`，不修改站点样式或其他文章。
