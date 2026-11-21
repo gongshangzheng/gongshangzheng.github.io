@@ -45,7 +45,7 @@ tags: [blog, drafts, brainstorming, planning]
 
 凡是要在 OpenSpec `design.md` 中规划文章章节，必须先有用户本人撰写的实质草稿。草稿可粗糙、未完成，重点是保留用户自己的问题意识、论点或解释；空白 brainstorm 模板、只有章节标题、原文摘录和 agent 代写提纲都不算。此后再创建/更新 OpenSpec change 并据草稿整理大纲；最终正文必须等对应 change 已存在且大纲获用户确认后才能写。
 
-用户没有草稿却要求先列 OpenSpec 文章大纲时，严格拒绝代列大纲或代写草稿来绕过规则，明确请用户先写入 `drafts/`。可以先协助读资料、做摘录或答疑，但不能将这些材料整理成变相的文章大纲。详见共享门禁：`../blog-rules/references/openspec-gate.md`。
+没有草稿也可以先读资料、核对引用并给出「候选大纲 · 供更新草稿」，供用户取舍并补充自己的解释和例子。默认在对话中交付，不替用户修改草稿；正式 OpenSpec 大纲仍须等用户实质草稿。详见共享门禁：`../blog-rules/references/openspec-gate.md`。
 
 ```
 drafts/<slug>.org  (brainstorming，#+frontmatter+org，git 跟踪，不部署；默认格式)

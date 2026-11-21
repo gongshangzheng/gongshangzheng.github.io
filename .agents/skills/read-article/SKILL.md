@@ -72,7 +72,7 @@ metadata:
 
 `full` 模式在完成 Phase 1–3 的素材与分析后，于 Phase 4 直接创建文章 change；文章写作规划在该 change 的 `design.md` 中完成并由用户审阅。不得另建规划文件。
 
-**草稿先行门禁**：Phase 4 的「文章内容大纲」必须以用户已写好的实质草稿为输入。先检索并读取 `drafts/`；没有用户草稿时，不得创建或更新文章大纲，也不得自行补写一份草稿。明确请用户先把自己的初步内容写入 `drafts/<slug>.org` / `.md`。素材收集、论文阅读和答疑可继续，但须停在生成大纲之前。草稿可不完整，不能只是空白模板、标题清单或原文摘录。正文写入 `src/pages/` 仍须等待已有 OpenSpec change 的大纲经用户确认。共享规则见 `blog-rules/references/openspec-gate.md`。
+**草稿先行门禁**：Phase 4 的「文章内容大纲」必须以用户已写好的实质草稿为输入。先检索并读取 `drafts/`；没有用户草稿时，不创建或更新正式 OpenSpec 大纲；可以先做原文提取、答疑和候选大纲，供用户更新 `drafts/<slug>.org` / `.md`，不代替用户草稿。草稿可不完整，不能只是空白模板、标题清单或原文摘录。正文写入 `src/pages/` 仍须等待已有 OpenSpec change 的大纲经用户确认。共享规则见 `blog-rules/references/openspec-gate.md`。
 
 ---
 
@@ -236,7 +236,7 @@ Slug：<slug>
 
 ## Phase 4 · 创建 OpenSpec change 并规划文章 [full only]
 
-进入本阶段前，必须确认 `drafts/` 中存在与本篇主题相关的用户实质草稿。没有时，依共享门禁明确拒绝代列 OpenSpec 大纲，停在这里等待用户草稿；不可把 raw 素材、analysis 或助手整理的章节标题当作替代品。
+进入本阶段前，必须确认 `drafts/` 中存在与本篇主题相关的用户实质草稿。没有时，停在正式 OpenSpec 大纲之前；可依据共享门禁先交付素材或候选大纲。不可把 raw 素材、analysis 或助手整理的章节标题当作用户草稿。
 
 主 agent 执行。在素材与分析完成后，文章规划**直接写入 change**，不创建独立规划草稿文件。
 

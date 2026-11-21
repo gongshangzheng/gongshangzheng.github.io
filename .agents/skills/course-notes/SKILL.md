@@ -3,7 +3,7 @@ name: course-notes
 description: |
   生成、重写或扩展课程学习笔记，最终输出为 HTML 博客页面（不生成中间 org/Markdown 笔记）。
   完整流程：文件内容理解 → 网页参考 → 笔记写作 → 博客发布 → 三路并行审查。
-  所有输出必须直接发布到博客，禁止生成中间 org 或 Markdown 文件。
+  正式课程笔记以博客 HTML 交付；草稿准备可先提取资料并给出候选大纲。
   MANDATORY TRIGGERS: 课程笔记, 课件笔记, PPT 做笔记, 补充某一节, 重新跑课程,
   讲得看不懂要重写, 作业例题融入, 固定模板, 笔记发布到博客,
   读PPT做笔记, PPT笔记, 课程笔记发布, ppt notes, lecture notes,
@@ -15,7 +15,7 @@ tags: [course, notes, ppt, homework, web-research, html-blog, template, doc-inta
 
 # Course Notes Skill
 
-> **重要：本 skill 所有输出必须直接发布到博客（HTML），禁止生成中间的 org 或 Markdown 文件。**
+> **重要：正式课程笔记通过 HTML 博客交付；资料提取、引用核对和候选大纲不属于发布物。**
 
 把课程材料重写成真正可读的学习笔记。目标读者是"课上半懂不懂、复习时需要完整链条"的学生：从问题动机进入，先讲清概念本身，再给出定义、推导和例子，配合图示、速查表和后续衔接。写作主线必须从概念和问题出发，避免以"作业要求/题目要求/老师要求"为叙述主线；作业和实验应作为例子落地概念。
 
@@ -27,7 +27,7 @@ tags: [course, notes, ppt, homework, web-research, html-blog, template, doc-inta
 
 课程笔记必须发布为 HTML，因此 MUST 先建 change，按 `~/gongshangzheng.github.io/.agents/skills/blog-rules/templates/content-change/` 填 artifact；`design.md` 的**「文章内容大纲」**逐节给出知识点骨架（每节：讲什么概念 + 课件/教材来源 + 必备图/公式/速查表），经用户确认后才进入写作。批量课件（多节/多章）用一个 change 覆盖，大纲按节分列。
 
-列此文章大纲前必须先有用户本人写在 `drafts/` 的实质草稿；没有时拒绝代列大纲，并请用户先写。课件、教材和 agent 的素材整理不替代用户草稿。OpenSpec change 必须存在且大纲获用户确认后才写 HTML。
+列入 OpenSpec 的正式大纲前必须有用户写在 `drafts/` 的实质草稿。缺少草稿时，可以先读课件实际页、核对出处并给出候选大纲供用户更新草稿；具体边界见共享门禁的「草稿前」。正式大纲获确认后才写 HTML。
 
 豁免：仅做前期分析不发布（用户明确说"只分析"）、小修；豁免时在回复中说明理由。
 
@@ -38,7 +38,7 @@ tags: [course, notes, ppt, homework, web-research, html-blog, template, doc-inta
 3. 每进入一个阶段：标记 `in_progress` → `read` 对应的 `phases/` 文件 → 按文件执行。
 4. 每完成一个阶段：标记 `completed` → 检查该 phase 文件末尾的 **Gate** 条件。
 5. Gate 未通过 → 禁止进入下一阶段，修正后重新检查。
-6. **所有课程笔记必须直接发布到博客（HTML）**，禁止生成中间的 org 或 Markdown 文件。必须调用 `html-blog` 作为唯一发布入口：先读取 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md`，按其模板、组件、frontmatter、图片和构建规则落盘；course-notes 只负责课程内容组织、质量门和素材合成。
+6. **正式课程笔记以博客 HTML 交付**，不另交付中间笔记稿；草稿准备按共享门禁处理。正式发布必须调用 `html-blog` 作为唯一入口：先读取 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md`，按其模板、组件、frontmatter、图片和构建规则落盘；course-notes 只负责课程内容组织、质量门和素材合成。
 7. 内容分析经全局 `doc-intake` 管理层提取文本/公式（`doc_intake.py extract`，自动路由后端）。纯图片 PDF（解析器无文本输出）需要先把关键页渲染成图片，再用可用的图片理解能力分析截图。
    - **当前工作机专属**：在 tangwen 的当前工作机上，可以使用 `~/.venv` 安装/调用 `PyMuPDF`，将 PDF 指定页渲染为 PNG，再用 `read_file` 读取图片进行视觉确认。不要把这当作通用环境假设；在其他机器上应先检查工具是否存在。
    - 通用兜底：用 `read` 工具读取图片（内置视觉模型，首选），备选 `pdftoppm` 或 GLM 视觉 MCP，可按可用工具分析关键页截图。
