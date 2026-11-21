@@ -1,9 +1,9 @@
 ---
 name: course-notes
 description: |
-  生成、重写或扩展课程学习笔记，最终输出为 HTML 博客页面（不生成中间 org/Markdown 笔记）。
+  生成、重写或扩展课程学习笔记，最终输出为 HTML 博客页面（不以中间 org/Markdown 笔记代替发布）。
   完整流程：文件内容理解 → 网页参考 → 笔记写作 → 博客发布 → 三路并行审查。
-  正式课程笔记以博客 HTML 交付；草稿准备可先提取资料并给出候选大纲。
+  正式课程笔记以博客 HTML 交付，不以中间 Org 或 Markdown 笔记代替发布。草稿准备可先提取资料并给出候选大纲；正式 OpenSpec 大纲仍以用户在 `drafts/` 的实质草稿为依据。
   MANDATORY TRIGGERS: 课程笔记, 课件笔记, PPT 做笔记, 补充某一节, 重新跑课程,
   讲得看不懂要重写, 作业例题融入, 固定模板, 笔记发布到博客,
   读PPT做笔记, PPT笔记, 课程笔记发布, ppt notes, lecture notes,
@@ -91,16 +91,15 @@ Phase 5 · REVIEW + PUBLISH ─ 三路并行审查 + 修复 + 发布
 
 ### 执行步骤
 
-1. **统一分类**：所有章节文章必须共享相同的 `subcategory`（如“数字信号处理”）
+1. **统一分类**：所有章节文章在 `aliases` 中共享相同的 `categories/...` 路径（如 `categories/课程/数字信号处理`；禁止已废弃的 `categories:`/`subcategory:`/`hub:` 字段）
 2. **创建 Hub 页**：
    ```bash
    cd ~/gongshangzheng.github.io
    node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <course>-hub --hub
    ```
-3. **填充 Hub 页**：使用 `chapter-list` 布局，按章节顺序列出每篇文章
-4. **Frontmatter**：`aliases` 分类路径与章节文章一致，含 `categories/课程/<课程名>`
-5. **每篇文章 frontmatter 添加** `hub: <course>-hub`
-6. **构建验证**：`node build.js` + git push
+3. **填充 Hub 页**：使用 `chapter-list` 布局，按 `sub_id` 顺序列出每篇文章
+4. **Frontmatter 与导航联动**：Hub 页 `aliases` 含 `categories/课程/<课程名>/index` 与 `sub_id: 0`；章节文章通过 `.chapter-nav` 串联 Hub 页与上下篇（不再写入废弃的 `hub:` 字段）
+5. **构建与验证**：`node lib/lint-html.js src/pages/<slug>.html` + `node build.js` + git push
 
 ### Hub 页内容示例
 
@@ -167,7 +166,7 @@ HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 | Frontmatter description | 1 句完整摘要，能独立说明本篇主题 |
 | 课件引用 | 每个知识点引用 PPT 页码或教材章节 |
 | 外部参考 | 至少引用 3 个高质量外部参考 |
-| 关键图片 | ≥ 3 张（优先代码绘制：mermaid/jsxgraph） |
+| 图示呈现 | 核心概念/信号流/架构采用原生 SVG（`report-figures`）/ Mermaid / JSXGraph / 课件图（不设固定张数配额） |
 | 数学公式 | ≥ 5 个（含推导过程） |
 | 例题 | ≥ 2 个（含完整解题步骤） |
 | HTML 正文总量 | ≥ 3000 字 |
@@ -185,7 +184,7 @@ HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 
 - 数学/信号函数图优先用 `jsxgraph`（functionplot 为旧语法兼容）
 - 架构图/流程图/时序图用 `mermaid`
-- 不再生成 SVG；遇到结构图、信号流图或工程示意图时，优先使用课件 `docpage`/`docref`、Mermaid、JSXGraph、表格或公式化文字结构
+- 原生 SVG：精确工程符号、信号流与动画演示遵循全局 `~/.agents/skills/report-figures/SKILL.md`（与 WebP、Mermaid、JSXGraph 并列；完成视觉自查并兼容 `prefers-reduced-motion`）
 - 课件引用：只有当课件页内容已经被正文完整转述、解释或推导，只需标注出处时才用 `docref`；如果正文没有完整复现页面内容，或页面包含读者需要直接看到的演示图、框图、频谱、公式版面、例题步骤，则用 `docpage`/`docpages`
 - 图片类资产（实验结果截图、手绘示意图等）用 `<div class="photo"><img>` + `media/images/`
 - 配图优先级：课件 docpage/docref、jsxgraph、mermaid、表格和公式说明优先；不要用 SVG 作为兜底方案
@@ -219,7 +218,7 @@ HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 | HTML 片段模板（含 h3/h4 层级规范、例题区/admonition/callout 用法示例） | 读取 `html-blog/templates/course-note-section-template.html`，由 html-blog 维护 |
 | 标题层级规范 | `blog-syntax/references/html-components.md` §标题层级规范 |
 | PDF 内容分析 | 全局 `doc-intake`（`~/.agents/skills/doc-intake/scripts/doc_intake.py extract`） |
-| 博客 docref/docpage/docpages 与 functionplot/jsxgraph/mermaid shortcode 语法 | `html-blog/references/syntax.md`（§本地课件引用、§数学/信号函数图、§Mermaid 图表） |
+| 博客 docref/docpage/docpages 与 functionplot/jsxgraph/mermaid shortcode 语法 | `blog-syntax/references/syntax.md`（§本地课件引用、§数学/信号函数图、§Mermaid 图表） |
 | 纯图片 PDF 截图分析 | 先渲染关键页为图片；当前工作机专属可用 `~/.venv` + `PyMuPDF` + `read_file` 视觉确认，其他环境再按可用工具选择 `pdftoppm` / 视觉 MCP |
 | 保真度审查 | `subagents/review-fidelity.md` |
 | 完整性审查 | `subagents/review-completeness.md` |
@@ -233,8 +232,8 @@ HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 | 所有 PDF/PPTX/扫描件内容解析 | **doc-intake**（唯一入口：`doc_intake.py extract` 自动路由云端链/Office 内核，只做内容理解，不用于博客配图） |
 | `.pptx` 编辑/创建 | `pptx` |
 | 生成或发布博客 HTML | **`html-blog`**（最终页面生成、模板、组件、frontmatter、图片/课件页引用、构建与发布的唯一入口） |
-| 需要结构图或信号流图 | 优先使用课件 `docpage`/`docref`、Mermaid、JSXGraph、表格或公式化文字结构；不要交给 `svg-animations` |
-| 需要系统性学术综述 | `hanako-deep-research` 或 `academic-research` |
+| 需要精确结构图、信号流图或步骤动画 | 全局 `~/.agents/skills/report-figures/SKILL.md`（静态架构与流程图也可直接用 Mermaid，数学曲线优先 JSXGraph） |
+| 需要系统性学术综述 | `deep-research` 或 `academic-research` |
 
 ## 大文件与超时处理
 
@@ -263,5 +262,5 @@ HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
    - 需要交互式课件页预览 → `docpage`/`docpages` shortcode + `media/pdf/课程名/`
    - 需要数学/信号函数图 → `jsxgraph`
    - 需要流程、结构、时序、状态关系 → `mermaid`
-   - 需要精确工程符号、复杂路径、渐变、遮罩或动画说明 → 读取 `svg-animations` skill，用内联 SVG / SVG 动画
+   - 需要精确工程符号、信号流、复杂路径、渐变、遮罩或动画说明 → 遵循全局 `~/.agents/skills/report-figures/SKILL.md`（及其 `references/svg-layout-and-animation.md`），用内联 SVG / `.svg` 并完成视觉自查
    - 需要静态截图/裁剪标注 → 先导出高质量 PNG 到 `media/images/`，再裁剪/标注并用 `<div class="photo"><img>`；当前工作机专属可用 `~/.venv` + `PyMuPDF`，其他环境可用 `pdftoppm -png -r 300` 等已确认存在的工具

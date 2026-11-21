@@ -80,16 +80,16 @@ metadata:
 Phase 1 · 史料提取 ───────── raw/<slug>/sources/* + images/*
   │
   ▼ ━━━ 并行 ━━━
-  ├── Phase 2a · 时间线重建 ── subagents/timeline.md
-  ├── Phase 2b · 人物与行动 ── subagents/actors.md
-  ├── Phase 2c · 一手来源挖掘 ─ subagents/sources.md
-  └── Phase 2d · 史学争议梳理 ─ subagents/debates.md
+  ├── Phase 2a · 序幕与背景 ── phases/research.md + templates/subagent-prompt.md
+  ├── Phase 2b · 爆发与开端 ── phases/research.md + templates/subagent-prompt.md
+  ├── Phase 2c · 发展与高潮 ── phases/research.md + templates/subagent-prompt.md
+  └── Phase 2d · 结局与余波 ── phases/research.md + templates/subagent-prompt.md
   │
   ▼
 Phase 3 · 导航索引 ──────── synthesis.md（轻量导航，不复制内容）
   │
   ▼
-Phase 4 · 文章架构规划 ──── references/article-structure-template.md [full only]
+Phase 4 · 文章架构规划 ──── phases/article-structure.md [full only]
   │
   ▼ ━━━ 顺序+并行 ━━━
 Phase 5 · HTML 撰写 [full only]
@@ -115,13 +115,13 @@ Phase 9 · 交叉引用回链 [full only]
 
 | 场景 | 读取文件 |
 |---|---|
-| 进入 Phase 2 前 | `references/source-guide.md`（史料来源等级与利用策略） |
-| 进入 Phase 4 前 | `references/article-structure-template.md`（编年体文章结构模板） |
-| 进入 Phase 5 前 | `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` + `phases/html-writing.md` |
-| 进入 Phase 6 前 | `subagents/review-*.md` |
-| 配图时 | `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md` |
-| 发布时 | `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md` |
-| 进入 Phase 9 前 | `references/cross-linking.md` |
+| 进入 Phase 2 前 | `phases/research.md` + `checks/coverage.md`（史料搜集、配图准备与覆盖检查） |
+| 进入 Phase 4 前 | `phases/article-structure.md`（编年体文章结构设计） |
+| 进入 Phase 5 前 | `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` + `~/gongshangzheng.github.io/.agents/skills/blog-syntax/SKILL.md` + `phases/html-writing.md` |
+| 进入 Phase 6 前 | `reviewers/review-*.md` |
+| 配图与图示时 | `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`（历史地图/示意图用全局 `~/.agents/skills/report-figures/SKILL.md` 原生 SVG） |
+| 发布时 | `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md` + `phases/publish.md` |
+| 进入 Phase 9 前 | `../read-article/references/cross-linking.md` |
 
 ---
 
@@ -151,29 +151,22 @@ mkdir -p ~/gongshangzheng.github.io/raw/${SLUG}/{sources,images/${SLUG}}
 
 ### 1.4 分配史料提取 subagent
 
-读取 `phases/extraction.md`。提取优先级：一手档案 → 权威专著 → 可靠数据库 → 网络搜索。
+读取 `phases/research.md`。提取优先级：一手档案 → 权威专著 → 可靠数据库 → 网络搜索。
 
 ---
 
-## Phase 2 · 并行史料分析（4 个 subagent）
+## Phase 2 · 并行史料分析（分时段 subagent）
 
-> 进入本阶段前，读取 `references/source-guide.md`，了解不同史料来源的等级与使用方式。
+> 进入本阶段前，读取 `phases/research.md` 与 `checks/coverage.md`，明确史料覆盖度与时间线要求。
 
-Phase 1 完成后，**同时派出 4 个 subagent**：
-
-| Subagent | 读取模板 | 职责 |
-|---|---|---|
-| 时间线重建 | `subagents/timeline.md` | 关键事件、日期、持续时间、前后因果 |
-| 人物与行动 | `subagents/actors.md` | 核心人物、决策、行动、动机、关系网络 |
-| 一手来源挖掘 | `subagents/sources.md` | 原始文献、档案、引语、出处、可信度 |
-| 史学争议梳理 | `subagents/debates.md` | 不同史观、争议点、证据强弱、常见误读 |
+Phase 1 完成后，按时间段派出 subagent（模板见 `phases/research.md` 与 `templates/subagent-prompt.md`），并行覆盖序幕背景、开端爆发、发展高潮与结局余波，同时对照 `checks/coverage.md` 检查时间线、人物行动、一手来源与史学争议覆盖度。
 
 派发 prompt 模板：
 ```
-任务：执行 Phase 2a（时间线重建）。
-读取模板：~/gongshangzheng.github.io/.agents/skills/historical-narrative/subagents/timeline.md
+任务：执行 Phase 2 分时段史料搜集（遵循 phases/research.md）。
+参考 prompt 模板：~/gongshangzheng.github.io/.agents/skills/historical-narrative/templates/subagent-prompt.md
 主题：<主题>
-已提取史料：<路径>
+时间段分工：<时间段>
 Slug：<slug>
 ```
 
@@ -190,17 +183,13 @@ Slug：<slug>
 
 主 agent 执行（不分配 subagent）。等待 Phase 2 全部完成后。
 
-**Phase 3 的唯一功能是创建导航索引，不是再次总结。** Phase 2 的四份分析已经是完整的事实存储，Phase 3 不复制、不压缩、不重新叙述它们的内容。
+**Phase 3 的唯一功能是创建导航索引，不是再次总结。** Phase 2 的分析产出已经是完整的事实存储，Phase 3 不复制、不压缩、不重新叙述它们的内容。
 
 生成 `~/gongshangzheng.github.io/raw/<slug>/synthesis.md`，内容仅为：
 
-1. **事实位置索引**：列出 Phase 2 各产出文件中的关键事实及其位置指针（文件名:行号或章节标题），例如：
-   - 关键日期 → `subagents/timeline.md` §2.1
-   - 核心人物 → `subagents/actors.md` §3.2
-   - 一手引语 → `subagents/sources.md` §1.3
-   - 史学争议 → `subagents/debates.md` §2
-2. **跨文件交叉引用**：标注多个 subagent 都提到的同一事实（方便写手去重），指向最详细的那份
-3. **矛盾标注**：如果不同 subagent 对同一事实有不同描述，标注矛盾位置，注明以原始史料为准
+1. **事实位置索引**：列出 `raw/<slug>/subagents/` 各产出文件中的关键事件、人物、引语与史学争议位置指针（文件名:行号或章节标题）
+2. **跨文件交叉引用**：标注多个时间段都提到的同一事实（方便写手去重），指向最详细的那份
+3. **矛盾标注**：如果不同来源或 subagent 对同一事实有不同描述，标注矛盾位置，注明以一手史料为准
 4. **写作分配建议**：哪些 Phase 2 产出对应文章的哪个 Part
 
 **synthesis.md 应该很短**（通常 200-500 字），因为它只是索引，不是内容。如果 synthesis 超过 1000 字，说明在复制内容而不是建索引。
@@ -209,63 +198,41 @@ Slug：<slug>
 
 ## Phase 4 · 文章架构规划 [full only]
 
-> 进入本阶段前，读取 `references/article-structure-template.md`。
+> 进入本阶段前，读取 `phases/article-structure.md`。
 
 在动笔写 HTML 之前，先规划文章骨架：
 
-1. **分析全部素材**：通读 synthesis.md（导航索引）+ Phase 2 的四份分析产出 + 原始史料，了解有什么可用
+1. **分析全部素材**：通读 `synthesis.md`（导航索引）+ Phase 2 分析产出 + 原始史料，了解有什么可用
 2. **设计文章结构**：给出 2-3 种章节组织方案，推荐其一
 3. **用户确认**：用户确认后进入 HTML 写作；用户无偏好时直接按推荐执行
 
-标准编年体结构、字数下限和质量底线见 `references/article-structure-template.md`。
+标准编年体结构、字数下限和质量底线见 `phases/article-structure.md` 与 `checks/coverage.md`。
 
 ---
 
 ## Phase 5 · 多阶段 HTML 撰写 [full only]
 
-> ⚠️ 进入本阶段前，必须读取 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` + `phases/html-writing.md`。
+> ⚠️ 进入本阶段前，必须读取 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md`、`~/gongshangzheng.github.io/.agents/skills/blog-syntax/SKILL.md` 及本目录 `phases/html-writing.md`。
 
-Phase 5 拆分为 6 个子阶段，按 **5a → 5b → (5c ∥ 5d) → 5e → 5f** 顺序执行：
+Phase 5 围绕以下要素推进（写作模板与检查标准分别位于对应文件）：
 
-```
-5a 术语表 + 前置知识 ── subagents/terminology.md
-  ↓
-5b 编年骨架 + 叙事主线 ── subagents/narrative-spine.md
-  ↓
-┌──────────────────────────────────────────────┐
-│ 5c 事件写作    │ 5d 人物写作    │
-│ subagents/    │ subagents/        │
-│ event-writing.md    │ actor-writing.md  │
-└──────────────────────────────────────────────┘
-  ↓
-5e 配图 ── subagents/image-collection.md
-  ↓
-5f 总结 + 余论 ── subagents/conclusion-writing.md
-  ↓
-主 agent 合并 → 完整 HTML
-```
+1. **HTML 结构与组件**：遵循 `phases/html-writing.md` 与 `references/article-template.html`，统一术语、时间线、人物行动、引语 `.quote` 与 `.sources`（`#key#` 闭合）。
+2. **历史图片与地图图表**：遵循 `phases/media.md` 与 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md` 搜集并本地化历史图片；涉及历史地图、战役形势或演进示意图时，优先按全局 `~/.agents/skills/report-figures/SKILL.md` 制作原生 SVG 并完成视觉自查。
+3. **主 agent 合并与撰写**：由主 agent（或按时段拆分后由主 agent 合并）直接写入 `~/gongshangzheng.github.io/src/pages/<slug>.html`。
 
-每个 subagent 读取对应模板文件后执行，输出 Markdown 片段。主 agent 在 5f 完成后合并为完整 HTML。
-
-**执行方式可选**：
-- **subagent 模式**（适合复杂历史主题）：派出 6 个 subagent，各自输出 Markdown，主 agent 合并
-- **主 agent 直接写 HTML**（默认，适合大多数主题）：主 agent 读取各 subagent 模板作为**写作检查清单**，直接用 html-blog 组件语法写 HTML
-
-两种方式都必须遵循各模板的写作要求（时间格式、引用处理、配图计划、字数下限等）。
-
-**写作数据源规则**：每个写作 subagent（5a–5f）的输入**必须**包含两类文件：
-1. **Phase 2 产出**（事实存储层）：`~/gongshangzheng.github.io/raw/<slug>/subagents/` 下的 timeline.md、actors.md、sources.md、debates.md
+**写作数据源规则**：写作输入**必须**包含两类文件：
+1. **Phase 2 产出**（事实存储层）：`~/gongshangzheng.github.io/raw/<slug>/subagents/` 下的各时段史料整理
 2. **原始史料**（最终校验层）：`~/gongshangzheng.github.io/raw/<slug>/sources/` 下的原文提取文件
 
 synthesis.md 仅作为导航索引（"去哪里找什么"），不作为内容输入。
 
 ### 主 agent 合并流程
 
-1. 按架构规划的章节顺序拼接各 Markdown 片段
-2. 统一术语（以 5a 术语表为准）
-3. 填写 frontmatter（见 html-blog SKILL.md 的 Frontmatter 规范）
-4. 调用 html-blog 组件语法转为 HTML
-5. 验证：≥ 3 张图、≥ 1 个时间线、字数达标、引用语法正确
+1. 按架构规划的章节顺序组织各部分叙事内容
+2. 统一术语与人名/地名译法
+3. 填写 frontmatter（遵循 `html-blog/SKILL.md` 与 `blog-categories/SKILL.md`，禁止 `categories:`/`subcategory:`/`hub:` 废弃字段）
+4. 调用 `html-blog` / `blog-syntax` 组件语法写成 HTML
+5. 验证：时间线完整、图片与 SVG/地图服务叙事主线、字数达标、`#key#` 引用闭合，并用 `node lib/lint-html.js src/pages/<slug>.html` 检查错误与元素统计
 6. 扫一遍最终 HTML，修正裸术语和历史人名
 
 ---
@@ -276,9 +243,9 @@ HTML 写作完成后，**同时派出 3 个 Review subagent**：
 
 | Review Agent | 读取模板 | 职责 |
 |---|---|---|
-| `review-fidelity` | `subagents/review-fidelity.md` | 史实真实性审查（回原始史料核对） |
-| `review-completeness` | `subagents/review-completeness.md` | 叙事完整性审查 |
-| `review-html-format` | `subagents/review-html-format.md` | HTML 规范审查 |
+| `review-fidelity` | `reviewers/review-fidelity.md` | 史实真实性审查（回原始史料核对） |
+| `review-completeness` | `reviewers/review-completeness.md` | 叙事完整性审查 |
+| `review-html-format` | `reviewers/review-html-format.md` | HTML 规范审查 |
 
 **必须等待全部三路 Review 完成后汇总修复。** P0 问题必须修复后才能进入 Phase 7。
 
@@ -286,15 +253,15 @@ HTML 写作完成后，**同时派出 3 个 Review subagent**：
 
 ## Phase 7 · 发布 [full only]
 
-发布前验证和发布流程见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md`。
+发布前验证和发布流程见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md`、`phases/publish.md` 与 `checks/final-checklist.md`。
 
 关键验证项：
 1. 三路 Review 已全部完成，P0/P1 已修复
 2. 引用使用 `#key#` 语法
 3. `.sources` 列表每条有 `data-cite-key`
-4. 图片 ≥ 3 张且来源正确
+4. 历史图片或矢量示意图（原生 SVG / 地图 / 时间线）真实可靠且来源可追溯，图注只描述画面内容
 5. 字数达标（见下方"质量底线"表格）
-6. HTML 标签配对正确，`node lib/lint-html.js` 通过
+6. 运行单页 `node lib/lint-html.js src/pages/<slug>.html` 无 error（确认 HTML 标签配对与废弃字段检查通过，并核对元素统计）
 7. `node build.js` 成功
 8. 正文无写作过程元叙述
 
@@ -302,10 +269,10 @@ HTML 写作完成后，**同时派出 3 个 Review subagent**：
 
 ## Phase 8 · 更新 Hub 页 [full only]
 
-检查新文章的 `subcategory` 是否与某个 Hub 页匹配：
+检查新文章 `aliases` 中的 `categories/...` 路径是否与某个 Hub 页的 `/index` 路径匹配：
 
 1. 若匹配，在 Hub 页追加或更新 `chapter-list`
-2. **sub_id 冲突检查**：分配前扫描同系列所有已有 `sub_id`，确认无重复
+2. **sub_id 冲突检查**：分配前用 `scripts/check-sub-id.py` 扫描同系列所有已有 `sub_id`，确认无重复
 3. **chapter-nav 双向更新**：
    - 新文章设置 chapter-nav：prev = 系列上一篇，hub = Hub 页，next = 暂缺或下一篇
    - 前一篇文章的 chapter-nav next 更新为指向新文章
@@ -316,7 +283,7 @@ HTML 写作完成后，**同时派出 3 个 Review subagent**：
 
 ## Phase 9 · 交叉引用回链 [full only]
 
-> 进入本阶段前，读取 `references/cross-linking.md`，获取完整的交叉链接规则和自动化脚本。
+> 进入本阶段前，可参考 `../read-article/references/cross-linking.md`，获取交叉链接规则和自动化脚本用法。
 
 新历史叙事文章发布后，博客中可能已经存在对该主题的引用（在 `.sources` 列表或正文中），但缺少指向该叙事文章的链接。本阶段自动补全这些交叉链接。
 
@@ -347,7 +314,7 @@ HTML 写作完成后，**同时派出 3 个 Review subagent**：
 | Part 3 人物与行动 | ≥ 800 字 |
 | Part 4 一手来源与证据 | ≥ 500 字（含来源披露表） |
 | Part 5 史学争议与余论 | ≥ 300 字 |
-| 图片 | ≥ 3 张（优先真实历史图片） |
+| 图表与历史图片 | 真实历史图片与原生 SVG（`report-figures`）地图/示意图服务叙事需要（不设固定张数配额） |
 | 时间线 | ≥ 1 个完整编年表 |
 | 地图/示意图 | ≥ 1 张（地理相关的主题） |
 | 引用 | 重要事实句全部带 `#key#` |

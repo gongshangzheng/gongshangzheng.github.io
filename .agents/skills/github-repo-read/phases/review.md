@@ -36,7 +36,7 @@
 |--------|----------|----------|
 | 已读取 `html-blog` skill | 会话或记录中明确已读 | CRITICAL |
 | 需要时已读取 `blog-syntax` reference | Mermaid、图片、数学、引用、组件使用前已读对应 reference | P1 |
-| frontmatter 完整 | title、date/updated_at、tags、categories、subcategory、description 合法 | CRITICAL |
+| frontmatter 完整 | title、created_at/updated_at、tags、aliases（含 `categories/` 路径，无废弃 `categories`/`subcategory`/`hub` 字段）、description 合法 | CRITICAL |
 | 写作模型来自 templates | blog/blog-multi 产出基于 `assets/source-analysis-*.html`，phase 文件未内联大段写作模型 | P1 |
 | 模板变量无残留 | 最终 `src/pages/*.html` 中无 `REPLACE_` 模板变量 | CRITICAL |
 | 章节结构符合 html-blog | `.ch` + `.ch-title`；二级标题 `<h3 class="section-title">`；三级标题 `<h4 class="ch-section">` | CRITICAL |
@@ -46,7 +46,7 @@
 | 无远程正文图片 | 正文图不直接引用远程 URL | P1 |
 | sources 引用闭合 | 正文 `#key#` 与 `.sources li data-cite-key` 一一对应 | CRITICAL |
 | 重要事实句有引用 | 项目定位、架构、性能、协议、模型权重等事实句有 `#key#` | P1 |
-| 构建通过 | `cd ~/gongshangzheng.github.io && node build.js` 成功 | CRITICAL |
+| lint 与构建通过 | `cd ~/gongshangzheng.github.io && node lib/lint-html.js src/pages/<slug>.html && node build.js` 成功 | CRITICAL |
 
 ## 9.4 Blog 硬校验命令
 

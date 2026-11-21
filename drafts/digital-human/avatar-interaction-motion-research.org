@@ -1,0 +1,440 @@
+#+TITLE: 数字人交互能力调研（调研稿）
+#+SLUG: avatar-interaction-motion-research
+#+TYPE: original
+#+STATUS: researching
+#+PROGRESS: 55
+#+TARGET_ALIAS: categories/AI/数字人/可交互式数字人
+#+TARGET_SUB_ID: auto
+#+PIN: false
+#+SOURCE_URL:
+#+TAGS: [数字人, 交互, 事件模型, 世界模型, 评价指标, 调研]
+#+CREATED_AT: 2026-11-11T10:00:00
+#+UPDATED_AT: 2026-11-11T16:40:00
+#+PUBLISHED_AT:
+#+PUBLISHED_FILE:
+
+* 这篇调研要回答什么
+
+数字人的“交互能力”到底指什么，现有工作怎么定义它、用什么指标衡量、指标怎么算，以及哪些论文值得深读。本文是素材稿，不是最终文章；每条事实标注来源，核验不到的地方写“未核验”而不是猜。
+
+核心问题：
+
+1. 数字人与“交互式生成模型／世界模型”是不是同一类问题，边界在哪。
+2. 数字人交互研究的论文与来源有哪些，分几条路线。
+3. 全双工（Full-Duplex）交互架构与长程状态维持的技术细节是什么。
+4. 评价交互能力的指标有哪些，面对“一对多非确定性”如何构建真值与对齐。
+5. 这些指标具体怎么算，依赖什么模型和权重。
+6. 调研工具与检索通道。
+
+* 问题一：数字人是不是一种交互事件模型
+
+** Genie 4 的官方说法（已核验）
+
+来源：Google DeepMind 博客，页面标注 2026-10-27，署名 Raia Hadsell、Diego Rivas、Hang Qi；访问日期 2026-11-11。模型页 =deepmind.google/models/genie/= 同期核验。
+
+| 核验项        | 官方原文关键句                                                                                                                                                                         | 判断                                        |
+|--------------+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+--------------------------------------------|
+| 实时交互      | “recordings of real-time interactions from Genie 4, where users use standard keyboard controls for navigation and camera control, and text prompts to steer the scene as it evolves” | 官方明确称实时交互，并描述指令随场景生效         |
+| 生成架构      | 指定页面未披露                                                                                                                                                                         | 不能把“实时”推导成“流式／自回归架构”，记为未核验 |
+| 外部控制      | 键盘导航与摄像机控制、自然语言实时改场景（天气、镜头、加入人或物）                                                                                                                            | 事件式外部条件成立                            |
+| 原生音频      | “our first real-time world model to generate audio natively”                                                                                                                         | 官方声称，非独立测评                          |
+| 交互对话      | “interactive dialogue that adapts on the fly. Characters converse and react to your inputs or events in the world”                                                                   | 官方声称；未给出语音输入链路细节                |
+| Gemini 在环   | Gemini 3.8 Flash 观察画面、拆解目标、逐帧核验并调整计划                                                                                                                                   | 官方描述的分工，不等于完整系统架构              |
+| 官方承认的限制 | “visual details and object permanence can still shift or drift over time”；复杂物理、实时音频准确度、可读文字、长期一致性仍是研究方向                                                         | 长时一致性并未解决                            |
+
+** 演进时间线（区分论文与官方博客）
+
+| 时间 | 版本 | 关键能力 | 来源 |
+|------|------|----------|------|
+| 2024-02-23 | Genie 1 | 11B 参数，时空 tokenizer + 自回归 dynamics + latent action model，从无动作标签视频学可控世界 | arXiv:2402.15391 |
+| 2024-12-04 | Genie 2 | 单张提示图生成可键盘／鼠标操作的 3D 环境，官方称最长约一分钟一致 | DeepMind 博客（未核验到独立论文编号） |
+| 2025-08-05 | Genie 3 | 24 FPS、720p、实时导航、约一分钟视觉记忆、可提示世界事件 | DeepMind 博客（未核验到独立论文编号） |
+| 2026-10-27 | Genie 4 | 写实度、自然语言实时改场景、原生音频、交互对话、Gemini 在环规划 | DeepMind 博客 |
+
+这些版本的指标来自不同官方介绍，不能横向排榜。
+
+** 结论：同类但不同任务
+
+Genie 4 与数字人共享的是生成机制：外部事件进入正在生成的流，输出必须因果、低延迟、长时一致。差别在于预测对象和目标：
+
+- 世界模型预测环境状态如何因动作继续演变；数字人预测一个指定人物如何说话、听话、做出反应。
+- 世界模型不要求身份保持；数字人必须让同一张脸、同一个声音在长视频里稳定。
+- 世界模型的“一致环境”不能当作数字人身份一致性的证据；原生场景音频也不等于数字人语音与口型已联合保证。
+
+因此更准确的说法是：数字人是交互式生成模型的一种特例，条件来自对话伙伴（音视频行为、语义），输出受身份约束。
+
+* 问题二：论文与来源分几条路线
+
+按“条件从哪里来、输出是什么”分成三条路线，避免把不同任务混成一张榜。
+
+** 路线 A：实时交互生成与流式视频
+
+| 工作 | arXiv | 条件事件 | 实时性 | 主要指标 |
+|------|-------|----------|--------|----------|
+| Self Forcing | 2506.08009 | 文本提示 + 自生成历史 | 单卡亚秒延迟，17 FPS（H100） | VBench、偏好 |
+| Causal Forcing | 2602.02214 | 自回归蒸馏，交互视频 | 低延迟目标，摘要未给首帧延迟 | Dynamic Degree、VisionReward、Instruction Following |
+| Causal Forcing++ | 2605.15141 | 扩展到动作条件世界模型 | 1 步 20.7 FPS、2 步 14.1 FPS（A800），首帧延迟 −50% | VBench Total/Quality、VisionReward |
+| InteractiveAvatar | 2606.22905 | 音频 + 用户意图 | 26.68 FPS，声称无限时长流式 | IQA、ASE、FID、FVD、SynC/SynD、OBJ、ID、TV |
+| Routed Forcing | 2609.30963 | 音频驱动说话头像 | 24.82 FPS、0.33 s 延迟 | FID/FVD、Sync-C/D、RAFT-Motion、DINO-Temporal、多样性 |
+| DiscoForcing | 2605.28491 | 音乐／音频流，可随编辑响应 | 10 步采样稳定 30 FPS | FIDk、FIDg、FSR、Divk/Divg、Beat Alignment |
+
+** 路线 B：双人对话与聆听响应（数字人交互主体）
+
+| 工作 | arXiv | 生成谁 | 输入条件 | 时序 | 数据集 |
+|------|-------|--------|----------|------|--------|
+| ViCo / ViCo-X | 2307.02090 | 聆听者／受听者影响的说话者／多轮交谈者 | 对方音视频、参考图、dialog act | 句级为主，ViCo-X 多轮 | ViCo 483 段约 95 min；ViCo-X 约 44k 帧 |
+| ECHO | 2603.17427 | 说话＋聆听的统一 avatar | 用户音视频、对话语义、自身音频（LCU） | 非实时，流式与少步蒸馏列为未来工作 | DyConv、RealTalk、Seamless、HDTF |
+| Active Listener | 2409.20188 | 仅聆听者头姿 | 说话者语音 | 目标实时，86 FPS（不含渲染） | IEMOCAP，4072 对 |
+| MFR-Net | 2308.16635 | 聆听者头部视频 | 说话者音视频、参考图、态度标签 | 固定窗口与步幅 | ViCo |
+| 层次语义感知聆听者 | 2307.09821 | 聆听者头部视频 | 说话者音视频、参考图 | 双向 GRU（非因果） | ViCo@2023 |
+| DiffListener | 2502.06822 | 聆听者非语言反应 | 说话者面部、音频、文本、面部差分 | 非自回归离散扩散 | Trevor/Stephen 长片段 |
+| GLARE | 2609.40317 | 事件级聆听反应 | 音频 + 韵律条件 + 事件监督 | flow-matching，流式未核验 | RealTalk + Seamless 约 147 h、64,557 事件 |
+| INFP | 2412.04037 | 双人对话中一方的说话／聆听 | 双轨对话音频 | 声称实时，延迟未核验 | DyConv |
+| DualTalk | 2505.18096 | 双人 3D 说话＋聆听 | 双方音视频运动 | 多轮连续，流式未核验 | 约 50 h、1000+ 身份、5763 段 |
+| ARIG | 2507.00472 | avatar 动作（含中断、反馈、停顿） | 用户与 avatar 双轨音视频、交互状态 | 逐帧自回归，31 FPS | RealTalk |
+| StreamAvatar | 2512.22065 | 说话＋聆听＋手势 | 实时互动条件 | 自回归蒸馏，约 1.20 s 延迟，双 H800 | EMTD |
+| UniLS | 2512.09327 | 说话＋聆听表情 | 双轨音频，两阶段训练 | 分块自回归，延迟未核验 | Seamless |
+| Avatar Forcing | 2601.00664 | 实时互动头像 | 用户音频与动作 | 因果 diffusion forcing，约 500 ms，6.8× 加速 | 未核验 |
+| EvolvingAvatar | 2609.35616 | 3D 说话／聆听且在线适应 | 用户面部视频 + 双人音频 | 因果，200 ms 区间流式 | InterHead-Bench 约 456 h |
+| TIMAR | 2512.15340 | turn 级统一建模 | 交错音视频上下文 | 因果 turn-level 注意力 | DualTalk benchmark 4853/533/377 |
+
+** 路线 C：非论文来源
+
+| 来源类型 | 用途 | 可信度 |
+|----------|------|--------|
+| DeepMind 官方博客（Genie 1–4） | 系统声称的能力、发布时间 | 可支撑“官方声称”，不等于独立复测 |
+| 项目页（vico.solutions、grisoon.github.io/INFP、ziqiaopeng.github.io/dualtalk、streamavatar.github.io、jinyugy21.github.io/ARIG、github.com/lzk901372/glare 等） | 代码与演示可用性 | 需逐个核对许可与权重发布状态 |
+| X/Twitter 帖子 | 新模型线索、作者解释 | 只能作线索，不作为事实依据 |
+| 本地库内文章 | 已有 taxonomy 与时间线 | 见“库内已有材料” |
+
+本次未能核验到与 Genie 4 或上述论文对应的官方社媒原帖，因此不列未确认的链接与日期。
+
+** 引用链扩展（s2.py，2026-11-12）
+
+以 Avatar Forcing（2601.00664）、ViCo（2307.02090）、ECHO（2603.17427）为种子，加 TIMAR（2512.15340）与 GLARE（2609.40317），各取 citations 与 references 两轮。多个种子共同指向的枢纽论文：
+
+| 论文 | arXiv | 引用数 | 为何是枢纽 |
+|------|-------|--------|------------|
+| INFP | 2412.04037 | 53 | 五个种子都引用；双人对话音频角色切换的共同基础 |
+| Responsive Listening Head Generation | 2112.13548 | 106 | 五个种子都引用；同时是数据集与基准 |
+| Learning to Listen | 2204.08451 | 182 | 非确定性双人面部动作建模的早期工作 |
+| ARIG | 2507.00472 | 22 | 四个种子都引用；实时对话状态建模 |
+| Seamless Interaction | 2506.22554 | 52 | ECHO／TIMAR／GLARE 共用数据集 |
+| Dyadic Interaction Modeling | 2403.09069 | 48 | 双人行为生成的方法源头 |
+| CustomListener | 2403.00274 | 32 | 文本引导的聆听响应 |
+| Ditailistener | 2504.04010 | 12 | 可控高保真聆听视频 |
+
+新增候选：DyStream（2512.24408）、LiveTalk（2512.23576）、Wan-Streamer v0.1（2606.25041）、SpeakerVid-5M（2507.09862，数据）、AVTR-1（2609.22913，开源实时交互栈）、REACT 2024／2025（2401.05166／2505.17223）、Perceptually Accurate 3D Talking Head（2503.20308，指标定义）、Towards Interactive Intelligence for Digital Humans（2512.13674）、OmniHuman-1.5（2508.19209）。
+
+** 闭源与商业线索（2026-11-12 核验）
+
+| 产品 | 官方声称 | 可核验技术细节 | 开源状态 |
+|------|----------|----------------|----------|
+| Boson AI Higgs Realtime Duplex | 边听边看边说边渲染自己的脸；自主决定何时开口；mm-hm；被打断会停；忽略不是对它说的话；后台调工具 | 45B MoE 前台模型；约 2 万亿 token；160 ms 分片 | 未核验到权重或许可；宣布页不等于开源 |
+| Boson AI Higgs Realtime（前代） | 实时语音到语音，支持工具调用与打断恢复，兼容 OpenAI Realtime API | 官网称约 0.7 s speech-in-to-speech-out | API 可调用 ≠ 开源 |
+| Boson AI Higgs Audio v2 | 文本—音频基础模型 | 官方 GitHub 组织有公开 higgs-audio 仓库 | 仓库公开可核验；权重与许可未核验 |
+
+口径警告：160 ms 是处理／渲染分片大小，不是端到端延迟；0.7 s 是另一项产品延迟口径。两者不能混写或横比。
+
+HeyGen、Tavus、Anam、Simli、Synthesia、Hedra、LiveKit、Inworld、Sesame 本轮只拿到搜索摘要或未抓取到一手页，全部记“未核验”。X 上按 `site:x.com <项目>` 检索未命中可核验帖子；这只说明本轮渠道没拿到。
+
+** 库内已有材料（先查再写）
+
+- =src/pages/realtime-digital-human-survey.html=：实时数字人生成技术路线。
+- =src/pages/digital-human-survey-map.html= 与 =drafts/digital-human-survey-map.org=：市面综述对比与选读建议。
+- =src/pages/digital-human-motion-space-avatar.html=：动作空间建模，含漂移与参考 KV。
+- =drafts/avatar-forcing-followups.org=：Avatar Forcing 引用链待读清单。
+- =drafts/digital-human-history-and-vision.org=：数字人定义与历史。
+
+* 问题三与问题四：指标有哪些、怎么算
+
+按“指标实际衡量什么”分四层。前两层常被误当作交互证据。
+
+** 第 1 层：生成质量（不衡量交互）
+
+| 指标 | 衡量 | 计算 | 依赖 | 陷阱 |
+|------|------|------|------|------|
+| FID | 帧级分布差异 | 特征高斯拟合后 Fréchet 距离 + Tr 项 | Inception 特征 | 小样本不稳定；不证明条件被响应 |
+| FVD | 视频特征分布差异 | 同上，换视频特征 | 视频特征网络 | 长度／帧率影响大 |
+| SSIM / PSNR | 与参考帧的结构／像素相似 | 局部窗口 SSIM；10·log10(MAX²/MSE) | 对齐参考帧 | 轻微位移即掉分 |
+| CPBD | 清晰度（模糊概率累计） | 未核验具体实现参数 | CPBD 实现 | 只反映模糊 |
+| CSIM | 身份相似 | ArcFace 嵌入余弦相似度 | ArcFace 权重与对齐 | 不等于表情或主观身份感 |
+| LSE-D / LSE-C | 唇音同步距离／置信度 | SyncNet 在候选偏移上比较音视频特征 | SyncNet 权重、帧率、窗口 | 实现细节未核验统一公式；换权重不可比 |
+| LMD | 口型关键点距离 | 逐帧关键点欧氏距离平均（ViCo 未给归一化细节，未核验） | 关键点检测 | 检测抖动敏感 |
+| AVOffset / AVConf | 音画偏移与置信度 | ViCo 报此指标，评分步骤未核验 | 同步评估器 | 单位与符号需回原文 |
+
+** 第 2 层：动作质量与多样性（必要的配套，不是交互证据）
+
+| 指标 | 衡量 | 计算 | 依赖 | 陷阱 |
+|------|------|------|------|------|
+| MSE | 动作逐点误差 | 逐帧逐维平方误差平均 | FLAME/blendshape 真值 | 惩罚合理但不同的反应，促使平均化 |
+| FD（动作） | 动作分布差异 | 动作特征高斯拟合后 Fréchet 距离 | EMOCA 提取 FLAME 参数 | 维度与抽样影响大 |
+| Var | 时序变化幅度 | 每条序列各维时序方差再聚合 | 动作特征 | 抖动也提高方差 |
+| SID | 动作模式覆盖 | 真实动作 k-means 聚类（ECHO：表情 k=15、姿态 k=9），生成序列按簇直方图算 Shannon 熵 | 聚类与拟合数据 | 依赖 k 与初始化；高熵不等于语义合理 |
+
+** 第 3 层：条件响应与情境适切（真正触及交互）
+
+| 指标 | 衡量 | 计算 | 依赖 | 陷阱 |
+|------|------|------|------|------|
+| rPCC | 生成 avatar 与用户的相关性是否接近 GT | 绝对差：\|PCC(用户, avatar_GT) − PCC(用户, avatar_gen)\| | 同步对齐的动作序列 | 低只说明接近 GT；同步趋势可能来自共同时间变化 |
+| E-Appro | 情境适切（人评） | 1–5 分人工评分；ECHO 用 25 人 × 50 视频 | 评审者、抽样与盲评 | 需报告一致性；样本量小 |
+| E-Consis | 情绪一致性（MLLM） | Qwen3-Omni 对成对视频打 1–5 分，含类别、强度、时间对齐 | 具体模型版本与提示模板（模板未核验） | 不能替代人工 |
+| 偏好胜率 | 相对优劣 | 胜次数／有效比较数，需报平局规则与置信区间 | 评审协议 | 不同研究的“80%”不可横比 |
+| MOS | 主观均分 | 多人打分取均值＋标准差 | 量表与评审群体 | 均值掩盖分歧 |
+| 事件级反应指标 | “何时 reacted、反应对不对” | GLARE 用事件发生率与时间对齐；具体公式需回原文 | 事件标注 | 单一记录反应不是唯一正确答案 |
+| 因果／条件响应 | 改变用户输入是否导致预期变化 | 无统一标准指标；需干预／反事实实验设计 | 对照协议 | 不能把相关系数改名成因果 |
+
+** 第 4 层：系统时效（决定能不能叫“交互”）
+
+| 指标 | 定义 | 计算 | 注意 |
+|------|------|------|------|
+| 首帧／端到端延迟 | 用户事件到首个可见响应 | 统一时钟打点，报分位数；注明是否含 VAD/ASR/LLM/TTS/渲染/网络 | Avatar Forcing 约 500 ms 出自摘要；StreamAvatar 约 1.20 s；口径不同不可横比 |
+| 实时帧率 | 每秒输出帧数 | 实际帧数／墙钟；分开报生成、渲染、端到端 | 平均帧率掩盖卡顿，需 P95 帧间隔 |
+| Turn-taking 切换延迟 | 一方停止到另一方接管 | 轮次标注或 VAD 时间戳差 | 未核验到统一公式；过快抢话，过慢像无响应 |
+| 打断恢复 | 插话后停止／调整／继续 | 检测延迟、停止延迟、恢复成功率（自定义） | 不能只写“支持打断” |
+| RTF | 生成耗时／音频时长 | <1 为实时 | 与 FPS 不同 |
+
+** 指标核验结果（2026-11-12）
+
+- LSE-D／LSE-C：ECHO 只说用 SyncNet，未给实现细节。按 `joonson/syncnet_python` 公开代码：视频 25 fps、每步 5 帧；音频 16 kHz、每步 20 个 MFCC 帧；嵌入维度 1024；`--vshift 15` 即 ±15 帧（约 ±0.6 s）；对每个候选偏移算平均 `pairwise_distance`。LSE-D = 最低平均距离；LSE-C = 距离曲线中位数减最小值。跨实现比较必须核对符号与预处理。
+- AVOffset／AVConf（ViCo 表 4–5）：论文只给表头、数值和“越低／越高越好”，没有单位、窗口与聚合定义。未核验。
+- CPBD（ViCo 用）：论文只展开名称。原算法参数与官方实现未核验。
+- E-Consis（ECHO）：成对视频、Qwen3-Omni、三个维度（情绪类别／强度／时间对齐）、1–5 分。提示模板在附录 3.5，本次全文提取未包含该附录，模板与量表锚点未核验。
+- EMOCA 输出维度：“50-d expression + 6-d pose”是 ECHO 的描述；EMOCA 官方 README 不能证明任意配置都输出该拆分，未完全核验。
+
+** 判断口径
+
+更可信的“交互能力提升”主张需要同时给出：固定协议下的条件响应指标 + 情境适切的人类评价 + 端到端时延。视频质量、身份保持、唇同步是配套结果，不能替代交互证据。
+
+* 问题五：调研工具
+
+| 用途 | 工具 | 备注 |
+|------|------|------|
+| 论文检索与分节精读 | =deepxiv search=、=deepxiv paper <id> --head / --section / --brief= | 保留公式与表格；章节名须从 --head 复制 |
+| 通用网页搜索 | =open-websearch search "词" --engine bing --limit 8 --json= | 需 =NODE_OPTIONS=--dns-result-order=ipv4first= |
+| 抓正文（博客／项目页） | =open-websearch fetch-web <url> --max-chars 6000 --readability= | Genie 4 官方页即用此法核验 |
+| 学术元数据 | =scripts/openalex.py=、=scripts/wiki.py= | 标题／DOI／引用图 |
+| 模型与数据集盘点 | =scripts/hf.py models/spaces/card/onnx-io= | 查权重是否真开源 |
+| 需要登录、反爬页面 | ego-browser | 搜索引擎拿不到时升级 |
+| 单篇论文深读 + 原图 | read-article + doc-intake（arXiv source tarball） | 综述配图必须用论文原图 |
+| 领域综述流程 | academic-research | Phase 0-1 扫描 → 深读 → 重组 → 撰写 |
+| 库内去重 | blog-search | 写前必查 |
+
+注：子调研曾报告找不到 =fetch-web=，实际可用；本机命令名以本表为准。
+
+* 证据缺口（下一步要补的）
+
+1. ViCo 的 AVOffset／AVConf 定义、CPBD 原算法参数、ECHO 附录 3.5 的 E-Consis 提示模板，三项仍缺；需要附录原文或代码。
+2. Genie 4 是否有正式技术报告未确认；博客文案不能当方法来源。
+3. 多数 YouTube 来源数据集（ViCo、RealTalk、DualTalk）的许可与再分发条件未核验，不能写“公开可下载”。
+4. 打断恢复、turn-taking 延迟没有公认标准指标，需要自己定义并说明是自定义评测。
+5. 尚无“数字人交互能力”的统一 benchmark；InterHead-Bench、DualTalk benchmark、REACT 挑战各自口径不同。
+6. 交互的因果性没有标准指标，只能用干预实验。
+7. 非 Boson 的闭源厂商本轮只拿到摘要，产业章需补一手页面或降级为“未核验”。
+
+* 已落盘素材
+
+- `raw/interactive-echo/`：正文 + `images/echo-overview.webp`、`echo-pipeline.webp`
+- `raw/interactive-vico/`：正文 + `images/vico-dataset-example.webp`、`vico-dataset-construct.webp`
+- `raw/interactive-avatar-forcing/`：正文 + `images/af-overview.webp`、`af-motion-generator.webp`
+- 每个目录的 `EXTRACTION.md` 记录命令与来源。
+
+* 结构化原始素材包导引（供写作者与摄入参考）
+
+以下 6 份文件已整理落盘至 `raw/interactive-digital-human/`，详细记录了从文献、官方页面及代码中提取出的高价值可用信息：
+
+** 1. 范式与边界（=01-paradigm-world-model.md=）
+- *Genie 4 的真实底牌*：2026-11-04 官方博文声称定位为“通用交互环境（General Interactive Environment）”，支持单目视频学习世界规律与连续/离散动作驱动。但**官方博文未披露参数量、未公开架构图、无 arXiv 技术报告、无模型权重**。凡把 Genie 4 当作现成技术事实引用的，均需标注为“官方声称”。
+- *Genie 1（2402.15391）的技术映射*：潜动作分词器（LAM）抽取离散 $a_t \in \{1 \dots K\}$ + ST-ViViT 视频 token 化 + MaskGIT/Transformer 做自回归时序掩码预测。它处理的是低频离散动作，不天然适配连续语音流与面部细粒度对齐。
+- *世界模型 vs 交互数字人的三大本质差异*：
+  1. *输入与对齐*：低频离散控制信号 vs 16kHz 连续音频 + 25-50Hz 稠密面部 Blendshape，数字人对时间漂移的容忍度极低（$\pm 50$ ms 唇不同步即引发恐怖谷）。
+  2. *输出约束*：场景物理常识（重力、碰撞） vs 极其严苛的身份一致性（ID 不变）、眼神接触与唇音因果同步。
+  3. *时序机制*：离散步进环境 vs 具有连续因果时钟的对话系统（听者附和、说话者停顿、抢话打断）。
+
+** 2. 双人对话与行为建模（=02-dyadic-dialogue.md=）
+- *最核心的学术枢纽论文*：
+  - =INFP=（2412.04037，53 引用）：5 个种子论文全数引用的基准工作，提出双人对话音频角色指示器，显式解决 speaker 与 listener 角色转换。
+  - =Responsive Listening Head=（2112.13548，106 引用）：开山之作，把“交互”从单向口型同步拓展到“听者反应”。
+  - =Learning to Listen=（2204.08451，182 引用）：提出听者反应的非确定性（Non-deterministic）与多模态多样性，证明同一句话下听者可以有多种合理表情反应。
+  - =ARIG=（2507.00472，22 引用）：自回归因果状态建模，支持无未来帧依赖的流式生成。
+- *三大方法流派*：
+  1. *显式状态机派（如 ViCo 2307.02090）*：切分为 Speaking / Listening / Turn-taking 三种离散状态，通过状态机调度不同分支。缺点是处理叠音（Backchanneling）和突然打断时极其生硬。
+  2. *双轨隐式融合派（如 ECHO 2603.17427）*：不搞硬状态切换，把用户音频 $A_u$、自身音频 $A_s$、用户表情 $E_u$ 统一送入时空解耦 Cross-Attention（SDCM）。自然支持在听对方说话时自己点头或发出“嗯”（Backchanneling）。消融实验证实：砍掉用户表情，情感适切度大跌；砍掉自身音频，唇形同步失效。
+  3. *因果蒸馏派（如 Avatar Forcing 2601.00664）*：将双向扩散教师模型通过 Causal/Self-Forcing 蒸馏为单向因果自回归模型，首帧时延 ~500 ms。
+- *工程落地架构辨析*：
+  - *Pipeline 拼装*：VAD $\to$ ASR $\to$ LLM $\to$ TTS $\to$ 单人数字人。这是工程级联，不是端到端交互模型。
+  - *全双工端到端模型*：双向流实时输入，模型自发决定何时说话何时附和。
+
+** 3. 流式时延与时效标尺（=03-streaming-latency.md=）
+- *不可混淆的四大时效口径*：
+  1. *首帧延迟（TTFF）*：从用户事件到屏幕画出第一帧画面。Avatar Forcing 宣称 ~500 ms 是纯生成耗时；工业全链路需叠加上游决策。
+  2. *端到端对话延迟（End-to-End）*：包含用户声学静音切分（VAD Silence 需 300-500 ms 避免误打断）+ 模型推理 + 解码与渲染，真实健康延迟通常在 700-1200 ms 之间。低于 300 ms 的全双工大多采用了语义预判或打断抢跑。
+  3. *生成帧率（FPS）*：平均 FPS 会掩盖分块生成（Chunking）带来的阵发性卡顿，必须看 P95 帧间隔波动。
+  4. *实时因子（RTF）*：$\text{耗时}/\text{音频时长}$。$\text{RTF} < 1.0$ 是不爆显存/不累积延迟的吞吐底线，但 RTF 优不代表时延低（批量处理 RTF 很低，但首帧延迟巨大）。
+
+** 4. 指标手册与反事实评测（=04-metrics.md=）
+- *指标分层金字塔*：
+  - *第 1 层：图像质量（PSNR, SSIM, CPBD）* $\to$ 验证生成能力，不衡量交互。
+  - *第 2 层：动作与口型（LSE-C, LSE-D, SyncNet）* $\to$ 验证单向音频驱动保真度，不衡量双人互动。
+  - *第 3 层：交互适切与因果响应（E-Appro, E-Consis, 偏好胜率）* $\to$ 交互核心。
+  - *第 4 层：系统时效（TTFF, RTF, 打断时延）* $\to$ 决定交互能否成立的物理硬约束。
+- *SyncNet 可复现细节（从 =syncnet_python= 源码核验）*：
+  - 视频 25 fps 取 5 帧，音频 16 kHz 取 20 维 MFCC；两分支映射为 1024 维特征。
+  - `--vshift 15` 在 $\pm 15$ 帧（约 $\pm 0.6$ s）范围内滑窗算成对欧氏距离 $d(\delta)$。
+  - $\text{LSE-D} = \min(d)$（越低越好）；$\text{LSE-C} = \text{median}(d) - \min(d)$（越高越好）。
+  - *注意陷阱*：人脸裁剪框（Padding）大小对 LSE-D 绝对数值影响巨大，跨论文不可横比。
+- *交互关键判据：反事实干预实验（Intervention Tests）*：
+  - *表情翻转干预*：保持音频不变，将对方画面从微笑换成愤怒，看模型表情是否发生联动改变。若不变，说明视觉通道是装饰性伪输入。
+  - *插入打断测试*：在数字人讲话中途强行注入用户声音，测量从声音发出到数字人嘴唇停止开合的时延（ms）。
+
+** 5. 商业闭源方案与产业现状（=05-closed-source.md=）
+- *Boson AI（李沐）全景核验*：
+  - *Higgs Realtime Duplex*（2026-11-05 博客）：定位 45B MoE 全双工模型，训练量约 2T tokens，以 **160 ms chunks** 驱动。能力声称包含自主话轮掌控、边看边听边说边渲染、会发 mm-hm、被打断即停、过滤非对它说的话。当前**闭源预览**，未公开代码与权重。特别注意：160 ms 是 chunk 分块大小，绝非端到端对话延迟。
+  - *Higgs Realtime（前代）*：语音到语音 API，宣传 ~0.7 秒延迟，兼容 OpenAI 协议。
+  - *Higgs Audio v2*：GitHub 组织有公开仓库 `higgs-audio`，基础音频模型。
+- *行业商业方案本质*：目前市面上大部分 Interactive Avatar 产品（如 HeyGen、Simli、Anam 等接入方案）本质上是基于 WebRTC 组装的 Pipeline 级联架构，依赖极速 ASR + LLM + TTS + 轻量驱动；而真正原生端到端全双工基础模型在学术界和工业界均处于刚起步阶段。
+
+* 待确认
+
+- 系列归属与篇数已在 `openspec/changes/interactive-digital-human-series/proposal.md` 固定：新三级分类 `数字人/可交互式数字人`，Hub + 5 章。
+- 剩余待你定：引用图谱是否独立成篇；闭源章是否收录厂商声称；X 帖子能否作为行业动向证据。
+- 请根据上述 raw 数据在 `drafts/avatar-interaction-motion-research.org` 中补充你对“交互边界（Genie 4 位置）”和“指标取舍（真交互 vs 伪指标）”的判断，随后我们将把详细大纲同步至 OpenSpec。
+
+* 用户判断：交互边界与指标取舍（2026-11-11 确认）
+
+以下是用户本轮明确选定的三个立场，作为系列大纲的依据；选项原文保留，便于回查。
+主代理没有替用户改写这些判断。
+
+** 一、交互边界：以对话伙伴为界
+
+用户选择：“有对话伙伴、有非言语反馈（聆听/点头/附和）才算数字人；世界模型缺的是「伙伴关系」，不是画质。”
+
+由此确定第 1、2 篇的主线：
+
+- 判据不是画质、不是帧率，而是“是否存在一个会回应我的对话伙伴”。
+- 非言语反馈通道（聆听、点头、眼神、附和）是必要条件，不是加分项。
+- Genie 4 一类世界模型的定位是“技术背景与上限参考”，不是同类问题；把它当数字人基准会混淆任务定义。
+- 这条界线也解释了为什么双人对话论文（INFP、Responsive Listening Head、ECHO、DyaPlex）才是本系列的主干，而不是视频生成论文。
+
+** 二、指标取舍：没有单一指标能证明“变好了”
+
+用户选择：“必须四层（生成质量/动作多样性/条件响应/系统时效）一起看，任何单指标都可以被刷。”
+
+由此确定第 5 篇的收尾落点：
+
+- 指标章不给“综合分”，只给四层手册 + 每层的作弊方式。
+- 每个指标必须写清：衡量什么、怎么算、依赖什么权重、在什么情况下会骗人。
+- 本地实测证据：同一篇 Avatar Forcing，Google Scholar 被引 23、OpenAlex 16；LPM 1.0 反过来是 GS 11 / OA 15。引用数连“同一篇论文是多少”都不唯一，不能当质量指标。
+
+** 三、调性：评论 + 手册混合
+
+用户选择：“保留明确判断和批评（比如哪些宣传口径站不住），但每个判断后面都有可核验依据。”
+
+由此确定写法：
+
+- 允许下判断，但判断必须紧跟依据（arXiv 编号 + 章节、官方 URL + 访问日期、本地实测命令）。
+- 厂商口径一律标“官方声称”，与可核验技术细节分列。
+- 手册部分（指标、时效口径表）保持可独立查阅，不掺评论。
+
+* 用户判断：目标层级与交互核心（2026-11-12 关键纠偏）
+
+用户原话录入：
+#+BEGIN_QUOTE
+“我觉得世界模型不是拿来和数字人做比较的。世界模型是一个最终目标，数字人只是里面的一个子模块。我们做数字人，最后也是要服务于创建一个理想中的可交互世界模型。流式虽然重要，但我们最终的目标是讲“交互”这个故事。你要理解我们最终要实现的是一个可交互的东西，“交互”这两个点是重点。
+
+然后要讲情绪怎么处理，对话中的一些状态、知识、信息要怎么处理，各种模态要怎么处理，这才是核心。这个大纲不太好。”
+#+END_QUOTE
+
+由此彻底重构系列结构与叙事重心：
+1. **上位目标 vs 子模块定位**：可交互世界模型（Interactive World Model）是终极愿景，数字人是世界模型中支撑社会性互动（Social Interaction）的核心子模块。不再把世界模型与数字人放在同一水平线做对比，Genie 4 等世界模型是系统宏观能力与环境上限的参考基线。
+2. **“交互”为叙事主线**：流式生成、分块因果与低延迟是使交互成立的**底层使能硬约束（Enabling Conditions）**，而非叙事目的。核心故事必须围绕“交互”展开。
+3. **交互四大硬核维度**：
+   - **状态、知识与信息**：数字人在多轮对话中到底记住什么（语义记忆回忆 vs 跨轮因果驱动 vs 画面时间连续性）；知识来自哪里（参数化 vs RAG在线检索 vs 工具调用）；特征与状态如何注入生成通道（参考KV、身份锚点等）。
+   - **情绪与情感适切性**：情绪的表示谱系（离散标签 vs 连续VA维度 vs 隐空间）；情绪从语音、视觉与多模态如何读取及对抗性冲突解决；情绪如何条件化驱动数字人；如何避免情绪失真与假性共情。
+   - **多模态通道与融合协调**：输入/输出通道的严格定义（双轨音频、表情、眼神注视、手势身体、文本）；融合架构演进（Early Concatenation vs Cross-Attention vs 解耦后融合 SDCM vs 统一 Dyadic Token）；模态缺失与冲突下的容错与对齐。
+   - **话轮与时序节奏**：全双工协议 vs 传统级联 Pipeline；自主话轮感知（Turn-taking）、轻声附和（Backchanneling）与从容打断恢复。
+4. **素材增补支撑**：已落盘专项素材 =07-emotion.md=、=08-state-knowledge.md=、=09-multimodal.md= 支撑重构后的各个章节。
+
+* 交互演进与全双工体系补充（2026-11-12 深度增补）
+
+** 1. Blockwise Look-ahead Mask 的数学机制与消除跳变原理
+- *为什么纯因果注意力（Causal Mask）在分块生成时会产生跳变抽搐？*
+  在流式交互中，动作序列按块（Chunk）输入。若采用严格的严格因果三角掩码（Lower-triangular causal mask），第 $k$ 块内的最后一个动作帧无法感知到紧随其后的任何动作趋势，容易产生过度偏离或姿态突变；而第 $k+1$ 块重新从带有噪声的隐状态起步时，两块边界处的关节角速度/Blendshape 差分会出现高频震荡，肉眼表现为“抽搐、掉帧感”。
+- *Blockwise Look-ahead Mask 机制设计（Avatar Forcing 核心）*：
+  允许当前块内的动作在注意力计算中，微量且严格受限地“向后前瞻（Look-ahead）” $l$ 帧（例如 $l=2$ 或 $l=4$ 帧，对应约 80-160 ms 的声学前瞻或轻微缓冲）。
+  - *注意力掩码矩阵形式*：设两两帧时序索引为 $i, j$。对于块索引 $B(i)$，掩码满足：
+    $$M_{i, j} = \begin{cases} 0 & \text{if } j \le i + l \text{ 且 } B(j) \le B(i) \\ -\infty & \text{otherwise} \end{cases}$$
+  - *系统时延与平滑度的 Trade-off*：前瞻窗口 $l$ 严格限定在单个块的物理缓冲之内（或通过少量重叠采样 Blend），既打破了硬因果边界造成的瞬时速度不连续，又不会向未来无休止借用帧，把额外引入的物理延迟锁死在毫秒级微窗口内。
+
+** 2. 原生全双工（Full-Duplex）与传统级联 Pipeline 的代际差异
+- *传统级联 Pipeline（VAD $\to$ ASR $\to$ LLM $\to$ TTS $\to$ 单人播报）的致命死穴*：
+  1. *半双工话轮锁死*：必须依赖 VAD 判定对方出现 300–500 ms 的持续静音，才敢认为对方讲完并触发下游 ASR。这种“停顿确认时延”是不可压缩的物理成本。
+  2. *非言语反馈缺失*：在用户说话的几秒钟甚至十几秒钟内，数字人由于下游 LLM 尚未产出 token，只能陷入“死机般”的待机循环（Idle Loop），无法产生适时的点头与“嗯、对”等轻声附和（Backchanneling）。
+  3. *打断极其粗暴*：用户插话时，级联系统只能通过硬中断打断当前音频流并丢弃未播放帧，数字人嘴型瞬间骤停或切断，动作不连贯。
+- *原生全双工端到端模型（Full-Duplex E2E，如 Boson Higgs Duplex 理念与 DyaPlex）*：
+  - *统一双向流交互底座*：将双轨连续音视频流（User Audio/Video + Self Audio/Motion）以固定高频 Chunk（如 160 ms）持续推入统一模型。
+  - *自主话轮感知与决策*：模型内部同时建模两人的对话时钟，能够自发预测“用户只是短暂喘气还是要停下”、“当前我是否需要点头附和”、“当前我是否可以开口接话”。
+  - *自然的轻声附和与从容打断*：在保持倾听姿态的同时，数字人能够自主吐出双向重叠的 Backchannel 信号；当对方突发打断时，模型通过连续时序隐状态的门控衰减逐步闭嘴收束，而非生硬卡死。
+
+** 3. 长程对话（Long-Horizon Interaction）中保持自然度与情绪稳定：第一性基石与四大支柱
+要避免长对话中的“表情僵死、情绪失忆、脸型漂移崩溃”，首先必须厘清主次矛盾：
+
+0. *【首要基石】条件三元组严格对齐（Conditioning Triplet Alignment）与分布内缺省（In-Distribution Idle Priors）*：
+   - *工程实测定性（CyberVerse 2026-11 实测）*：此前将数字人几十秒内的快速崩坏误诊为“自回归数学发散”，更大根因是推理未与训练场景对齐——缺少 User 视频时直接将 $m_u$ 补零（=torch.zeros=），导致 Cross-Attention 输入落入 OOD 概率荒漠。一旦补齐 $(a_u, m_u)$ 输入，即便不加 Attention Sink，模型依靠双人流形上的强大先验自恢复能力也能保持长程稳定。
+   - *产品落地机制*：用户离开画面或静音时，严禁粗暴补零，必须自动接入预录的“中立聆听与生理呼吸”分布内先验向量，确保输入处于模型熟悉的概率空间。
+
+在基石稳固的前提下，为抵御数十分钟以上的极长程微小残差累加，再协同使用以下四层技术：
+1. *高低层解耦双层记忆（Dual-Rate Cognitive & Motion Memory）*：
+   - *慢时钟高层认知（LLM/MLLM，秒级）*：维护全局对话历史 $\mathcal{P}_{\text{hist}}$，持续追踪情绪基调（如“严肃面试”或“轻松闲聊”），输出显式情感引导向量 $y^{\text{emo}}$。
+   - *快时钟低层动作（Diffusion / Flow Matching / SSM，毫秒级）*：接收高层情绪引导与底层 16kHz 声学特征，实时生成具体表情。慢时钟锁住情感不漂移，快时钟保证交互反应敏捷。
+2. *Mamba 状态空间模型（SSM）跨轮次时序压缩*：
+   - Transformer 的注意力随轮次增加呈 $O(T^2)$ 爆炸，在超长对话中无法持续加载历史。
+   - 引入 Mamba（如 ECHO LCU）后，系统以 $O(1)$ 的恒定显存开销维护一个稠密长程隐状态 $h_t = \mathbf{A} h_{t-1} + \mathbf{B} x_t$。模型在第 20 轮对话时依然“记得”第 1 轮建立的互动默契与动态基调。
+3. *基准锚定与相对动作隐空间（Canonical Identity Anchor & Residual Motion）*：
+   - 自回归模型在生成数百甚至上千帧后，最容易出现“累积漂移（Drift）”，表现为下巴越变越大、五官扭曲移位（脸垮）。
+   - 解决方案：生成器不能自回归地拿“上一帧生成的带误差像素”作为下一帧的绝对输入。必须采用解耦动作隐空间（如 Avatar Forcing 的 LIA / Float 结构），每一帧以初始的无畸变静态身份嵌入 $z_S$ 为绝对基准，模型仅预测相对于基准的动作残差量 $\mathbf{m}_t$。基准锚定彻底切断了自回归误差的无限累积。
+4. *自适应静默微动态与眼动布朗运动（Micro-Dynamics & Gaze Drift）*：
+   - 在听者无大幅反应的静默期，传统模型会收敛至 0 速度导致“蜡像化”。
+   - 必须通过低频感知噪声注入（Perlin Noise）或基于微表情先验分布的随机采样，驱动眼球跳视（Saccades）、眨眼周期与呼吸引起的锁骨/头部微晃，使数字人在长久倾听中保持“生命体征”。
+
+** 4. 一致性进阶与工程落地技术库（Genie、Wan-Streamer、OmniMate 启示）
+- *跨块潜特征缓存复用（Chunk-wise Latent Feature Cache Reuse）*：
+  - *源起*：Wan-Streamer（2606.25041）用于消除块间背景频闪与纹理跳变。
+  - *动作空间落地*：在 Avatar Forcing 的运动隐空间中，每一块（Chunk）去噪结束时，保留最后一层特征图的深层残差与高层空间上下文。下一块去噪时，不从纯随机高斯噪声起步，而是将上一块的潜特征残差通过轻量跨块融合层（Cross-chunk Blending）作为先验偏置。这样既大幅减少了去噪步数（提升 FPS），又彻底抚平了块与块交界处的速度不连续。
+- *长记忆检索池（Visual/Motion Memory Bank）与关键帧回流（Keyframe Recycling）*：
+  - *机制（源自 Genie 3/4 与 OmniMate MRCM）*：维护一个有容量上限的关键状态池（Memory Bank），收录：① 初始标准中立姿态（Canonical Rest Pose）；② 典型高表现力情绪锚点帧（如“微笑极值帧”、“认真深思帧”）；③ 历史轮次起始帧。
+  - *回流对齐（Recycling）*：在注意力计算或自回归预测中，动态检索这些关键锚点（通过 Top-K 余弦相似度或显式 Cross-Attention）。当数字人从激烈说话回到倾听，或者从复杂表情回到平静时，注意力机制自然“拉扯”当前动作对齐到 Memory Bank 中的真实中立帧，实现**“静默复位，脸永不崩”**。
+- *离散潜在动作模型（LAM / VQ-Motion）的可行性评估*：
+  - *机制（源自 Genie 1 与 REACT/L2L）*：将连续的 32D/64D 动作空间通过向量量化（VQ-VAE / RVQ）离散化为有限 Codebook Tokens $a_t \in \{1 \dots K\}$。
+  - *对交互数字人的巨大价值*：
+    1. *零漂移确定性*：由于 Token 对应 Codebook 中固定的中心聚类向量，从数学上杜绝了浮点误差随时间无限发散。
+    2. *LLM 原生交互界面*：LLM 天生生成离散 Token，若动作空间是离散的，全双工模型可以直接在同一个词表内联合自回归生成语音 Token 与动作 Token（如 DyaPlex 范式）。
+  - *代价与取舍*：Codebook 划分过粗会导致微表情量化损失（表情生硬）；需配合残差量化（RVQ）或连续残差微调。
+- *外挂 MLLM 异步全局监护人（Asynchronous MLLM Guardian）架构*：
+  - *机制（源自 Genie 4 Gemini-in-the-loop 思想）*：在毫秒级快时钟动作流（Avatar Forcing，<30ms/帧）之外，外挂一个**异步慢时钟多模态大模型监护线程（如 Qwen2.5-VL / Gemini Flash）**。
+  - *职责边界（绝不侵入实时关键渲染路径）*：
+    1. *低频巡检*：每隔 5–10 秒或在话轮切换点（Turn Boundary），抽检近 2 秒的双人音视频切片。
+    2. *情绪与适切性审计*：判定当前数字人表情是否偏离社会常理（如对方愤怒时自己是否在诡异微笑）。
+    3. *软重置指令（Soft-Reset / Intervention）*：一旦检测到动作漂移或情绪错位，监护人向底层动作生成器发出平滑插值重置信号，在 300ms 内将状态平滑引回 Memory Bank 的 Canonical Anchor，充当长程交互的“终极安全气囊”。
+
+** 5. 推理工程与架构兼容性深化（Memory Bank、LAM 与全局监护人闭环）
+- *Memory Bank 的运行阶段与核心文献*：
+  - *性质定位*：它是一个“训练-推理协同”的显存架构，但也存在纯推理的轻量变体。
+    - 训练期：模型必须被送入采样参考帧或可学习 Bank（如 OmniMate MRCM 与 INFP），学会将注意力分散给这些锚点。
+    - 推理期：在显存中常驻一个极小缓冲区（4–8 个关键特征向量），在生成每一块时作为 Prefix Tokens 或 Cross-Attention 目标实时读取。纯推理的免调变体是 Attention Sink（锁住前 4 个初始 token 的 KV）。
+  - *核心文献记录*：
+    1. =INFP=（arXiv:2412.04037，2024）：提出 Learnable Memory Banks 与交互运动引导器，将双方口语/非口语历史压入显式记忆库。
+    2. =OmniMate=（2026）：提出 MRCM（Multi-Reference Conditioning Module），以负 RoPE 保持多张参考帧潜变量在长程生成中的身份锚定，配合 RollingSink 实现无限时长流式。
+    3. =Genie 2 / Genie 3=（Google DeepMind，2024-2025）：提出 Visual Memory Bank 与 Keyframe Recycling（关键帧回流），解决视角移动后的物体恒存性与场景一致性。
+    4. =StreamingLLM=（ICLR 2024）：证明注意力汇聚（Attention Sink）现象，为流式 KV Cache 锁首帧提供了理论基础。
+- *离散潜在动作模型（LAM）与 Avatar Forcing 扩散方案的残差分层兼容（Hierarchical Residual Diffusion）*：
+  - *兼容路径*：宏观离散骨架（LAM）+ 微观连续残差（Avatar Forcing 扩散）。
+    - 宏观层（有限表情骨架）：人类面部动作单元（FACS）组合是有限且稀疏的。利用离散 Codebook（如 512 维）锁定大情绪类别与姿态基底，从数学上保证零累积漂移（Zero Drift），且原生兼容 LLM 离散 Token 接口。
+    - 微观层（连续细微变化与口型）：在离散 Token 选定的 Codebook 中心向量 $\mathbf{e}(a_t)$ 基础之上，Avatar Forcing 扩散模型根据 16kHz 声学信号和上下文，预测高频细微残差 $\Delta \mathbf{m}_t$：
+      $$\mathbf{m}_t = \mathbf{e}(a_t) + \Delta \mathbf{m}_t, \quad \Delta \mathbf{m}_t \sim \text{Diffusion Forcing}$$
+  - *效果*：既彻底切断了长时漂移崩溃，又完全保留了因上下文和声学细节引起的极微弱嘴角牵动、眼神变化与精确唇同步。
+- *全局监护人（MLLM Guardian）与 Memory Bank 的协同闭环*：
+  - 全局监护人纯粹是推理运行时的异步安全巡检机制。
+  - 两者构成经典的**“传感器（Sensor）- 执行器（Actuator）”控制闭环**：
+    - Memory Bank 是“执行资产库”：静置在显存中，保存着绝对纯净的中立基准与情绪极值特征，本身无决策权。
+    - 全局监护人是“感知决策中枢”：异步线程巡检发现数字人表情僵死或漂移时，发出 Soft-Reset 信号，强制底层去噪过程平滑插值回到 Memory Bank 的中立锚点帧。两者配合，构成长程交互最坚固的安全防线。

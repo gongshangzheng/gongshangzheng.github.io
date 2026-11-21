@@ -89,7 +89,7 @@ tags: [design-system, css, static-blog, visual-style]
 
 ## 检测器基线
 
-impeccable 装在全局 `~/.agents/skills/impeccable`（`~/.pi/agent/skills/impeccable` 是软链接）。改完样式后：
+impeccable 装在全局 `~/.agents/skills/impeccable`。改完样式后：
 
 ```bash
 node build.js && node preview.js &          # public/ 随构建更新

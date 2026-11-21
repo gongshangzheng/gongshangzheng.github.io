@@ -1,16 +1,16 @@
 # 系列文章规则
 
 > 本文档是博客系列文章**内容组织**的唯一事实来源。
-> `sub_id` 编号与 taxonomy 索引替换规则见 `blog-aliases` skill。
+> `sub_id` 编号与 taxonomy 索引替换规则见 `blog-categories` skill。
 
 ---
 
 ## sub_id 与 taxonomy
 
-→ 规则见 `blog-aliases` skill（`~/gongshangzheng.github.io/.agents/skills/blog-aliases/SKILL.md` §5）
+→ 规则见 `blog-categories` skill（`~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md`）
 → 分布数据见 `blog-categories/references/subcategory-organization.md`（分配 sub_id 时按需读取）
 
-**快速参考**（完整规则以 blog-aliases 为准）：
+**快速参考**（完整规则以 `blog-categories` 为准）：
 - Hub 固定 `sub_id: 0`
 - 所有步长统一为 **10**，无例外
 - **同级编号**：每个深层路径内独立从 10 开始（10, 20, 30...），不同路径互不影响
@@ -79,7 +79,7 @@ Hub/总览篇承担目录、导读和路线图功能，必须包含：
 
 ```yaml
 aliases: ["categories/<顶层分类>/<子分类>"]  # 分类路径，见 blog-categories skill
-sub_id: <唯一编号>     # 按 blog-aliases 同级编号规则
+sub_id: <唯一编号>     # 按 blog-categories 同级编号规则
 ```
 
 ---
@@ -102,7 +102,7 @@ sub_id: <唯一编号>     # 按 blog-aliases 同级编号规则
 发布前必须逐项确认：
 
 - [ ] 所有文章在同一 `aliases` 分类路径下
-- [ ] 所有文章有唯一 `sub_id`（按 blog-aliases 同级编号规则）
+- [ ] 所有文章有唯一 `sub_id`（按 `blog-categories` 同级编号规则）
 - [ ] 每篇有开篇导读和术语闸门
 - [ ] 核心术语首次出现时已解释
 - [ ] 每篇达到对应字数下限

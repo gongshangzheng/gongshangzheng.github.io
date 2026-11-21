@@ -10,7 +10,7 @@
 | 2 | GitHub 仓库图片 | README/docs/assets/figures/images/static 中的架构图、demo 图、结果图 |
 | 3 | arXiv source / project page 原图 | 论文原图 |
 | 4 | PDF 高 DPI crop | PDF 截图 |
-| 5 | Docling 临时图 | 只定位，不作为最终图片 |
+| 5 | 其他解析器临时截图 | 只用于阅读理解，不作为最终博客配图 |
 
 ## 3.1 收集 GitHub 本地图片
 

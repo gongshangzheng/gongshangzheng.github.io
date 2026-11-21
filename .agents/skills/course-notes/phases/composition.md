@@ -146,7 +146,7 @@ for (var n = -500; n <= 500; n++) {
 {{< /jsxgraph >}}
 ```
 
-functionplot 为旧语法兼容，新建图表统一用 JSXGraph。详细语法和踩坑记录见 `~/gongshangzheng.github.io/.agents/skills/html-blog/references/plots.md`。
+functionplot 为旧语法兼容，新建图表统一用 JSXGraph。详细语法和踩坑记录见 `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/plots.md`。
 
 ### 方案 F：架构图/流程图/时序图（Mermaid）
 
@@ -173,17 +173,17 @@ sequenceDiagram
 {{< /mermaid >}}
 ```
 
-Mermaid.js 运行时渲染为 SVG，自动匹配博客 dark 模式，按需加载。详细语法见 `~/gongshangzheng.github.io/.agents/skills/html-blog/references/mermaid.md`。
+Mermaid.js 运行时渲染为 SVG，自动匹配博客 dark 模式，按需加载。详细语法见 `~/gongshangzheng.github.io/.agents/skills/blog-syntax/references/mermaid.md`。
 
-### 方案 G：精确 SVG 图示 / SVG 动画（svg-animations）
+### 方案 G：精确 SVG 图示 / SVG 动画（report-figures）
 
-当课程笔记需要精确控制图形形状、工程符号、路径、箭头、遮罩、渐变、逐步显隐或动画演示时，读取 `.agents/skills/svg-animations/SKILL.md`，用内联 SVG 或 SVG 动画实现。典型场景：
+当课程笔记需要精确控制图形形状、信号流与工程符号、路径、箭头、遮罩、渐变、逐步显隐或动画演示时，遵循全局 `~/.agents/skills/report-figures/SKILL.md`（动态 SVG 细则见其 `references/svg-layout-and-animation.md`），用内联 SVG 或外部 `.svg` 渲染。典型场景：
 
-- 信号处理、控制、电路等课程中的标准工程符号，Mermaid 节点无法准确表达时。
+- 信号处理、控制、电路等课程中的标准工程符号与框图，Mermaid 节点无法准确表达时。
 - 需要展示“信号如何沿路径传播”“算法步骤逐步出现”“几何形状连续变换”的动画图。
 - 需要高质量、可缩放、可精确排版的教学插图，而 JSXGraph / Mermaid 都不合适时。
 
-写入博客 HTML 时，SVG 必须保持自包含，添加 `role="img"`、`aria-label` 或 `<title>/<desc>`，动画必须兼容 `prefers-reduced-motion`。若只是静态结构关系，优先仍用 Mermaid；若是数学函数或信号图，优先仍用 JSXGraph。
+写入博客 HTML 时，SVG 与 WebP 图片、Mermaid、JSXGraph 并列定位：保持自包含（内联 `<svg>` 避免未前缀的裸全局标签选择器覆盖页面样式），添加 `role="img"`、`aria-label` 或 `<title>/<desc>`，动画兼容 `prefers-reduced-motion`，并在写作或审查时用浏览器/截图工具做视觉自查。若只是静态结构关系，优先用 Mermaid；若是数学函数或信号曲线，优先用 JSXGraph。
 
 ## 并行写作（3+ 主题时使用）
 
@@ -234,4 +234,4 @@ PPT 已转换到 [临时目录]，图片在 [artifacts 目录]。
 - [ ] 参考来源区分本地课程材料与网页来源
 - [ ] 数学/信号/频谱图优先使用了 JSXGraph（或 functionplot 兼容），而非课件截图
 - [ ] 架构图/流程图/时序图优先使用了 Mermaid，而非静态图片
-- [ ] 需要精确工程符号、路径动画或逐步视觉说明时，已读取 `svg-animations` 并优先使用内联 SVG / SVG 动画
+- [ ] 需要精确工程符号、信号流、路径动画或逐步视觉说明时，已遵循全局 `~/.agents/skills/report-figures/SKILL.md`（及其 `references/svg-layout-and-animation.md`）绘制原生 SVG / SVG 动画，并完成视觉自查与 `node lib/lint-html.js src/pages/<slug>.html` 检查

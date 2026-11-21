@@ -6,6 +6,7 @@ status: outlining
 progress: 20
 target_alias: categories/AI/__SUBCATEGORY__
 target_sub_id: auto
+# target_hub 仅用于草稿规划阶段记录关联 Hub 页 slug；转成 HTML 发布时勿写入 hub: frontmatter 字段
 target_hub: __HUB_SLUG__
 pin: false
 source_url: __ARXIV_URL__

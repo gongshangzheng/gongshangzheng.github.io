@@ -157,7 +157,7 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
    ```
 3. **arXiv 读取双通道**：正文/章节走 **deepxiv**（公式无损，见 `~/.agents/skills/web-search/SKILL.md` §论文检索与精读）；源码包/原图/TeX 表格走 **doc-intake**（`--assets-only`，不重复产正文）。只要用户要求参考某篇 arXiv 论文原文，必须先执行这两步：
    ```bash
-   # ① 章节地图 + 正文（deepxiv，公式无损；旧 fetch-arxiv-paper.py 的正则转换已废弃）
+   # ① 章节地图 + 正文（deepxiv，公式无损）
    deepxiv paper <arxiv-id> --head  > raw/<slug>/sources/<slug>.sections.json
    deepxiv paper <arxiv-id> --raw  > raw/<slug>/sources/<slug>.md
 
@@ -166,11 +166,11 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
      arxiv <arxiv-id> --slug <paper-slug> --root ~/gongshangzheng.github.io --assets-only [--html] [--pdf]
    ```
    deepxiv 失败时按 `phases/extraction.md` 降级链继续（source+pandoc → HTML → PDF），并把失败与替代来源写入 log；不得静默绕过。若已有资料目录，选用不会覆盖现有文件的论文专属 slug，或者先检查并确认覆盖范围，再运行。
-4. **图片优先级**：用户截图 > arXiv source 原图 > arXiv HTML 原图 > GitHub repo 图 > PDF 高 DPI bbox 裁图（`doc_intake.py crop-figures`）> 代码绘制 > 网络搜图。**AI 生图完全禁止**；Docling 自家 144 DPI referenced 渲染图禁止。详见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`。
+4. **图片优先级**：用户截图 > arXiv source 原图 > arXiv HTML 原图 > GitHub repo 图 > PDF 高 DPI bbox 裁图（`doc_intake.py crop-figures`）> 代码绘制（SVG / Mermaid / JSXGraph，按全局 `~/.agents/skills/report-figures/SKILL.md` 与 `blog-syntax` 规范）> 网络搜图。**AI 生图完全禁止**；低分辨率整页渲染图与未对齐裁图禁止。详见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`。
 5. **必须写** `extraction-log.md`：记录每次来源尝试的成功/失败与回源指针。
 6. **必须写** `meta.md`：标题、作者、机构、摘要、发表时间、分类、代码仓库链接、素材索引表。
 7. **核验脚本产物**：不能只看脚本退出码或“提取完成”。确认 source tar、解压源码、Markdown、要求的 HTML/PDF、原图与 WebP 数量；检查转换器 stderr 和遗漏文件。当前转换器遇到单张超大图可能中止后续转换，而 fetch 脚本仍可能继续并返回成功；必须把这种部分失败写进 extraction log，再对失败图单独重试或记录原因。
-8. **校验**：Markdown 非空、图片目录非空且非 Docling 来源、关键图片宽度 ≥ 1200 px、无 `*_artifacts` / `temp-docling-images/` 残留。脚本不会可靠生成完整 `meta.md` 时，需根据原文与权威元数据补齐，不能把脚本日志当成 meta 文件。
+8. **校验**：Markdown 非空、已收集原图宽度 ≥ 1200 px（或以原生 SVG / Mermaid / JSXGraph 等价呈现）、无 `*_artifacts` 等临时解析垃圾残留。脚本不会可靠生成完整 `meta.md` 时，需根据原文与权威元数据补齐，不能把脚本日志当成 meta 文件。
 
 **`draft` 模式在此分叉**：提取完成后，主 agent 直读摘要 + 方法 + 实验（必要时读引言/消融/附录），填充草稿小节，按需拷贝核心原图原表到 `drafts/assets/<草稿slug>/`，汇报后结束。详见下方「draft 模式 · 论文草稿共写」。
 
@@ -281,7 +281,7 @@ Slug：<slug>
 3. 按 7-Part 结构逐节落笔，遵循 Motivation → Intuition → Mechanism 三层递进（见「写作风格」）
 4. 配图按 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`；代码绘制用 mermaid / jsxgraph
 5. `.sources` 用 `#key#` 引用语法 + 每条 `data-cite-key`；末尾加 `chapter-nav`
-6. 自检：字数、图片 ≥ 3、公式 ≥ 2、超参数 ≥ 3、baseline 对比表、消融发现、MathJax 语法
+6. 自检：字数、公式 ≥ 2、超参数 ≥ 3、baseline 对比表、消融发现、MathJax 语法，以及单页 `node lib/lint-html.js src/pages/<slug>.html` 检查与图示统计（论文原图与原生 SVG / Mermaid / JSXGraph 并列，不设固定张数配额）
 
 ### 代码分析（若有 GitHub 仓库）
 
@@ -296,8 +296,8 @@ Slug：<slug>
 
 ### 配图
 
-**禁止**：Docling `--image-export-mode referenced` / `_artifacts/` / `docpage/dcoref` 的 144 DPI 渲染图、AI 生图、hotlink 远程 URL。
-**允许**：`doc_intake.py crop-figures` 的脚本化高清 bbox 裁图（只借版面 JSON 坐标——mineru-layout 产物，兼容历史 docling JSON；渲染交 PyMuPDF）。
+**禁止**：AI 生图、hotlink 远程 URL、模糊或截断的低分辨率整页渲染图。
+**允许**：`doc_intake.py crop-figures` 的脚本化高清 bbox 裁图（基于版面 JSON 坐标 + PyMuPDF 高 DPI 渲染），以及按 `~/.agents/skills/report-figures/SKILL.md` 编写的原生 SVG / Mermaid / JSXGraph 图表。
 
 ### 写作风格
 
@@ -338,22 +338,22 @@ HTML 完成后，主 agent 对同一份文章按三个维度**连续审校**：
 1. 三个审校维度已全部完成，P0/P1 已修复
 2. 引用使用 `#key#` 语法（非 `(Author, Year)`）
 3. `.sources` 列表每条有 `data-cite-key`
-4. 图片 ≥ 3 张且来源正确
+4. 论文原图 / 原生 SVG / Mermaid / JSXGraph 清晰服务论证（不设固定张数门禁），图注不写来源
 5. 字数达标（见「质量底线」表格）
 6. MathJax 语法正确（无裸数学符号）
-7. `node build.js` 成功
+7. 运行单页 `node lib/lint-html.js src/pages/<slug>.html` 无 error（检查元素统计）且 `node build.js` 成功
 8. 正文无写作过程元叙述
 
 ### 7.1 更新 Hub 页
 
-检查新文章的 `subcategory` 是否与某个 Hub 页匹配：
+检查新文章 `aliases` 中的 `categories/...` 路径是否与某个 Hub 页的 `/index` 路径匹配：
 
 1. 若匹配，在 Hub 页追加或更新 `chapter-list`
 2. **sub_id 冲突检查**：扫描同系列所有已有 `sub_id`，确认无重复；检查 `sub_id` 数值与标题中文编号一致
 3. **chapter-nav 双向更新**：新文章设置 prev/hub/next；前一篇文章的 next 与新文章的前一篇的 prev 同步更新
 4. `node build.js` 重新构建
 
-**必读**：系列命名规则 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/series-rules.md`；sub_id 编号规则 `~/gongshangzheng.github.io/.agents/skills/blog-aliases/SKILL.md` §5；分类分布 `~/gongshangzheng.github.io/.agents/skills/blog-categories/references/subcategory-organization.md`（按需）。
+**必读**：系列命名规则 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/series-rules.md`；`aliases` / taxonomy 索引页替换与 `sub_id` 编号规则 `~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md`；分类分布 `~/gongshangzheng.github.io/.agents/skills/blog-categories/references/subcategory-organization.md`（按需）。
 
 ### 7.2 交叉引用回链
 
@@ -443,7 +443,7 @@ HTML 完成后，主 agent 对同一份文章按三个维度**连续审校**：
 
 **禁止**：同一分类路径下标题格式不统一（如有的叫"深度解读"、有的叫"论文精读"）。
 
-**`hub` 字段**：系列文章必填，值为 Hub 页 slug（如 `hub: digital-human-hub`）。独立文章省略。
+> `hub:` 与 `categories:` / `subcategory:` / `subsubcategory:` frontmatter 字段均已废弃（`lib/lint-html.js` 会报 error）。系列文章通过共享 `aliases` 分类路径与文末 `.chapter-nav` 串联 Hub 页。
 
 **`tags` 字段**：3-5 个，硬性上限 5 个。超过 5 个标记为 P1 问题。
 
@@ -469,7 +469,7 @@ paper_doi: "10.3390/ani16111589"
 paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 ```
 
-**sub_id** 必须遵循编号规则（见 `~/gongshangzheng.github.io/.agents/skills/blog-aliases/SKILL.md` §5 + `~/gongshangzheng.github.io/.agents/skills/blog-categories/references/subcategory-organization.md`）：
+**sub_id** 必须遵循编号规则（见 `~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md` + `~/gongshangzheng.github.io/.agents/skills/blog-categories/references/subcategory-organization.md`）：
 
 1. 分配前**必须运行检查命令**：
    ```bash
@@ -495,7 +495,7 @@ paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 
 | 已有脚本 | 职责 | 是否可写最终产物 |
 |---|---|---|
-| `~/.agents/skills/doc-intake/scripts/doc_intake.py` | 统一提取入口：arXiv 资产/正文、本地文档路由、裁图、表格渲染、图片转换（原 fetch-arxiv-paper.py / convert-figures.py / crop-figures-from-docling.py / render-latex-table.py 已迁移至此） | 否，只写 `raw/<slug>/` |
+| `~/.agents/skills/doc-intake/scripts/doc_intake.py` | 统一提取入口：arXiv 资产/正文、本地文档路由、裁图、表格渲染、图片转换 | 否，只写 `raw/<slug>/` |
 | `scripts/check-sub-id.py` | sub_id 冲突检查与建议 | 否 |
 | `scripts/cross-link.py` | `.sources` 与正文交叉回链 | 只改链接，不改正文语义 |
 | `node build.js` / `npm test` / `node lib/lint-html.js` | 构建、测试、标签配对检查 | 否 |
@@ -520,8 +520,7 @@ paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 | Part 6 实验配置与验证 | ≥ 600 字（含实验配置表，6 项逐项标注） |
 | Part 7 讨论与启发 | ≥ 300 字 |
 | 代码分析（若有） | ≥ 400 字 |
-| 图片 | ≥ 3 张（优先论文原图） |
-| 代码绘制图 | ≥ 1 张（mermaid / jsxgraph，仅作补充示意） |
+| 图表与示意 | 论文原图优先，原生 SVG（`report-figures`）/ Mermaid / JSXGraph 并列使用，服务核心机制讲解（不设硬性张数配额） |
 | 公式 | ≥ 2 个完整公式（MathJax） |
 | 超参数 | ≥ 3 个具体数值 |
 | 引用 | 重要事实句全部带 `#key#` |
