@@ -16,9 +16,9 @@
 
 按 read-article 新流程执行（详见 `read-article/SKILL.md`）：
 
-1. **Phase 1 · 素材获取**：使用 `deepxiv paper <arxiv-id> --head/--raw` 与全局 `~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only` 双通道提取正文、源码包、原图并生成 `extraction-log.md`
+1. **Phase 1 · 素材获取**：使用 `deepxiv paper <arxiv-id> --head/--raw` 与全局 `~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv <arxiv-id> --slug <slug> --assets-only` 双通道提取正文、源码包、原图并生成 `extraction-log.md`（候选 WebP 先存入 `/tmp/doc-intake-arxiv/<slug>/images/`）
 2. **Phase 2 · 按需分析**：按论文复杂度选 direct / assisted / deep；需要时启用 background / citation / experiment / methodology / terminology / code-analysis / image-collection lane
-3. **Phase 3 · synthesis 导航索引**：生成 `raw/<slug>/synthesis.md`（仅索引，不复制内容）
+3. **Phase 3 · synthesis 导航索引**：生成 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（仅索引，不复制内容；随正文与 analysis 归档至 WeKnora `研究素材`）
 4. **Phase 4 · 在 OpenSpec change 中规划文章**：将单篇 7-Part 结构写入 change 的 `design.md`「文章内容大纲」。被 academic-research 批量调用时，若上游主题 change 已获用户批准，单篇结构与素材来源写回上游 change，不重复要求确认。
 5. **Phase 5 · HTML 写作**：用户确认 change 后，由主 agent 统一撰写完整 HTML
 6. **Phase 6 · 统一审校**：保真度 / 完整性 / HTML 规范三维度，按需委派 Review lane
@@ -31,9 +31,9 @@
 
 ## 输出
 
-- `~/gongshangzheng.github.io/raw/<slug>/`（完整素材目录）
+- `/tmp/doc-intake-arxiv/<slug>/`（临时工作区）与 WeKnora `研究素材`（归档文本）
 - `~/gongshangzheng.github.io/src/pages/<slug>.html`（已发布博客）
-- `~/gongshangzheng.github.io/media/images/<slug>/`（配图）
+- `~/gongshangzheng.github.io/media/images/<slug>/`（仅复制正文实际引用的配图）
 - 博客 URL：`https://gongshangzheng.github.io/<slug>.html`
 
 ## 约束

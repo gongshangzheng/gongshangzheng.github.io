@@ -4,10 +4,10 @@
 
 | 论文类型 | read-article 模式 | 产出 |
 |---------|------------------|------|
-| `core-survey` | **full** | raw 素材 + synthesis + 独立 HTML 参考页 + 博客发布 |
-| `must-read-paper` | **full** | raw 素材 + synthesis + 独立论文精读博客 + 博客发布 |
-| `route-representative` | collect | raw 素材 + synthesis（不发布博客） |
-| `context-only` | collect | raw 素材 + synthesis（不发布博客） |
+| `core-survey` | **full** | 临时工作区素材（归档至 WeKnora `研究素材`）+ synthesis + 独立 HTML 参考页 + 博客发布 |
+| `must-read-paper` | **full** | 临时工作区素材（归档至 WeKnora `研究素材`）+ synthesis + 独立论文精读博客 + 博客发布 |
+| `route-representative` | collect | 临时工作区素材（归档至 WeKnora `研究素材`）+ synthesis（不发布博客） |
+| `context-only` | collect | 临时工作区素材（归档至 WeKnora `研究素材`）+ synthesis（不发布博客） |
 
 为什么区分：`core-survey` 和 `must-read-paper` 是最终 survey 正文的核心证据来源，需要完整的三路 Review 和博客发布，确保事实准确且可公开追溯。`route-representative` 和 `context-only` 只作为背景或对比参考，collect 模式的素材即可满足需求。
 
@@ -28,7 +28,7 @@
 同时派出多个 subagent，每个负责调用 read-article 处理 1~2 篇论文。
 
 - **full 模式论文**（core-survey / must-read-paper）：使用 `subagents/read-article-full.md` 模板，执行完整管线（Phase 1-8），产出独立博客
-- **collect 模式论文**（route-representative / context-only）：使用 `subagents/read-article-collect.md` 模板，只执行 Phase 1-3，产出 raw 素材
+- **collect 模式论文**（route-representative / context-only）：使用 `subagents/read-article-collect.md` 模板，只执行 Phase 1-3，产出暂存工作区素材并归档至 WeKnora `研究素材`
 
 ## 2.2 并行策略
 
@@ -40,9 +40,9 @@
 ## 2.3 完成后检查
 
 所有 subagent 完成后，验证：
-- [ ] 每篇目标论文都有 `raw/<slug>/sources/<slug>.md`（来自 source/HTML/PDF fallback 的全文 Markdown）
+- [ ] 每篇目标论文都有 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（并已归档至 WeKnora `研究素材`）
 - [ ] 每篇目标论文都有提取来源记录：deepxiv、source tarball、HTML、PDF 提取 / pdftotext 哪些成功、哪些失败、失败原因是什么
-- [ ] 每篇目标论文都有 `raw/<slug>/synthesis.md`
+- [ ] 每篇目标论文都有 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（同步归档至 WeKnora `研究素材`）
 - [ ] 每篇 `must-read-paper` 都已通过 read-article 形成完整论文精读，并发布为可构建 HTML 论文页；若未发布，必须记录用户明确豁免原因
 - [ ] 每篇 `must-read-paper` 都至少提取 1 张核心图片候选，记录来源、caption、最终 survey 使用位置；若无可用图片，必须记录原因和替代图计划
 - [ ] synthesis 通过了 Review（无大量缺口）
@@ -82,17 +82,18 @@ Phase 2 不只是“消费”Phase 0-1 的论文列表——它必须**反哺**�
 每篇论文经 read-article 处理后产出：
 
 ```
-raw/<slug>/
-├── meta.md                  # 元信息索引
+/tmp/doc-intake-arxiv/<slug>/
+├── meta.md                  # 元信息索引（归档至 WeKnora 研究素材）
 ├── sources/
 │   ├── <slug>.md           # source/HTML/PDF fallback 提取的全文 Markdown
-│   ├── <slug>.json         # 可选结构化 JSON；PDF fallback 或需要表格/layout 时生成
-│   └── extraction-log.md   # deepxiv/source/HTML/PDF/pdftotext 状态与失败原因
+│   └── <slug>-layout.json  # 可选结构化 JSON；PDF fallback 或需要表格/layout 时生成
 ├── source.tar               # arXiv e-print tarball（doc_intake.py arxiv 下载）
 ├── source-tar/             # 解压后的 .tex 源码
-├── figures/<slug>/          # 提取的原始图片文件（PDF/PNG/EPS）
-├── images/<slug>/           # WebP 图片（doc_intake.py convert-figures 输出）
-└── synthesis.md             # 综合分析
+├── figures/                 # 提取的原始图片文件（PDF/PNG/EPS）
+├── images/                  # 候选 WebP 图片（仅把实际选用的图复制到站点 media/images/<slug>/）
+├── analysis/                # Phase 2 analysis lane（归档至 WeKnora 研究素材）
+├── extraction-log.md        # deepxiv/source/HTML/PDF/pdftotext 状态与失败原因
+└── synthesis.md             # 综合导航索引（归档至 WeKnora 研究素材）
 ```
 
 academic-research 可以先消费 `synthesis.md`，但 Phase 3/4/5-6 必须沿 synthesis 中的指针回溯 `sources/`、source tarball、HTML、PDF、项目页或官方仓库。不得只依赖 synthesis 的扁平摘要。

@@ -69,9 +69,9 @@ media/
 
 - **图片路径**：草稿根目录（`drafts/<slug>.org`）用 `[[file:../media/images/<slug>/<file>.webp]]`（`.md` 用 `![描述](../media/images/<slug>/<file>.webp)`）；专题子目录（`drafts/<topic>/<slug>.org`）多加一层 `../`（`[[file:../../media/images/<slug>/<file>.webp]]`）。
 - **构建与清理隔离**：`build.js` 仅把 `src/pages/` 实际引用的媒体打包进 `public/media/`（草稿独有资产不会提前泄露到线上）；`media-cleanup` 同时扫描 `drafts/`，草稿引用的 `media/` 文件不会被误删。发布交接给 `html-blog` 时无需二次拷贝。
-- **大型 PDF 与研究素材**：超过 15 MB 的参考 PDF（如教程幻灯片、整本书籍）与论文提取正文、分析笔记统一存入本机 **WeKnora `研究素材`**；临时解压与提取文件放在 `/tmp/doc-intake-arxiv/<slug>/`。
+- **大型 PDF 与研究素材**：超过 15 MB 的参考 PDF（如教程幻灯片、整本书籍）与论文提取正文、分析笔记统一存入本机 **WeKnora `研究素材`**；临时解压、提取与候选 WebP 图暂存放在 `/tmp/doc-intake-arxiv/<slug>/`（仅将草稿实际引用的图片复制进 `media/images/<slug>/`）。
 - **历史兼容**：既有 `drafts/assets/<slug>/` 保持只读兼容；新草稿图片一律放入 `media/images/<slug>/`。
-- **大图压缩**：放进 `media/images/<slug>/` 前先压缩转 WebP（参考全局 doc-intake 的 `doc_intake.py convert-figures`）。
+- **大图压缩**：候选图片先在 `/tmp/doc-intake-arxiv/<slug>/images/` 压缩转为 WebP（`doc_intake.py convert-figures`），选定引用后再放入 `media/images/<slug>/`。
 
 ## 模板
 
@@ -292,12 +292,12 @@ git log -1 --format=%ci src/pages/<slug>.html  # 文章最近改动时间
 详细流程见 `subagents/paper-note.md`。一句话总结：
 
 ```bash
-# 1. 提取论文（deepxiv 正文 → /tmp/doc-intake-arxiv/<slug>/ 与 WeKnora 研究素材；WebP 原图直接落盘 media/images/<slug>/）
+# 1. 提取论文（正文与候选 WebP 原图均先放入 /tmp/doc-intake-arxiv/<slug>/；正文同步归档 WeKnora 研究素材）
 cd ~/gongshangzheng.github.io
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
-  arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io
+  arxiv <arxiv-id> --slug <slug>
 
-# 2. 新建草稿（paper-note 模板，文中直接链接 ../media/images/<slug>/*.webp）
+# 2. 新建草稿（paper-note 模板，仅将实际选用的 1-2 张图从 /tmp/doc-intake-arxiv/<slug>/images/ 复制到 media/images/<slug>/ 并以 ../media/images/<slug>/*.webp 链接）
 ~/.venv/bin/python3 .agents/skills/blog-drafts/scripts/draft.py new <slug> \
   --title "<标题>" --type paper-reading --template paper-note --format md \
   --source "https://arxiv.org/abs/<id>" --tags "<tag1,tag2,tag3>"

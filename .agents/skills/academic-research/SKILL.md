@@ -85,14 +85,14 @@ Phase 2 通过 `read-article` 读取论文全文。`core-survey` 和 `must-read-
 3. 第三选择 PDF 结构化提取（`doc_intake.py extract` 自动路由 + pdftotext 兜底）
 
 **配图规则（强制）**：
-1. **必须优先提取论文原图**：`must-read-paper` 在 Phase 2 优先通过 arXiv source tarball、HTML 或 PDF 高清裁图（`~/.agents/skills/doc-intake/scripts/doc_intake.py`）提取核心原图，保存到 `media/images/<slug>/`（`.webp` 格式）
+1. **必须优先提取论文原图**：`must-read-paper` 在 Phase 2 优先通过 arXiv source tarball、HTML 或 PDF 高清裁图（`~/.agents/skills/doc-intake/scripts/doc_intake.py`）提取候选原图，转 WebP 暂存于 `/tmp/doc-intake-arxiv/<slug>/images/`，**仅将正文/草稿实际选用的图片复制进 `media/images/<slug>/`**
 2. **原图与矢量制图并列**：当论文已有架构图、pipeline 图或实验图时优先使用原图；需要补充或重绘机制图、架构对比与定量图时，可并列选用原生内联 `<svg>` / `.svg`（遵循全局 `~/.agents/skills/report-figures/SKILL.md`）、`{{< mermaid >}}` 或 `{{< jsxgraph >}}`，**不设固定配图张数门槛**
 3. **配图优先级与图注规则**：见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`（图注只描述图片内容，出处放在文末 `.sources`；SVG 在写作与审校阶段做视觉自查）
 4. **禁用低清中间图**：禁止将低清预览截图或 `pdfimages` 碎片切片作为最终配图
 5. **AI 生图在学术场景中完全禁止**
 
 **Phase 2 交付物扩展**：
-- 每篇 `must-read-paper` 必须交付 `raw/<slug>/images/` 目录，内含至少 1 张核心原图及提取日志
+- 每篇 `must-read-paper` 在 `/tmp/doc-intake-arxiv/<slug>/images/` 内至少准备 1 张核心原图候选与 `extraction-log.md`（选用入稿时再复制到 `media/images/<slug>/`）
 - `route-representative` 论文尽量提取关键图表；若无法提取，需在 `synthesis.md` 中记录原因
 - 论文原图优先选择：架构图、pipeline 图、关键实验图、可视化图
 

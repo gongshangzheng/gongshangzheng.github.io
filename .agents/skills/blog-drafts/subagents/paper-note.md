@@ -29,13 +29,13 @@ cd ~/gongshangzheng.github.io
 mkdir -p /tmp/doc-intake-arxiv/<slug>/sources
 deepxiv paper <arxiv-id> --raw > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
-  arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only
+  arxiv <arxiv-id> --slug <slug> --assets-only
 ```
 
 脚本输出：
 - `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`：paper 正文 Markdown
 - `/tmp/doc-intake-arxiv/<slug>/figures/`：原始图片
-- `media/images/<slug>/`：WebP 图片（供草稿与后续发布共用）
+- `/tmp/doc-intake-arxiv/<slug>/images/`：候选 WebP 图片（按需筛选后再复制进 `media/images/<slug>/`）
 - `/tmp/doc-intake-arxiv/<slug>/extraction-log.md`：提取日志
 
 ### Step 2：阅读论文正文
@@ -84,9 +84,16 @@ deepxiv paper <arxiv-id> --raw > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 ~/.venv/bin/python3 .agents/skills/blog-drafts/scripts/draft.py set <slug> status=outlining progress=30
 ```
 
-### Step 5：引用图片并归档文本（可选）
+### Step 5：按需复制图片并归档文本（可选）
 
-草稿正文直接通过相对路径引用 `media/images/<slug>/<file>.webp`（例如根目录草稿 `drafts/<slug>.md` 使用 `![描述](../media/images/<slug>/<file>.webp)`），并将 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md` 等文本素材按需归档到 WeKnora `研究素材`。
+仅挑选草稿正文实际要引用的 1–2 张候选 WebP，从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制进 `media/images/<slug>/`（未使用的候选图留在 `/tmp/` 即可）：
+
+```bash
+mkdir -p media/images/<slug>
+cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp media/images/<slug>/
+```
+
+草稿正文用相对路径 `![描述](../media/images/<slug>/<selected-fig>.webp)` 引用，并将 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md` 按需归档至 WeKnora `研究素材`。
 
 ---
 

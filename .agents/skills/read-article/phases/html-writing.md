@@ -261,14 +261,16 @@ hero_tagline: "<核心贡献一句话>"
 
 ### 配图三步流程
 
-1. **Phase 1 已转换的图片**：从 `media/images/<slug>/` 选取（Phase 1 已直接输出 `.webp` 到此处）
-2. **按 change 大纲的配图计划放置**：每张图紧跟相关段落
+1. **按需筛选 Phase 1 候选图片**：从 `/tmp/doc-intake-arxiv/<slug>/images/` 挑选正文（或草稿）实际引用的 `.webp` 配图
+2. **仅将选用的图片复制到 `media/images/<slug>/` 并按大纲放置**：每张图紧跟相关段落
 3. **补充代码绘制**：用 mermaid / jsxgraph 绘制架构图/流程图
 
-### 检查最终图片目录
+### 按需复制选中配图
 
 ```bash
-ls -lh ~/gongshangzheng.github.io/media/images/<slug>/
+mkdir -p ~/gongshangzheng.github.io/media/images/<slug>/
+# 仅复制正文实际引用的文件，不批量拷贝未使用的候选图
+cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp ~/gongshangzheng.github.io/media/images/<slug>/
 ```
 
 ### 图片 HTML 格式

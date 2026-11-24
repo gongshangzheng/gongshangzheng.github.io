@@ -427,7 +427,7 @@ slugifyKey 规则（来自 `citation.js`）：
 | 站点地址 | https://gongshangzheng.github.io |
 | 提交钩子 | `githooks/post-commit` → `scripts/skill-evolution-hook.js`（需 `git config core.hooksPath githooks`） |
 
-> **提交钩子（post-commit）— 架构变更 → skill 自进化提醒**：本仓库已配置 `core.hooksPath=githooks`。每次 `git commit` 后，钩子检查本次改动文件：若涉及**网站架构文件**（`lib/`、`scripts/`、`assets/js/`、`assets/css/`、`src/templates/`、`build.js`、`config.json`、`tests/`、`docs/`、`.agents/skills/`、`.github/workflows/`、`data/category-names.json` 等），会自动打印带 `[skill-evolution]` 标记的提醒并映射到可能受影响的 skill（如 `lib/taxonomy.js`→blog-categories/site-dev，`assets/css/`→site-design-language，默认→site-dev）。**文章提交**（`src/pages/*.html`）与**资源提交**（`media/`、`raw/`）**不会触发**，故常规发布流程不受影响。看到提醒时：阅读受影响 skill 的 SKILL.md，确认是否与架构变更产生偏差，若有则更新并提交，保持 skill 与站点架构一致。待办同时写入 `.cache/skill-evolution-pending.log`（gitignored）。新克隆需执行 `git config core.hooksPath githooks`。
+> **提交钩子（post-commit）— 架构变更 → skill 自进化提醒**：本仓库已配置 `core.hooksPath=githooks`。每次 `git commit` 后，钩子检查本次改动文件：若涉及**网站架构文件**（`lib/`、`scripts/`、`assets/js/`、`assets/css/`、`src/templates/`、`build.js`、`config.json`、`tests/`、`docs/`、`.agents/skills/`、`.github/workflows/`、`data/category-names.json` 等），会自动打印带 `[skill-evolution]` 标记的提醒并映射到可能受影响的 skill（如 `lib/taxonomy.js`→blog-categories/site-dev，`assets/css/`→site-design-language，默认→site-dev）。**文章提交**（`src/pages/*.html`）与**资源提交**（`media/`）**不会触发**，故常规发布流程不受影响。看到提醒时：阅读受影响 skill 的 SKILL.md，确认是否与架构变更产生偏差，若有则更新并提交，保持 skill 与站点架构一致。待办同时写入 `.cache/skill-evolution-pending.log`（gitignored）。新克隆需执行 `git config core.hooksPath githooks`。
 
 ### 2.3 可用组件速查
 

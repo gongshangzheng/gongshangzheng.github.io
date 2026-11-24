@@ -9,7 +9,7 @@
 - `研究领域`: 当前调研主题
 - `HTML 报告`: `~/gongshangzheng.github.io/src/pages/<slug>.html`
 - `Survey spine`: `~/Org/roam/note/<topic>/survey-spine.md` 或 `phase3-survey-reorganization.org`
-- `Paper/reference packets`: `~/gongshangzheng.github.io/raw/<slug>/synthesis.md`、`survey-ledger`、原始 source/HTML/PDF 指针
+- `Paper/reference packets`: `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（或 WeKnora `研究素材`）、`survey-ledger`、原始 source/HTML/PDF 指针
 - `原始素材`: 原始论文、原始 survey 全文、官方项目页、仓库和数据集文档
 
 ## 检查清单

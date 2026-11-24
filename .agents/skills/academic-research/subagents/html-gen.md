@@ -7,7 +7,7 @@
 ## 输入
 
 - `Survey spine`: `~/Org/roam/note/<topic>/survey-spine.md` 或 `phase3-survey-reorganization.org`
-- `Paper/reference packets`: `~/gongshangzheng.github.io/raw/<slug>/synthesis.md`、`survey-ledger`、原始 source/HTML/PDF 指针
+- `Paper/reference packets`: `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（或 WeKnora `研究素材`）、`survey-ledger`、原始 source/HTML/PDF 指针
 - `HTML 输出`: `~/gongshangzheng.github.io/src/pages/<slug>.html`
 - `图片输出`: `~/gongshangzheng.github.io/media/images/<slug>/`
 

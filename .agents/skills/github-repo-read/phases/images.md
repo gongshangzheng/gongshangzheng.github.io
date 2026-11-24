@@ -17,15 +17,15 @@
 ```bash
 SRC="/tmp/<repo>-src"
 SLUG="<slug>"
-RAW_FIG="$HOME/Org/roam/raw/${SLUG}/figures/${SLUG}"
-mkdir -p "$RAW_FIG"
+WORK_FIG="/tmp/doc-intake-repo/${SLUG}/figures"
+mkdir -p "$WORK_FIG"
 
 find "$SRC" -type f \
   \( -iname '*.png' -o -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.webp' -o -iname '*.gif' -o -iname '*.svg' \) \
   ! -path '*/.git/*' \
   ! -path '*/node_modules/*' \
   -print0 | while IFS= read -r -d '' f; do
-    cp "$f" "$RAW_FIG/$(basename "$f")" 2>/dev/null || true
+    cp "$f" "$WORK_FIG/$(basename "$f")" 2>/dev/null || true
   done
 ```
 

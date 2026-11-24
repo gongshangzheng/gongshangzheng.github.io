@@ -35,7 +35,7 @@
 Phase 3 重组文件：~/Org/roam/note/<topic>/phase3-reorganization.org
 HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 各论文笔记：~/Org/roam/articles/<title>.org
-原始素材：~/gongshangzheng.github.io/raw/<slug>/
+原始素材：/tmp/doc-intake-arxiv/<slug>/（或 WeKnora `研究素材`）
 
 读取模板：
 - review-fidelity：~/gongshangzheng.github.io/.agents/skills/read-article/subagents/review-fidelity.md

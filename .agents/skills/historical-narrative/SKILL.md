@@ -77,7 +77,7 @@ metadata:
 输入: 历史主题/时期/人物/事件
   │
   ▼
-Phase 1 · 史料提取 ───────── raw/<slug>/sources/* + images/*
+Phase 1 · 史料提取 ───────── /tmp/doc-intake-history/<slug>/sources/* + images/*
   │
   ▼ ━━━ 并行 ━━━
   ├── Phase 2a · 序幕与背景 ── phases/research.md + templates/subagent-prompt.md
@@ -135,11 +135,12 @@ Phase 9 · 交叉引用回链 [full only]
 "文艺复兴" → renaissance
 ```
 
-### 1.2 初始化目录
+### 1.2 初始化临时工作区
 
 ```bash
 SLUG="<slug>"
-mkdir -p ~/gongshangzheng.github.io/raw/${SLUG}/{sources,images/${SLUG}}
+WORK_DIR="/tmp/doc-intake-history/${SLUG}"
+mkdir -p "${WORK_DIR}"/{sources,figures,images,subagents}
 ```
 
 ### 1.3 史料来源优先级
@@ -171,7 +172,7 @@ Slug：<slug>
 ```
 
 **Phase 2 交付物要求**：
-- 每个 subagent 输出保留到 `raw/<slug>/subagents/`
+- 每个 subagent 输出暂存到 `/tmp/doc-intake-history/<slug>/subagents/`（完成后统一归档至 WeKnora `研究素材`；只有正文引用的图片复制进 `media/images/<slug>/`）
 - 时间线必须包含具体日期或年份，每个节点说明因果
 - 人物行动必须标注信息来源
 - 一手来源必须给出原始出处、现代译本/版本、可信度评估
@@ -185,9 +186,9 @@ Slug：<slug>
 
 **Phase 3 的唯一功能是创建导航索引，不是再次总结。** Phase 2 的分析产出已经是完整的事实存储，Phase 3 不复制、不压缩、不重新叙述它们的内容。
 
-生成 `~/gongshangzheng.github.io/raw/<slug>/synthesis.md`，内容仅为：
+生成 `/tmp/doc-intake-history/<slug>/synthesis.md`（同步归档至 WeKnora `研究素材`），内容仅为：
 
-1. **事实位置索引**：列出 `raw/<slug>/subagents/` 各产出文件中的关键事件、人物、引语与史学争议位置指针（文件名:行号或章节标题）
+1. **事实位置索引**：列出 `/tmp/doc-intake-history/<slug>/subagents/` 各产出文件中的关键事件、人物、引语与史学争议位置指针（文件名:行号或章节标题）
 2. **跨文件交叉引用**：标注多个时间段都提到的同一事实（方便写手去重），指向最详细的那份
 3. **矛盾标注**：如果不同来源或 subagent 对同一事实有不同描述，标注矛盾位置，注明以一手史料为准
 4. **写作分配建议**：哪些 Phase 2 产出对应文章的哪个 Part
@@ -221,8 +222,8 @@ Phase 5 围绕以下要素推进（写作模板与检查标准分别位于对应
 3. **主 agent 合并与撰写**：由主 agent（或按时段拆分后由主 agent 合并）直接写入 `~/gongshangzheng.github.io/src/pages/<slug>.html`。
 
 **写作数据源规则**：写作输入**必须**包含两类文件：
-1. **Phase 2 产出**（事实存储层）：`~/gongshangzheng.github.io/raw/<slug>/subagents/` 下的各时段史料整理
-2. **原始史料**（最终校验层）：`~/gongshangzheng.github.io/raw/<slug>/sources/` 下的原文提取文件
+1. **Phase 2 产出**（事实存储层）：`/tmp/doc-intake-history/<slug>/subagents/`（或 WeKnora `研究素材`）下的各时段史料整理
+2. **原始史料**（最终校验层）：`/tmp/doc-intake-history/<slug>/sources/`（或 WeKnora `研究素材`）下的原文提取文件
 
 synthesis.md 仅作为导航索引（"去哪里找什么"），不作为内容输入。
 
