@@ -8,8 +8,8 @@
 - `/tmp/doc-intake-arxiv/<paper>/tables/index.md`：原表编号、标题、原文链接、源码路径/label、片段与宏依赖、输出路径、转换方式及核对状态。PDF 页码未核实则明确注明。
 - `/tmp/doc-intake-arxiv/<paper>/tables/table-03-source.tex`：选中的完整表格片段；若删改则注明。
 - `/tmp/doc-intake-arxiv/<paper>/tables/table-03-preamble.tex`：必需的宏与附加包，按需提供。
-- `media/images/<paper>/table-03.webp`：最终渲染图；临时 `.pdf`、`.tex`、`.log`、`.json` 保存在 `/tmp/doc-intake-arxiv/<paper>/tables/`。
-- 选用渲染图统一输出到 `media/images/<draft>/`；手工整理表格可直接放草稿正文，在索引记录对应小节。
+- `/tmp/doc-intake-arxiv/<paper>/tables/table-03.webp`：候选渲染图；临时 `.pdf`、`.tex`、`.log`、`.json` 同目录保留。
+- 仅当草稿或正文实际引用该表图时，再将选用的渲染图复制到 `media/images/<draft>/`；手工整理表格可直接放草稿正文，在索引记录对应小节。
 
 ## A. LaTeX 源码生成图片
 
@@ -19,7 +19,7 @@
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py render-table \
   /tmp/doc-intake-arxiv/<paper>/source-tar/tables/table.tex \
   --source-root /tmp/doc-intake-arxiv/<paper>/source-tar --table-number 3 \
-  -o media/images/<paper>/table-03.webp
+  -o /tmp/doc-intake-arxiv/<paper>/tables/table-03.webp
 ```
 
 需要自定义宏时加 `--preamble /tmp/doc-intake-arxiv/<paper>/tables/table-03-preamble.tex`。中文可选择 `--engine xelatex`，并在 preamble 配置中文包/字体。依赖本机 TeX 和共享转换脚本的 `pymupdf pillow numpy`。

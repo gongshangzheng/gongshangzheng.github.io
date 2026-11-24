@@ -67,6 +67,6 @@ PASS / CONDITIONAL / FAIL + 理由
 
 ## 强制要求
 
-- 必须从 ~/gongshangzheng.github.io/raw/<slug>/ 下所有素材核对
+- 必须从 `/tmp/doc-intake-history/<slug>/`（或 WeKnora `研究素材`）下所有素材核对
 - 每个错误必须给出正确版本
 - 不限制输出长度

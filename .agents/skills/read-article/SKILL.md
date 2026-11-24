@@ -101,7 +101,7 @@ metadata:
 输入: URL / PDF 路径 / 论文标题
   │
   ▼
-Phase 1 · 素材获取 ──────────── /tmp/doc-intake-arxiv/<slug>/{sources,figures,analysis,extraction-log.md} + media/images/<slug>/
+Phase 1 · 素材获取 ──────────── /tmp/doc-intake-arxiv/<slug>/{sources,figures,images,analysis,extraction-log.md}（候选 WebP 暂存 /tmp）
   │
   ├─ [draft] ── 主 agent 深读 → 按论文结构共写草稿与图表 → 到此结束
   │
@@ -154,17 +154,17 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
    ```bash
    SLUG="<slug>"
    WORK_DIR="/tmp/doc-intake-arxiv/${SLUG}"
-   mkdir -p "${WORK_DIR}"/{sources,figures,analysis}
+   mkdir -p "${WORK_DIR}"/{sources,figures,images,analysis}
    ```
-3. **arXiv 读取双通道**：正文/章节走 **deepxiv**（公式无损，见 `~/.agents/skills/web-search/SKILL.md` §论文检索与精读）；源码包/原图/TeX 表格走 **doc-intake**（`--assets-only`，临时资产写入 `/tmp/doc-intake-arxiv/<slug>/`，WebP 配图直接输出到 `media/images/<slug>/`）。只要用户要求参考某篇 arXiv 论文原文，必须先执行这两步：
+3. **arXiv 读取双通道**：正文/章节走 **deepxiv**（公式无损，见 `~/.agents/skills/web-search/SKILL.md` §论文检索与精读）；源码包/原图/TeX 表格走 **doc-intake**（`--assets-only`，临时源码与转换后的候选 WebP 均落在 `/tmp/doc-intake-arxiv/<slug>/`）。只要用户要求参考某篇 arXiv 论文原文，必须先执行这两步：
    ```bash
    # ① 章节地图 + 正文（deepxiv，公式无损）
    deepxiv paper <arxiv-id> --head  > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.sections.json
    deepxiv paper <arxiv-id> --raw  > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 
-   # ② 源码包/原图/WebP/extraction-log（doc-intake 管理层）
+   # ② 源码包/原图/候选 WebP/extraction-log（doc-intake 管理层，全部写入 /tmp/doc-intake-arxiv/<slug>/）
    ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
-     arxiv <arxiv-id> --slug <paper-slug> --root ~/gongshangzheng.github.io --assets-only [--html] [--pdf]
+     arxiv <arxiv-id> --slug <paper-slug> --assets-only [--html] [--pdf]
    ```
    deepxiv 失败时按 `phases/extraction.md` 降级链继续（source+pandoc → HTML → PDF），并把失败与替代来源写入 log；不得静默绕过。若已有资料目录，选用不会覆盖现有文件的论文专属 slug，或者先检查并确认覆盖范围，再运行。
 4. **图片优先级**：用户截图 > arXiv source 原图 > arXiv HTML 原图 > GitHub repo 图 > PDF 高 DPI bbox 裁图（`doc_intake.py crop-figures`）> 代码绘制（SVG / Mermaid / JSXGraph，按全局 `~/.agents/skills/report-figures/SKILL.md` 与 `blog-syntax` 规范）> 网络搜图。**AI 生图完全禁止**；低分辨率整页渲染图与未对齐裁图禁止。详见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`。
@@ -173,7 +173,7 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
 7. **核验脚本产物**：不能只看脚本退出码或“提取完成”。确认 source tar、解压源码、Markdown、要求的 HTML/PDF、原图与 WebP 数量；检查转换器 stderr 和遗漏文件。当前转换器遇到单张超大图可能中止后续转换，而 fetch 脚本仍可能继续并返回成功；必须把这种部分失败写进 extraction log，再对失败图单独重试或记录原因。
 8. **校验**：Markdown 非空、已收集原图宽度 ≥ 1200 px（或以原生 SVG / Mermaid / JSXGraph 等价呈现）、无 `*_artifacts` 等临时解析垃圾残留。脚本不会可靠生成完整 `meta.md` 时，需根据原文与权威元数据补齐，不能把脚本日志当成 meta 文件。
 
-**`draft` 模式在此分叉**：提取完成后，主 agent 直读摘要 + 方法 + 实验（必要时读引言/消融/附录），填充草稿小节，最终配图与 `src/pages/` 共用 `media/images/<slug>/`（正文与分析文本归档至 WeKnora `研究素材`），汇报后结束。详见下方「draft 模式 · 论文草稿共写」。
+**`draft` 模式在此分叉**：提取完成后，主 agent 直读摘要 + 方法 + 实验（必要时读引言/消融/附录），填充草稿小节，**仅将草稿实际引用的配图**从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制进 `media/images/<slug>/`（正文与分析文本归档至 WeKnora `研究素材`），汇报后结束。详见下方「draft 模式 · 论文草稿共写」。
 
 ---
 
@@ -401,7 +401,7 @@ HTML 完成后，主 agent 对同一份文章按三个维度**连续审校**：
 5. **分段共写与审核**：先说明当前单元的位置和范围；按已确认节奏写一个小节或一篇论文，完成后交审。完整结构不代表获得一次写完全部的授权；未写部分不能标为完成。
 6. **完整性核对**：写完当前论文时，对照上述结构、用户问题及原论文检查；重要公式、图表、训练和推理不能因用户没有主动问到而省略。后续 Design 和正文持续引用实际草稿，遵循原有门禁。
 
-**篇幅与图片**：以解释完整为准，不设固定行数；保留必要原图、原表、算法和推导，不以“草稿轻量”压缩成摘要。优先总体框架图、关键机制图、主结果和消融；图片数量按论证需要，不把 1–3 张当作上限。资产统一直接落盘 **`media/images/<slug>/`**（WebP 格式，与 `src/pages/` 共用），Org 使用指向 `media/images/<slug>/` 的相对文件链接，来源和图号可追溯。
+**篇幅与图片**：以解释完整为准，不设固定行数；保留必要原图、原表、算法和推导，不以“草稿轻量”压缩成摘要。优先总体框架图、关键机制图、主结果和消融；图片数量按论证需要，不把 1–3 张当作上限。候选 WebP 先保存在 `/tmp/doc-intake-arxiv/<slug>/images/`，仅将草稿实际引用的图片复制进 **`media/images/<slug>/`**（WebP 格式，与 `src/pages/` 共用），Org 使用指向 `media/images/<slug>/` 的相对文件链接，来源和图号可追溯。
 
 **局部请求**：用户明确只问一个问题、修改一段或要求快读时，只完成指定范围；五类资料摘要（背景、方法、指标、工程约束、链接）仅适合明确要求的简记，不是默认论文草稿格式。
 
@@ -496,7 +496,7 @@ paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 
 | 已有脚本 | 职责 | 是否可写最终产物 |
 |---|---|---|
-| `~/.agents/skills/doc-intake/scripts/doc_intake.py` | 全局统一素材提取入口：`extract` / `arxiv` / `arxiv-tmp`（临时提取到 `/tmp/doc-intake-arxiv/<slug>/`，WebP 输出到 `media/images/<slug>/`）/ `crop-figures` / `render-table` / `convert-figures` | `arxiv-tmp` 只写 `/tmp`；配图直接写入 `media/images/<slug>/` |
+| `~/.agents/skills/doc-intake/scripts/doc_intake.py` | 全局统一素材提取入口：`extract` / `arxiv` / `arxiv-tmp`（临时提取与候选 WebP 均写入 `/tmp/doc-intake-arxiv/<slug>/`）/ `crop-figures` / `render-table` / `convert-figures` | 只写临时目录（未指定 `--media-dir` 时不写 `media/`） |
 | `scripts/knowledge/ingest_raw.py`（ProjFlow 工具） | 将临时工作区中的合规 Markdown、分析笔记与 arXiv `source.tar` 链接同步到 WeKnora `研究素材` | 写 WeKnora |
 | `scripts/check-sub-id.py` | sub_id 冲突检查与建议 | 否 |
 | `scripts/cross-link.py` | `.sources` 与正文交叉回链 | 只改链接，不改正文语义 |
@@ -509,7 +509,7 @@ paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 ### WeKnora 统一知识库工作区
 
 1. **Phase 1 前置查库**：下载论文原文前，先确认本机 WeKnora `研究素材`（或 `论文库`）是否已有该 `slug` 的 `sources/<slug>.md` 与 `meta.md`，避免重复抓取与解析。
-2. **分工存储**：论文源码包、提取正文、图片原件与 analysis lane 暂存在 `/tmp/doc-intake-arxiv/<slug>/`（`doc_intake.py arxiv` / `arxiv-tmp`），完成后将正文、元数据、`analysis/*.md` 与 `synthesis.md` 归档至 WeKnora `研究素材`；最终 WebP 配图（及 ≤ 15 MB 随文参考 PDF）直接写入 `media/images/<slug>/` 与 `media/pdf/`，草稿与 HTML 共用同一路径。
+2. **分工存储（提取暂存 `/tmp`，仅选用图片入 `media/`）**：论文源码包、提取正文、图片原件、候选 WebP 与 analysis lane 暂存在 `/tmp/doc-intake-arxiv/<slug>/`（`doc_intake.py arxiv` / `arxiv-tmp`），完成后将正文、元数据、`analysis/*.md` 与 `synthesis.md` 归档至 WeKnora `研究素材`；只有被 `drafts/` 或 `src/pages/` **实际引用**的 WebP 配图（及 ≤ 15 MB 随文参考 PDF）才复制到 `media/images/<slug>/`（或 `media/pdf/`），避免未使用候选图堆积在仓库。
 3. **跨仓按需重提源码**：查看 `.tex` 源码、公式或重编表格时，执行 `~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv-tmp --slug <slug> --from-weknora`（解压到 `/tmp/doc-intake-arxiv/<slug>/`）。
 
 ---

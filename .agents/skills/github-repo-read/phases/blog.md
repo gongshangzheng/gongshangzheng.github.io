@@ -111,9 +111,13 @@ node /Users/tangwen/.agents/skills/html-blog/capture.js "${SLUG}-ch02"
 
 ```bash
 SLUG="<slug>"
+# 先将候选原图转为 WebP 暂存 /tmp/doc-intake-repo/${SLUG}/images/
+~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py convert-figures \
+  "/tmp/doc-intake-repo/${SLUG}/figures" -o "/tmp/doc-intake-repo/${SLUG}/images"
+
+# 仅复制文章实际引用的图片到站点 media/images/${SLUG}/
 mkdir -p ~/gongshangzheng.github.io/media/images/${SLUG}/
-cp ~/gongshangzheng.github.io/raw/${SLUG}/figures/${SLUG}/* \
-   ~/gongshangzheng.github.io/media/images/${SLUG}/ 2>/dev/null || true
+cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" ~/gongshangzheng.github.io/media/images/${SLUG}/
 ```
 
 ### 禁止事项

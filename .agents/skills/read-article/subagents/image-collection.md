@@ -9,7 +9,7 @@ trigger: read-article Phase 2 配图 lane（按需）；也被 historical-narrat
 > **lane 定位（read-article Phase 2 按需分析）**
 > - **默认不启动**：图片较多、需要系统筛图时启用。
 > - 输入：`/tmp/doc-intake-arxiv/<slug>/sources/` + `/tmp/doc-intake-arxiv/<slug>/figures/`（或 WeKnora `研究素材`）
-> - 输出：`/tmp/doc-intake-arxiv/<slug>/analysis/image-collection.md`（候选图清单）与 `media/images/<slug>/`（WebP 配图）
+> - 输出：`/tmp/doc-intake-arxiv/<slug>/analysis/image-collection.md`（候选图清单）与 `/tmp/doc-intake-arxiv/<slug>/images/`（候选 WebP；仅将实际选用的图复制到 `media/images/<slug>/`）
 > - 输出格式：**候选图清单 + 来源锚点 + 价值判断 + 目标章节映射**；每张图说明它能替代哪段文字
 > - 禁止：AI 生图、低分辨率 144 DPI 整页渲染图（`*_artifacts`）、hotlink 远程 URL、自行改画数据、创建或修改 OpenSpec change、写最终 HTML
 > - 配图优先级与转换规则见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`；本文件下文保留具体命令
@@ -54,9 +54,10 @@ trigger: read-article Phase 2 配图 lane（按需）；也被 historical-narrat
 ### 1. 检查已有图片
 
 ```bash
-# 检查媒体目录与临时工作区中已有的图片
-ls ~/gongshangzheng.github.io/media/images/<slug>/
+# 检查临时工作区与已入库媒体目录的图片
+ls /tmp/doc-intake-arxiv/<slug>/images/
 ls /tmp/doc-intake-arxiv/<slug>/figures/
+ls ~/gongshangzheng.github.io/media/images/<slug>/ 2>/dev/null || true
 ```
 
 ### 2. 从 arXiv HTML 提取图片
@@ -88,12 +89,11 @@ ls /tmp/doc-intake-arxiv/<slug>/figures/
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py mineru-layout "<pdf>" \
   --output /tmp/doc-intake-arxiv/<slug>/sources/<slug>-layout.json
 
-# 脚本化高清裁图 → PNG → 链式 WebP
+# 脚本化高清裁图 → PNG → 候选 WebP 暂存 /tmp/doc-intake-arxiv/<slug>/images/
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py crop-figures \
   /tmp/doc-intake-arxiv/<slug>/sources/<slug>-layout.json \
   --pdf /tmp/doc-intake-arxiv/<slug>/sources/<slug>.pdf \
-  -o /tmp/doc-intake-arxiv/<slug>/figures/ \
-  --media-dir ~/gongshangzheng.github.io/media/images/<slug>/
+  -o /tmp/doc-intake-arxiv/<slug>/figures/
 ```
 
 首选仍是 arXiv e-print tarball 的 `figures/` 原始 PDF figure（用 doc_intake.py convert-figures 转 WebP），脚本裁图仅在拿不到 tarball 原图时使用。
@@ -102,17 +102,20 @@ ls /tmp/doc-intake-arxiv/<slug>/figures/
 
 对于论文没有但文章需要的架构图、流程图，用 mermaid 或 jsxgraph 绘制。
 
-### 6. 转换并输出到博客资源目录
+### 6. 转为候选 WebP 并按需复制到博客资源目录
 
 ```bash
 SLUG="<slug>"
-MEDIA_DIR="$HOME/gongshangzheng.github.io/media/images/${SLUG}"
 FIG_DIR="/tmp/doc-intake-arxiv/${SLUG}/figures"
+CANDIDATE_IMG_DIR="/tmp/doc-intake-arxiv/${SLUG}/images"
+MEDIA_DIR="$HOME/gongshangzheng.github.io/media/images/${SLUG}"
 
-# 一键转换：PDF/EPS → WebP (300 DPI)，PNG/JPG → WebP
-# 自动跳过非论文文件（acmart.pdf 等）
-# 自动按优先级选择：同名文件 PDF > PNG
-~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py convert-figures "$FIG_DIR" -o "$MEDIA_DIR"
+# 一键转换：PDF/EPS → WebP (300 DPI)，PNG/JPG → WebP（先输出到临时目录）
+# 自动跳过非论文文件（acmart.pdf 等）；自动按优先级选择同名文件 PDF > PNG
+~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py convert-figures "$FIG_DIR" -o "$CANDIDATE_IMG_DIR"
+
+# 仅将草稿或正文实际引用的图片从 $CANDIDATE_IMG_DIR 复制到 $MEDIA_DIR
+# mkdir -p "$MEDIA_DIR" && cp "$CANDIDATE_IMG_DIR/<selected>.webp" "$MEDIA_DIR/"
 ```
 
 ### 7. 验证每张图片
