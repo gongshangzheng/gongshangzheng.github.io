@@ -7,6 +7,11 @@
 - `.agents/skills/` is the single source of truth for every tool. Tool-specific skill dirs that a writer insists on (for example `.pi/skills/`) must be symlinks to `../../.agents/skills/<name>`, never real copies. Pi and Codex resolve these symlinks to the same real path, so duplicate-name collisions disappear and the tracked `.agents` edition (including the blog gates) always wins. OpenSpec regenerates `.pi/skills/openspec-*`, so re-check the symlinks after `openspec update`.
 - Write `AGENTS.md` instructions in English. Keep examples in their original language when needed to preserve their meaning.
 
+## Architecture navigation contract
+
+- **Consult before editing**: Before adding, moving, deleting, or rewiring `build.js`, `lib/` generators/helpers, `src/templates/`, `assets/`, or `scripts/` utilities, read `.agents/skills/site-dev/SKILL.md`.
+- **Sync after editing**: Whenever a change alters those structural modules, build stages, or data artifacts (for example `knowledge-scope.json`, `scripts/sync-knowledge.py`, or `data/knowledge-manifest.json`), update `.agents/skills/site-dev/SKILL.md` in the same change and run `node tests/run.js`.
+
 ## Visual changes
 
 - Any change that touches `assets/css/`, page templates, or the visual structure of a page must be re-checked with the impeccable detector before it is committed: `IMPECCABLE_BROWSER="/Applications/ego lite.app/Contents/MacOS/ego lite" ~/.agents/skills/impeccable/scripts/impeccable detect http://localhost:4000/<page>` after `node build.js`.
