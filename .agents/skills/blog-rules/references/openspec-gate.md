@@ -121,5 +121,5 @@ openspec instructions <artifact> --change "<name>" --json
 
 - 模板：`templates/content-change/{proposal,design,tasks}.md`
 - 草稿入口：`blog-drafts`
-- 适用内容 skill：`read-article` / `academic-research` / `deep-research` / `historical-narrative` / `book-to-blog` / `course-notes` / `github-repo-read` / `html-blog`
+- 适用内容 skill：`read-article` / `academic-research` / `historical-narrative` / `course-notes` / `github-repo-read` / `html-blog`
 - OpenSpec 入口：`openspec-explore` / `openspec-propose`（写）/ `openspec-apply-change`（执行）/ `openspec-update-change`（改计划）/ `openspec-archive-change`（归档）

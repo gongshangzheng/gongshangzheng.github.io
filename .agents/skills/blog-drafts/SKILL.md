@@ -249,7 +249,7 @@ frontmatter 之后是 markdown brainstorming——**由用户自己写**。参�
 |---|---|
 | `paper-reading` | read-article |
 | `survey-chapter` / `original` | html-blog |
-| `translation` | book-to-blog |
+| `translation` | html-blog |
 | `course-note` | course-notes |
 
 交接时传草稿的 `slug` / `target_alias` / `target_sub_id` / `tags` / `pin` / `target_hub` / `source_url`

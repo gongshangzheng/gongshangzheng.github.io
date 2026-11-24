@@ -1,13 +1,12 @@
 ---
 name: academic-research
 description: |
-  学术领域深度调研与 survey 撰写。分阶段执行：
-  ① 领域浅扫 → ② 多数据库分层检索 → ③ 调用 read-article 深读每篇论文 →
-  ④ 领域重组 → ⑤ 报告生成 → ⑥ Review。
-  不罗列论文，按主题/时间/分类重构信息。最终交付：HTML 博客 + 邮件。
+  学术领域深度调研与综述（Survey）写作，四阶段精简流：
+  1. 多数据库检索与分层论文池 → 2. 多 subagent 并行 `read-article collect` 直读全文产出 `paper-brief.md` →
+  3. 跨论文主题重组、OpenSpec 草稿门禁与 HTML 写作 → 4. 轻量审校与发布。
+  不按单篇论文罗列流水账，按任务/技术路线/对比矩阵/时间线/开放问题重构综述。
   触发词：调研 XX 领域、文献综述、学术调研、survey、academic research、学术综述。
-
-  注意：单篇论文深读用 read-article；非学术调研用 deep-research。
+  注意：单篇论文深读直接用 read-article。
 metadata:
   default-enabled: true
   replaces: [arxiv-search]
@@ -21,271 +20,96 @@ metadata:
 
 除非用户明确要求使用其他环境，或正在检查系统 Python，否则不要使用裸 `python`、`python3`、`pip` 或 `pip3`。
 
-
 # Academic Research — 学术领域深度调研
 
-对一个**学术主题/领域**进行全景式调研：扫描领域 → 检索论文 → 深读每篇 → 领域重组 → 生成报告 → Review → 发布。
+对学术主题进行系统检索、并行深读与跨论文重组，交付结构化 HTML 综述或系列专题（通过 `html-blog` 直接发布）。
 
-> **核心理念**：每一次运行都充分榨取信息。不设文字量上限，宁可详尽不可遗漏。
-> 调用 `read-article` 进行单篇论文深度阅读，在此基础上进行跨论文领域重组。
-> **最终交付**：HTML 长文（通过 `html-blog` 直接生成）+ 博客发布链接 + 可选邮件通知。
-> 当领域过大时，交付应升级为**同一 subcategory 下的系列文章**，用 Hub 串联多篇专题文。
-> 系列文章规则见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/series-rules.md`。
+## 模式与共享引用
 
-> **前置 · 库内检索（必做）**：开始生成前，先按 [`blog-rules/references/pre-generation-search.md`](../blog-rules/references/pre-generation-search.md) 做库内检索——判断是新建、扩充已有文章、还是接力草稿，并收集关联文章供正文交叉引用。跳过此步导致重复创作是典型错误。
+| 模式 | 触发场景 | 执行阶段 | 默认交付 |
+|---|---|---|---|
+| `survey-full`（默认） | 新写或系统重写学术综述 | Stage 1 → 4 | `src/pages/<slug>.html`（或系列 + Hub） |
+| `paper-pool` | 只需检索清单与领域地图 | Stage 1 | `/tmp/doc-intake-survey/<topic>/paper-pool.md` |
+| `deep-read` | 已有论文池，并行深读产出简报 | Stage 2 | 各论文 `paper-brief.md` + WeKnora `研究素材` |
+| `revision` | 升级或修复已有综述 HTML | 旧文核查 + Stage 3–4 | 更新后的 HTML 与构建校验 |
 
-## 学术检索入口
-
-所有论文发现、引用追踪与文献核验，先读取 [学术检索与证据记录](references/scholarly-search.md)。网络搜索与学术数据库脚本由全局 `~/.agents/skills/web-search/`（`deepxiv`、`s2.py`、`openalex.py`、Bing）与 `~/.agents/skills/google-scholar/` 管理，需要 arXiv 字段布尔检索时调用本库 `arxiv-paper-digest`（`src/arxiv_search.py`）。优先复用已有脚本，记录实际查询与版本，取得原文后交回 `read-article`；不能以搜索摘要代替深读。纯检索不自动触发本文的 HTML 发布阶段。
-
-## 共享引用
-
-| 引用文件 | 内容 | 何时读取 |
-|---------|------|---------|
-| `~/gongshangzheng.github.io/.agents/skills/read-article/references/paper-section-guide.md` | 论文章节利用策略：何时读什么、读多深、用来做什么 | Phase 0-1 筛选 + Phase 2 深读时 |
-| `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/series-rules.md` | sub_id、Hub 页、编号规则 | 规划系列文章时 |
-| `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md` | 配图来源优先级、arXiv 图片提取 | 配图时 |
-| `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/publishing.md` | 发布流程、验证清单 | 发布时 |
-| `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/openspec-gate.md` | 内容类产出的 OpenSpec 门禁（何时建 change、模板、审批、豁免） | 开始生成前 |
-
-## Phase 0 · OpenSpec 门禁
-
-> 规范、豁免细则与模板位置：`~/gongshangzheng.github.io/.agents/skills/blog-rules/references/openspec-gate.md`
-
-凡 `design.md` 要写文章大纲，先确认用户已在 `drafts/` 写好实质草稿；没有时不得生成 OpenSpec 大纲或代写草稿，明确请用户先写。仅素材收集且不产文章大纲的 `collect` 等豁免线路照常执行。正文仍须等 OpenSpec change 存在且大纲获确认。
-
-产 HTML（`survey-full`、`deep-read-only` 的公开参考页、`revision` 的内容级增补）MUST 先建 change，按 `~/gongshangzheng.github.io/.agents/skills/blog-rules/templates/content-change/` 填 `proposal.md` / `design.md` / `tasks.md`；`design.md` 的**「文章内容大纲」**（逐篇分节骨架 + 素材来源 + 必备表·公式·图）经用户确认后才进入写作，**未确认不得写 `src/pages/`**。
-
-豁免：`paper-pool` / `spine-only` 等不产 HTML 的阶段、纯检索与 `read-article` 的 `collect` 线路（只产素材）、小修；豁免时在回复中说明理由。
-
-## Survey / 综述任务标准
-
-当用户要求新写或更新 survey / 综述类文章时，必须按以下方式执行：
-
-**最终正文硬约束**：旧文盘点、升级策略、写作过程等都只能作为内部执行材料，绝不能写进最终正文。正文面向完全不知道旧文的读者，只能直接论述研究主题本身。
-
-1. **先盘点旧文**：读取目标 HTML，提取保留价值
-2. **再完整外部对标**：使用 `arxiv-paper-digest`、`web-search` 检索同主题 survey
-3. **核心 survey 必须完整深读**：选出 3~5 篇最相关的 survey，逐篇按 `read-article` collect 模式深读。每篇至少覆盖：研究范围、taxonomy、数据集、指标、方法表、局限、开放问题
-4. **核心 survey 深读结果默认发布为公开 HTML 参考页**：只有用户明确说"不发布"时才可豁免
-5. **建立论文总账**：区分 `core-survey`、`must-read-paper`、`route-representative`、`context-only`
-6. **重写结构优先**：Phase 3 必须先输出新的 survey 级结构，再决定旧文内容如何迁移
-7. **路线覆盖要求**：必须同时覆盖主流与非主流路线；资料不足要明确说明缺口
-8. **旧文更新方式**：可以修改原 HTML 文件，但内容应以新结构重写
-9. **笔记结构**：Phase 3 重组必须遵循 `references/survey-note-structure.md`
-10. **Review 要求**：所有关键论文是否被覆盖；所有核心 survey 是否已发布参考页；所有 `must-read-paper` 是否已 read-article 并发布精读 HTML；正文总字数和各章节字数是否达标
-
-## 全文提取与配图来源规则
-
-Phase 2 通过 `read-article` 读取论文全文。`core-survey` 和 `must-read-paper` 使用 **full 模式**（生成博客 + Review + 发布），`route-representative` 和 `context-only` 使用 **collect 模式**（只产素材）。禁止只依赖 abstract 或搜索结果片段。
-
-**全文提取优先级**（底层已收口到全局 `~/.agents/skills/doc-intake/`，统一 CLI `scripts/doc_intake.py`）：
-1. 首选 deepxiv 正文（`deepxiv paper <id> --raw`，公式无损）+ arXiv source tarball 资产（`doc_intake.py arxiv <id> --slug <slug> --assets-only`）
-2. 次选 arXiv HTML / 官方 HTML
-3. 第三选择 PDF 结构化提取（`doc_intake.py extract` 自动路由 + pdftotext 兜底）
-
-**配图规则（强制）**：
-1. **必须优先提取论文原图**：`must-read-paper` 在 Phase 2 优先通过 arXiv source tarball、HTML 或 PDF 高清裁图（`~/.agents/skills/doc-intake/scripts/doc_intake.py`）提取候选原图，转 WebP 暂存于 `/tmp/doc-intake-arxiv/<slug>/images/`，**仅将正文/草稿实际选用的图片复制进 `media/images/<slug>/`**
-2. **原图与矢量制图并列**：当论文已有架构图、pipeline 图或实验图时优先使用原图；需要补充或重绘机制图、架构对比与定量图时，可并列选用原生内联 `<svg>` / `.svg`（遵循全局 `~/.agents/skills/report-figures/SKILL.md`）、`{{< mermaid >}}` 或 `{{< jsxgraph >}}`，**不设固定配图张数门槛**
-3. **配图优先级与图注规则**：见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`（图注只描述图片内容，出处放在文末 `.sources`；SVG 在写作与审校阶段做视觉自查）
-4. **禁用低清中间图**：禁止将低清预览截图或 `pdfimages` 碎片切片作为最终配图
-5. **AI 生图在学术场景中完全禁止**
-
-**Phase 2 交付物扩展**：
-- 每篇 `must-read-paper` 在 `/tmp/doc-intake-arxiv/<slug>/images/` 内至少准备 1 张核心原图候选与 `extraction-log.md`（选用入稿时再复制到 `media/images/<slug>/`）
-- `route-representative` 论文尽量提取关键图表；若无法提取，需在 `synthesis.md` 中记录原因
-- 论文原图优先选择：架构图、pipeline 图、关键实验图、可视化图
-
-## 执行规则
-
-### 模式选择
-
-| 用户情况 | 模式 | 阶段序列 | 默认交付 |
-|---------|------|---------|---------|
-| 写或重写完整学术综述 | `survey-full` | Phase 0-1 → 2 → 3 → 4 → 5-6 → 7 | HTML 主文 + 系列 Hub |
-| 只要论文池 | `paper-pool` | Phase 0-1 | 领域地图 + 论文池 |
-| 已有论文池，补深读 | `deep-read-only` | Phase 2 | reference packets + 精读页 |
-| 已有深读，重组结构 | `spine-only` | Phase 3 | survey-spine |
-| 只修复既有博客 | `revision` | 读取 HTML → Phase 4 局部重写 → Phase 5-6 | 修复后的 HTML |
-
-不确定模式时，默认 `survey-full`。
-
-### 阶段执行协议
-
-1. **必须创建 todo**：读本文后立即创建全阶段 todo 清单
-2. **边做边整理 todo**：todo 不是写完就固定的。每个 Phase 执行过程中发现的新工作项（新论文深读、补充搜索、修复问题、更新文章等）必须立即追加到 todo 末尾，确保 todo 始终是当前工作的真实镜像
-3. **论文级 todo**：Phase 0-1 完成分层论文池后，必须为每篇 `core-survey` 和 `must-read-paper` 创建独立的 todo 条目（如 "深读 AnimalMotionCLIP (2505.00569)"），这样深读进度可逐篇追踪
-4. **明确 subagent 分工**：每个 subagent prompt 必须写清 Phase、模板、输入/输出文件和禁止事项
-4b. **迭代发现闭环**：Phase 2 深读论文的 Related Works 和引用链必须回流到论文池。被多篇论文同时引用但不在论文池中的论文，应升级为 `route-representative` 或 `must-read-paper`。详见 `phases/phase2.md` §2.4
-5. 按 Phase 0-1 → 2 → 3 → 4 → 5-6 → 7 顺序推进
-6. 进入 Phase 2 前，必须得到分层论文池（core-survey / must-read-paper / route-representative / context-only）
-7. 进入 Phase 3 前，核心 survey 必须已完整深读并默认发布参考页；must-read-paper 必须完成 read-article 深读
-8. 进入 Phase 4 前，Phase 3 必须完成统一的 `survey-spine`
-9. **默认生成博客**：用户若未明确要求"只做侦察/不生成博客"，必须执行到 HTML 生成 + 构建校验
-10. 进入 Phase 5-6 前，必须读取 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md`
-11. **重要事实性句子必须带引用**：至少覆盖研究问题定义、时间线、定量结果、方法比较
-12. Phase 5-6 fidelity review 必须**回原始来源核对**
-13. **扁平数据流**：Phase 2 的 paper packets 是唯一的事实存储层，Phase 3 的 survey-spine 是导航索引，Phase 4 直接从 paper packets + 原文写 HTML。三类产物各司其职，不需要额外的中间重组层。
-14. **Phase 3 导航索引**：survey-spine 告诉 Phase 4 写手"哪个主题对应哪些论文、哪些 paper packet 文件"，以及论文间的交叉引用和矛盾标注。spine 保持简短，以指针和映射为主。
-15. **Phase 4 写作数据源**：每个章节写手读取对应的 paper synthesis 文件和 sources/ 原文，加上 survey-spine 了解章节定位。写作 prompt 中包含 paper packet 路径。
-16. **公式和表格**：从 paper packets 直接进入最终 HTML，写作时直接引用或展开。
-
-### todo 维护示例
-
-```
-初始 todo（Phase 0-1 前）：
-  [ ] Phase 0-1: 领域侦察 + arXiv 检索
-  [ ] Phase 2: 核心论文深读
-  [ ] Phase 3: survey-spine
-  [ ] Phase 4: 博客撰写
-  [ ] Phase 5-6: Review + 构建
-  [ ] Phase 7: Hub 更新
-
-Phase 0-1 完成后追加论文级 todo：
-  [ ] 深读 CS1: Zia 2026 survey (Springer AIR)
-  [ ] 深读 CS2: ESWA 2025 survey
-  [ ] 深读 MR1: AnimalMotionCLIP (2505.00569)
-  [ ] 深读 MR2: MammalNet (2306.00576)
-  [ ] 更新现有文章 animal-action-recognition-survey.html
-
-Phase 2 执行中发现新工作追加：
-  [ ] 修复 sub_id 冲突 (pet-action-detection-model-survey)
-  [ ] 补充 Animal-CLIP 论文 (IJCV 2025)
-```
-
-### 系列文章交付模式
-
-当论文池超过 8 篇或领域覆盖多个技术范式时，应规划同一分类路径下的 3-6 篇系列文章。系列规则（sub_id、Hub 页、标题前缀、跨篇连续性）见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/series-rules.md`。
-
-**数字人硬规则**：数字人相关文章统一 `aliases: ["categories/AI/数字人"]`（论文精读用 `categories/AI/数字人/数字人论文精读`）。论文精读标题格式：`数字人论文精读（序号）：论文名，副标题`。sub_id 同级编号：从 10 开始，步长 10。
-
-**sub_id 分配强制检查**（Phase 7 前必须执行）：
-
-1. 运行 `scripts/check-sub-id.py --category <分类关键词>` 查看现有编号分布
-2. 按 SKILL.md §5 规则分配（步长 10，新类型开新谱段）
-
-完整规则见 `~/gongshangzheng.github.io/.agents/skills/blog-categories/SKILL.md`。
+**共享引用**（按需读取）：
+- 检索入口与记录规范：[`references/scholarly-search.md`](references/scholarly-search.md)（底层能力见全局 `~/.agents/skills/web-search/SKILL.md`、`~/.agents/skills/google-scholar/SKILL.md` 与库内 `arxiv-paper-digest`）
+- 单篇深读规范：[`../read-article/SKILL.md`](../read-article/SKILL.md)（Stage 2 使用其 `collect` 模式）
+- 库内检索、草稿与 OpenSpec 门禁、系列、配图与发布：[`pre-generation-search.md`](../blog-rules/references/pre-generation-search.md)、[`openspec-gate.md`](../blog-rules/references/openspec-gate.md)、[`series-rules.md`](../blog-rules/references/series-rules.md)、[`image-priority.md`](../blog-rules/references/image-priority.md)、[`publishing.md`](../blog-rules/references/publishing.md)
+- 分类与 `sub_id`：[`../blog-categories/SKILL.md`](../blog-categories/SKILL.md)；HTML 组件与写入：[`../html-blog/SKILL.md`](../html-blog/SKILL.md)
 
 ---
 
-## 管线总览
+## Stage 1 · 多源检索与论文池
 
-```
-输入: 研究主题/关键词
-  │
-  ▼
-Phase 0-1 · Web 浅扫 + arXiv 检索 ──── 领域地图 + 论文列表
-  │
-  ▼ ━━━ 并行 ━━━
-Phase 2 · 单篇深读 ──────── read-article × N（full 或 collect，按论文类型）
-  │                          产出: paper packets（事实存储层）
-  ▼
-Phase 3 · 导航索引 ──────── survey-spine（轻量导航，不复制论文内容）
-  │
-  ▼
-Phase 4 · 报告生成 ──────── 直接从 paper packets + 原文写 HTML
-  │
-  ▼
-Phase 5-6 · Review + 发布 ─ 质量检查 + 博客发布
-  │
-  ▼
-Phase 7 · 更新 Hub 页 ──── 匹配并更新枢纽页
-```
+1. **前置查库与旧文盘点**：按 `pre-generation-search.md` 检索站内已有文章、草稿及 WeKnora `研究素材`/`论文库`。若属于综述更新（`revision` 或升级旧文），先读取旧文提取可保留数据与结构缺口，并牢记硬约束：**旧文盘点、写作策略与升级对比只留在内部工作区，最终 HTML 直接面向完全不知旧文的新读者论述主题本身**。
+2. **多源检索**：按 `references/scholarly-search.md` 组合 `deepxiv`、`s2.py`、`openalex.py`、`google-scholar`、Bing 与 `arxiv-paper-digest` 检索核心综述、里程碑工作与最新代表作，记录检索式与日期。
+   ```bash
+   cd ~/gongshangzheng.github.io/.agents/skills/arxiv-paper-digest && \
+   .venv/bin/python -c '
+   from src.arxiv_search import Query, Taxonomy, search_arxiv
+   kw = "your topic keywords"
+   for tag, q, n in [("S", Query.title(["survey","review","tutorial"]) & Query.abstract(kw) & Query.category(Taxonomy.cs), 10),
+                     ("R", Query.abstract(kw) & ~Query.title(["survey","review"]) & Query.category(Taxonomy.cs), 20)]:
+       for p in search_arxiv(q, max_results=n, sort_by="relevance" if tag=="S" else "submitted"):
+           print(f"{tag} | {p.arxiv_id.split(\"/\")[-1]} | {p.title}")
+   '
+   ```
+3. **分层论文池**：输出 `/tmp/doc-intake-survey/<topic>/paper-pool.md`，分四层标注并同步建论文级 todo：
+   - `core-survey`（3–5 篇高质量综述）
+   - `must-read-paper`（领域基石、里程碑与关键 SOTA）
+   - `route-representative`（各分支路线典型方法）
+   - `context-only`（背景与辅助对照）
 
 ---
 
-## 阶段索引（survey-full 模式）
+## Stage 2 · 并行深读（Multi-Subagent Fan-Out）
 
-| 阶段 | 文件 | Gate |
-|------|------|------|
-| Phase 0-1: SCOPING + DISCOVERY | `phases/phase0-1.md` | 领域地图 + 分层论文池 + Phase 2 深读名单 |
-| Phase 2: DEEP READING | `phases/phase2.md` | 完整深读、图片候选和发布账本齐全 |
-| Phase 3: NAVIGATION INDEX | `phases/phase3.md` | survey-spine 导航完成：论文→文章章节映射、交叉引用、写作分配 |
-| Phase 4: COMPOSITION | `phases/phase4.md` | 从 paper packets + 原文直接写 HTML，满足结构和字数 |
-| Phase 4a: TERMINOLOGY PATCH | `subagents/terminology-problem.md` | 仅当缺前置概念时触发 |
-| Phase 5: REVIEW | `phases/phase5-6.md` | fidelity / completeness / HTML format 无 P0/P1 |
-| Phase 6: REVISION + BUILD | `phases/phase5-6.md` | 修复 Review 问题，build 通过 |
-| Phase 7: HUB PAGE | `phases/phase5-6.md` §Phase 7 | 系列导航、sub_id、Hub 更新完成 |
+将 `paper-pool.md` 中的论文分组并行派发给多个 subagent（模板见 [`subagents/paper-reader.md`](subagents/paper-reader.md)），每个 subagent 负责 1 篇重点论文（或 2–3 篇关联短文），调用 `read-article` 的 **`collect` 模式**直读全文：
 
-## Subagent 模板
-
-| 模板 | 用途 |
-|------|------|
-| `subagents/web-scan.md` | Phase 0 Web 浅扫 |
-| `subagents/read-article-collect.md` | Phase 2 collect 模式（route-representative / context-only） |
-| `subagents/read-article-full.md` | Phase 2 full 模式（core-survey / must-read-paper） |
-| `subagents/report-section.md` | Phase 4 章节撰写（直接从 paper packets 写作） |
-| `subagents/html-gen.md` | Phase 4 HTML 生成 |
-| `subagents/review.md` | Phase 5 Review |
+1. **全文与原图提取**（arXiv 首选 `deepxiv` + `doc_intake.py arxiv --assets-only`，非 arXiv 走 `doc_intake.py extract`；先查 WeKnora 避免重复解析）：候选 WebP 暂存在 `/tmp/doc-intake-arxiv/<slug>/images/`。
+2. **输出单一 `paper-brief.md`**：每个 subagent 直读全文后一次写出 `/tmp/doc-intake-arxiv/<slug>/paper-brief.md` 并归档至 WeKnora `研究素材`，包含问题/缺口、方法与公式、训练/推理与硬件配置、定量结果与消融、局限性、候选图清单、高频共引论文及原文锚点；`core-survey` 额外提取研究范围、双分类观点、数据集、指标、代表方法表与 5–10 条可引用 claim。
+3. **引文回流**：若某篇前置论文被多篇核心文献共同高频引用而未入池，及时追加进 `paper-pool.md` 并补派深读。
+4. **单篇精读按需发布**：Stage 2 默认产出 `paper-brief.md` 供综述整合；仅当用户明确需要单篇独立精读页时，再对指定论文额外执行 `read-article full`。
 
 ---
 
-## 快速参考
+## Stage 3 · 主题重组、门禁与写作
 
-### arXiv 检索脚本
+### 3.1 跨论文重构原则（不罗列论文流水账）
 
-```bash
-cd ~/gongshangzheng.github.io/.agents/skills/arxiv-paper-digest
-~/gongshangzheng.github.io/.agents/skills/arxiv-paper-digest/.venv/bin/python << 'PYEOF'
-from src.arxiv_search import Query, Taxonomy, search_arxiv
+主 agent 汇总全部 `paper-brief.md`（必要时回读 `sources/<slug>.md` 原文与公式细节），按认知逻辑重构整篇综述：
 
-keywords = ["your", "topic", "keywords"]
-kw = " ".join(keywords)
+1. **开头 20% 建立基础框架**：清晰界定领域建模问题、输入输出、关键约束、优化目标、常见误解与最小术语表。
+2. **双 Taxonomy 严格分离**：分别构建 **任务 Taxonomy**（应用任务/数据输入输出划分）与 **技术路线 Taxonomy**（表示/架构/优化范式划分），每个类别说明边界、不适用场景、代表论文（至少 2 篇或 1 篇核心综述 + 1 篇代表作）与评测重点。
+3. **定量方法对比矩阵（≥ 3×3）**：横向对比表示形式、驱动信号、训练数据、输出形式、实时性/FPS/延迟、可控性、具体指标数值与工程可得性，未披露项明确标注。
+4. **阶段演进时间线（≥ 3 个阶段，每段 ≥ 150 字）**：提炼每阶段的共同瓶颈、设计共识与范式转折原因，不按年份堆砌标题。
+5. **重点论文与实验分析**：每篇 `must-read-paper` 与核心路线代表作均须在正文中给予实质论述（问题、相对变化、核心公式、关键证据与局限，而不只出现在表格），吸收核心 survey 的核心结论；包含**训练/实验配置披露表**。
+6. **开放问题（≥ 5 个，每条 ≥ 50 字）**：说明为何仍未解决及背后文献证据。
 
-q_survey = Query.title(["survey", "review", "tutorial"]) & Query.abstract(kw) & Query.category(Taxonomy.cs)
-surveys = search_arxiv(q_survey, max_results=10, sort_by="relevance")
+**大领域系列拆分**：当论文池 > 8 篇或涵盖多范式与理论/工程/选型多重目标时，在同一 `aliases` 分类路径下拆分为 **3–6 篇系列专题 + Hub 总览页**，遵守 `series-rules.md` 与 `blog-categories/SKILL.md`（`sub_id` 步长 10，开篇交代系列定位、文末加双向 `.chapter-nav`；如数字人统一用 `categories/AI/数字人`）。
 
-q_recent = Query.abstract(kw) & ~Query.title(["survey", "review"]) & Query.category(Taxonomy.cs)
-recent = search_arxiv(q_recent, max_results=30, sort_by="submitted")
+### 3.2 草稿门禁、HTML 撰写与两步配图
 
-for p in surveys:
-    print(f"S | {p.arxiv_id.split('/')[-1]} | {p.title}")
-for p in recent[:10]:
-    print(f"R | {p.arxiv_id.split('/')[-1]} | {p.title}")
-PYEOF
-```
-
-### arXiv 图片提取（Phase 4 参考）
-
-优先通过 `~/.agents/skills/doc-intake/scripts/doc_intake.py` 一键提取 arXiv 源码包原图并转 300 DPI WebP（`doc_intake.py arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only`）。若需手工查看或补转单图，图片统一转为 `.webp` 放入 `~/gongshangzheng.github.io/media/images/<slug>/`。
-
-**关键原则**：
-- 优先选择架构图、pipeline 图、关键实验可视化；矢量自制图（SVG / Mermaid / JSXGraph）与论文原图并列使用，遵循 `~/.agents/skills/report-figures/SKILL.md`
-- 每张图在 HTML 中用 `.photo` + `.cap` 组件插入，图注只写图片内容（出处统一列在 `.sources`）
-- 图片文件名要有语义（如 `igmn-overview.webp` 而非 `fig1.webp`）
-- **写完 HTML 后必须执行 `node lib/lint-html.js src/pages/<slug>.html`** 检查结构并核对自动汇报的元素统计
-
-### Web 与学术补充检索
-
-按 [学术检索与证据记录](references/scholarly-search.md) 选择渠道；通用网页与代理诊断遵循全局 `~/.agents/skills/web-search/SKILL.md` 当前引擎规则（默认 Bing CLI；搜狗与 DuckDuckGo 不进入自动回退）。
+1. **草稿与 OpenSpec 门禁**：`paper-pool` / `deep-read` 豁免。写 HTML 前先核对 `drafts/` 是否已有用户实质草稿，再建 OpenSpec change（`blog-rules/templates/content-change/`），在 `design.md` 写明文章结构大纲、系列定位（若拆分）与图文来源计划，经用户确认后才写入 `src/pages/`。
+2. **直写 HTML**：读取 `html-blog/SKILL.md` 后用 `capture.js` 建骨架，主 agent 直接写入完整 HTML（≥ 6000 字，单个主子方向 ≥ 800 字，清晰使用 `h2`/`h3`/`h4` 层级）。
+3. **两步配图入库**：从各论文 `/tmp/doc-intake-arxiv/<slug>/images/` 选取重要架构/pipeline/实验对比原图，**仅将正文实际引用的 `.webp` 复制进 `media/images/<slug>/`**（重要论文优先配至少 1 张核心原图，不可取得时须配等效原生 SVG / Mermaid / JSXGraph 并说明替代理由）。遵循 `report-figures/SKILL.md`、`image-priority.md`；禁 AI 生图与低清预览图。
+4. **引用与干净正文**：重要事实句用 `#key#` 对应 `.sources li[data-cite-key]`；公式使用标准 MathJax 命令（禁用 `\vp`/`\eps` 等非标准缩写）；`.cap` 只描述图片内容。**最终正文不得出现 `/tmp/` 路径、`file:line`、内部编号占位或写作过程元叙述**。
 
 ---
 
-## 失败边界
+## Stage 4 · 轻量审校与发布
 
-以下情况必须停下修复或降级，不得继续包装成最终 survey：
+1. **自动化检查**：运行 `node lib/lint-html.js src/pages/<slug>.html`（检查标签配对、废弃 frontmatter 与元素统计）、`node build.js`、`npm test` 与 `scripts/check-sub-id.py`。
+2. **主 agent 一次过聚焦审校**：回原始论文/简报抽查 ≥ 5 项具体数值与核心公式；逐一确认双 Taxonomy 分离、对比矩阵、所有重要论文都有正文论述与图示、`.sources` 一一对应、`read` 工具视觉检查核心图片/SVG。大型或系列综述可按需委派 [`subagents/review.md`](subagents/review.md) 输出 P0/P1/P2 清单。
+3. **发布收尾**：修复 P0 后重跑 `node build.js`；更新匹配 Hub 页与相邻 `.chapter-nav`；运行 `~/.venv/bin/python3 ~/gongshangzheng.github.io/scripts/cross-link.py` 补全回链；按 `blog-rules/references/publishing.md` 完成发布校验。
 
-- `core-survey` 未完整读取全文
-- `must-read-paper` 只读 abstract，没有 read-article collect 产物
-- 关键 taxonomy、指标、时间线无法回到原始来源
-- 最终 HTML 只有论文条目堆叠，没有清晰问题定义和双 taxonomy
-- 重要论文缺少正文论述
-- 使用了低清预览截图或学术场景 AI 生图
-- HTML 引用、图片路径、MathJax、单页 `node lib/lint-html.js` 或 `node build.js` 校验未通过
-- **LaTeX 非标准命令**（如 `\vp`、`\eps` 等 MathJax 不支持的缩写）—— 必须替换为标准命令
-- **HTML 标签不配对**（孤立 `</p>`、`</div>` 等）—— 必须用 `node lib/lint-html.js` 验证并修复
+---
 
-## 质量底线
+## 失败边界（任一项未满足必须停下补齐）
 
-| 必须包含 | 来源 | 最低量 |
-|---------|------|--------|
-| 子方向/范式的详细分析 | Phase 4（从 paper packets 写作） | ≥ 3 个，每个 ≥800 字 |
-| 方法对比总表（含指标） | Phase 4 | ≥ 3×3 表格 |
-| 完整发展时间线 | Phase 4 | ≥ 3 个时间段，每段 ≥150 字 |
-| 每篇目标论文至少被引用一次 | Phase 2 | — |
-| 关键定量结果（带具体数值） | 各论文 paper packets | ≥ 5 个 |
-| 开放问题列表 | Phase 4 | ≥ 5 个，每个 ≥50 字 |
-| 视觉图示（原图 / SVG / Mermaid / JSXGraph） | Phase 4 | 视论证需要配合图注与自查，写完跑 `node lib/lint-html.js <file>` 核对统计 |
-| 核心公式（MathJax） | paper packets → Phase 4 | 各论文的核心公式保留到最终 HTML |
-| 实验配置表 | Phase 4 | 数据集、硬件、训练/推理配置逐项标注披露状态 |
-| **HTML 正文总量** | — | **≥ 6000 字** |
+- 重要论文或核心 survey 只读摘要、未走 `read-article collect` 原文深读；
+- 正文按论文逐篇堆叠摘要，缺少问题定义、双 Taxonomy 分离、定量对比矩阵或开放问题；
+- 关键数值/时间线无法回溯原始来源，或正文泄露 `/tmp/` 路径、`file:line`、旧文升级元叙述；
+- 出现 AI 生图、低清预览图、失效图片路径、非标准 LaTeX 命令、`lint-html.js` 报错或构建失败。
