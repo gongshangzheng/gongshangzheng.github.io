@@ -3,7 +3,7 @@ name: html-blog
 description: |
   管理并发布静态 HTML 博客文章到 ~/gongshangzheng.github.io。
   本 skill 是所有博客 HTML 生成的唯一入口，负责创建、frontmatter 规范和发布流程。
-  上游 skill（academic-research、arxiv-paper-digest、book-to-blog、course-notes、deep-research、github-repo-read、historical-narrative、read-article）通过本 skill 发布文章。
+  上游 skill（academic-research、arxiv-paper-digest、course-notes、github-repo-read、historical-narrative、read-article）通过本 skill 发布文章。
   MANDATORY TRIGGERS: 发布到博客, 写博客, 同步到博客, 更新博客, blog, 博客, post article, write blog, publish blog, 生成 HTML, 发布 HTML
 version: 3.1.0
 category: html-generation
@@ -568,7 +568,7 @@ Admonition 是带图标和颜色编码的提示块，适用于**核心原则、�
 
 ## 3. 上游 Skill 对接规范
 
-其他内容生产 skill（`academic-research`、`arxiv-paper-digest`、`book-to-blog`、`course-notes`、`deep-research`、`github-repo-read`、`historical-narrative`、`read-article`）发布文章时：
+其他内容生产 skill（`academic-research`、`arxiv-paper-digest`、`course-notes`、`github-repo-read`、`historical-narrative`、`read-article`）发布文章时：
 
 1. **调用 capture.js 创建骨架**，不要手动创建文件
 2. **frontmatter 规范**以本 skill §1 为准，不得自创或使用废弃字段（`categories`/`subcategory`/`subsubcategory`/`hub`）

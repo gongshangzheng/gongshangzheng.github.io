@@ -2,8 +2,8 @@
 name: blog-rules
 description: |
   博客系列文章规则、配图来源优先级与搜图兜底、发布流程、OpenSpec 内容门禁及全局/库内边界的共享引用源。
-  本 skill 不被直接触发，只被 html-blog / read-article / academic-research / deep-research /
-  historical-narrative / course-notes / book-to-blog / github-repo-read 在需要时读取。
+  本 skill 不被直接触发，只被 html-blog / read-article / academic-research /
+  historical-narrative / course-notes / github-repo-read 在需要时读取。
 ---
 
 # Blog Rules — 共享引用与边界总览
@@ -37,7 +37,7 @@ description: |
 | 真实浏览器自动化与视觉质量检测 | 全局 | `~/.agents/skills/ego-browser/` 与 `~/.agents/skills/impeccable/` |
 | OpenSpec MCP 工具操作协议（`openspec_rules` / `openspec_task_editor`） | 全局 | `~/.agents/skills/openspec-workflow/SKILL.md` |
 | 博客内容类 OpenSpec 门禁（草稿准备、实质草稿与正式大纲审批） | 库内 | `.agents/skills/openspec-{explore,propose,apply-change,update-change,archive-change,sync-specs}/` |
-| 博客基础规范、内容生产管线、站点开发与媒体清理 | 库内 | 本仓库 `.agents/skills/` 其余 17 个博客专属 skill |
+| 博客基础规范、内容生产管线、站点开发与媒体清理 | 库内 | 本仓库 `.agents/skills/` 其余 15 个博客专属 skill |
 
 ## 统一资产与知识归属边界
 
