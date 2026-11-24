@@ -39,6 +39,6 @@
 
 - `src/pages/`：<新增/更新哪些文件>
 - `drafts/`：<草稿增删改>
-- `raw/`：<素材就位情况；缺什么要在第 1 组补>
+- `WeKnora 研究素材 / /tmp/doc-intake-arxiv/<slug>/`：<素材就位情况；缺什么要在第 1 组补>
 - 构建验证：`node build.js`、`scripts/check-sub-id.py`
 - **不涉及**：<后端 / 依赖 / 已发布文章正文 等明确排除项>

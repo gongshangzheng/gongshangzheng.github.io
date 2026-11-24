@@ -8,8 +8,8 @@ trigger: read-article Phase 2 配图 lane（按需）；也被 historical-narrat
 
 > **lane 定位（read-article Phase 2 按需分析）**
 > - **默认不启动**：图片较多、需要系统筛图时启用。
-> - 输入：`raw/<slug>/sources/` + `raw/<slug>/figures/`
-> - 输出：`raw/<slug>/analysis/image-collection.md`（候选图清单）+ 已下载到 `raw/<slug>/figures/<slug>/` 的图片
+> - 输入：`/tmp/doc-intake-arxiv/<slug>/sources/` + `/tmp/doc-intake-arxiv/<slug>/figures/`（或 WeKnora `研究素材`）
+> - 输出：`/tmp/doc-intake-arxiv/<slug>/analysis/image-collection.md`（候选图清单）与 `media/images/<slug>/`（WebP 配图）
 > - 输出格式：**候选图清单 + 来源锚点 + 价值判断 + 目标章节映射**；每张图说明它能替代哪段文字
 > - 禁止：AI 生图、低分辨率 144 DPI 整页渲染图（`*_artifacts`）、hotlink 远程 URL、自行改画数据、创建或修改 OpenSpec change、写最终 HTML
 > - 配图优先级与转换规则见 `~/gongshangzheng.github.io/.agents/skills/blog-rules/references/image-priority.md`；本文件下文保留具体命令
@@ -54,9 +54,9 @@ trigger: read-article Phase 2 配图 lane（按需）；也被 historical-narrat
 ### 1. 检查已有图片
 
 ```bash
-# 检查 raw 目录中已有的图片
-ls ~/gongshangzheng.github.io/raw/<slug>/images/<slug>/
-ls ~/gongshangzheng.github.io/raw/<slug>/figures/<slug>/
+# 检查媒体目录与临时工作区中已有的图片
+ls ~/gongshangzheng.github.io/media/images/<slug>/
+ls /tmp/doc-intake-arxiv/<slug>/figures/
 ```
 
 ### 2. 从 arXiv HTML 提取图片
@@ -86,13 +86,13 @@ ls ~/gongshangzheng.github.io/raw/<slug>/figures/<slug>/
 ```bash
 # 先有版面 JSON（Phase 1 mineru-layout 已产出则跳过）
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py mineru-layout "<pdf>" \
-  --output ~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.json
+  --output /tmp/doc-intake-arxiv/<slug>/sources/<slug>-layout.json
 
 # 脚本化高清裁图 → PNG → 链式 WebP
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py crop-figures \
-  ~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.json \
-  --pdf ~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.pdf \
-  -o ~/gongshangzheng.github.io/raw/<slug>/figures/<slug>/ \
+  /tmp/doc-intake-arxiv/<slug>/sources/<slug>-layout.json \
+  --pdf /tmp/doc-intake-arxiv/<slug>/sources/<slug>.pdf \
+  -o /tmp/doc-intake-arxiv/<slug>/figures/ \
   --media-dir ~/gongshangzheng.github.io/media/images/<slug>/
 ```
 
@@ -102,23 +102,17 @@ ls ~/gongshangzheng.github.io/raw/<slug>/figures/<slug>/
 
 对于论文没有但文章需要的架构图、流程图，用 mermaid 或 jsxgraph 绘制。
 
-### 6. 转换并复制到博客资源目录
+### 6. 转换并输出到博客资源目录
 
 ```bash
 SLUG="<slug>"
 MEDIA_DIR="$HOME/gongshangzheng.github.io/media/images/${SLUG}"
-FIG_DIR="$HOME/gongshangzheng.github.io/raw/${SLUG}/figures/${SLUG}"
+FIG_DIR="/tmp/doc-intake-arxiv/${SLUG}/figures"
 
 # 一键转换：PDF/EPS → WebP (300 DPI)，PNG/JPG → WebP
 # 自动跳过非论文文件（acmart.pdf 等）
 # 自动按优先级选择：同名文件 PDF > PNG
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py convert-figures "$FIG_DIR" -o "$MEDIA_DIR"
-
-# 如果 raw/images/ 目录有额外图片（如用户截图），也一并转换
-IMG_DIR="$HOME/gongshangzheng.github.io/raw/${SLUG}/images/${SLUG}"
-if [ -d "$IMG_DIR" ]; then
-  ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py convert-figures "$IMG_DIR" -o "$MEDIA_DIR"
-fi
 ```
 
 ### 7. 验证每张图片

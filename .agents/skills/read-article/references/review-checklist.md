@@ -6,8 +6,8 @@
 **输入**：
 
 - HTML：`~/gongshangzheng.github.io/src/pages/<slug>.html`
-- 原文：`~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.md`
-- 索引：`~/gongshangzheng.github.io/raw/<slug>/synthesis.md`
+- 原文：`/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（或 WeKnora `研究素材` 对应条目）
+- 索引：`/tmp/doc-intake-arxiv/<slug>/synthesis.md`
 - 已确认大纲：`openspec/changes/<change-name>/design.md`
 
 **输出**：问题清单（P0 阻断 / P1 强烈建议 / P2 可选）+ 修复记录。**P0 修复后才能进入 Phase 7。**
@@ -93,7 +93,7 @@
 - [ ] 机制与实验图表清晰服务论证；arXiv 论文优先论文原图，原生 SVG（`report-figures`）/ Mermaid / JSXGraph 与图片并列使用（不设固定张数配额）
 - [ ] 已运行单页 `node lib/lint-html.js src/pages/<slug>.html` 检查错误并确认图示统计（SVG / 图片 / Mermaid / JSXGraph 分布）
 - [ ] 每张图片文件 > 1KB（更小几乎必然是空白图）
-- [ ] 图片来源可追溯：`raw/<slug>/figures/<slug>/` 含原始 PDF/PNG
+- [ ] 图片来源可追溯：`/tmp/doc-intake-arxiv/<slug>/figures/`（或 `extraction-log.md` / WeKnora `研究素材`）记录原始来源
 - [ ] 用 `read` 工具视觉抽查 ≥ 2 张图（及关键原生 SVG 渲染截图），确认非空白、无遮挡或裁切错误
 - [ ] 综述/导览类：优先使用论文原图与准确矢量示意（不设固定比例门槛）
 - [ ] ≥ 2 个完整数学公式（非综述类）

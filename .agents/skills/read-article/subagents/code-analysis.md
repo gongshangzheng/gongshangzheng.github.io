@@ -9,7 +9,7 @@ trigger: read-article Phase 2 代码分析 lane（有代码仓库且用户关心
 > **lane 定位（read-article Phase 2 按需分析）**
 > - **仅在代码仓库存在时启用**；用户关心复现、或需要核对论文与实现一致性时。
 > - 输入：论文原文 + GitHub 仓库（cloned 到 `/tmp`，除非用户明确要求保存到 `~/code`）
-> - 输出：`raw/<slug>/analysis/code-analysis.md`
+> - 输出：`/tmp/doc-intake-arxiv/<slug>/analysis/code-analysis.md`（完成后归档至 WeKnora `研究素材`）
 > - 输出格式：**事实 + 来源指针 + 不确定性**；代码结论必须能回源到具体文件与行号
 > - 禁止：创建或修改 OpenSpec change、修改 `src/pages/`、写最终 HTML、把未验证的推断写成"已验证实现"
 > - 依赖前置：先装最小依赖集并做 smoke test（包导入 + `--help`）；smoke test 失败时不得声称已验证
@@ -23,8 +23,8 @@ trigger: read-article Phase 2 代码分析 lane（有代码仓库且用户关心
 
 - 论文标题：<title>
 - 代码仓库：<repo-url> 或本地路径
-- 综合材料：见 ~/gongshangzheng.github.io/raw/<slug>/synthesis.md
-- 术语表：见 ~/gongshangzheng.github.io/raw/<slug>/analysis/terminology.md（旧路径 subagents/terminology.md 兼容）
+- 综合材料：见 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（或 WeKnora `研究素材`）
+- 术语表：见 `/tmp/doc-intake-arxiv/<slug>/analysis/terminology.md`
 
 ## 前置阶段：依赖安装与 smoke test
 

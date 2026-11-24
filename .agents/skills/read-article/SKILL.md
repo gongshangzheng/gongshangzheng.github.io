@@ -39,7 +39,7 @@ metadata:
 
 > **核心理念**：每一次运行都充分榨取信息。不设文字量上限，宁可详尽不可遗漏。阅读顺序从问题出发：先建立“问题—动机—缺口”理解，再拆方法与实验。
 > **最终交付**：HTML 深度解读长文 + 博客发布链接 + 可选邮件通知。
-> **保留的中间产出**：raw 素材 + analysis 分析 lane + synthesis 导航索引 + OpenSpec change（含已确认的写作规划）。
+> **保留的中间产出**：WeKnora `研究素材`（及 `/tmp/doc-intake-arxiv/<slug>/` 临时工作区）+ analysis 分析 lane + synthesis 导航索引 + OpenSpec change（含已确认的写作规划）。
 > **主 agent 优先**：默认不派 subagent；复杂度决定是否升级到 assisted / deep。
 
 > **前置 · 库内检索（必做）**：Phase 4 建 change 并规划文章前，先按 [`pre-generation-search.md`](../blog-rules/references/pre-generation-search.md)（库内检索规范）做库内检索——判断是新建、扩充已有文章、还是接力草稿，并收集关联文章供正文交叉引用。跳过此步导致重复创作是典型错误。
@@ -64,8 +64,8 @@ metadata:
 
 | 模式 | 触发 | 执行范围 | 产出 |
 |------|------|---------|------|
-| `full`（默认） | 用户直接调用 | Phase 1–7 | raw 素材 + analysis + synthesis + 含写作规划的 OpenSpec change + HTML + 博客 + 邮件 |
-| `collect` | 被 `academic-research` 调用（route-representative / context-only） | Phase 1–3 | raw 素材 + analysis（跳过 OpenSpec change / HTML / 发布） |
+| `full`（默认） | 用户直接调用 | Phase 1–7 | 提取素材（`/tmp/doc-intake-arxiv/<slug>/` + WeKnora `研究素材`）+ analysis + synthesis + `media/images/<slug>/` + 含写作规划的 OpenSpec change + HTML + 博客 + 邮件 |
+| `collect` | 被 `academic-research` 调用（route-representative / context-only） | Phase 1–3 | 提取素材（`/tmp/doc-intake-arxiv/<slug>/` + WeKnora `研究素材`）+ analysis（跳过 OpenSpec change / HTML / 发布） |
 | `draft` | 用户说"存到草稿/为草稿调研这篇/填充草稿的 XX 小节"，或草稿渐进填充流程按模型调用 | Phase 1 + 主 agent 直读 | 按深读结构共写草稿及原图原表（不自动创建发布文章 change、不产 HTML、不发布） |
 
 **`collect` 不出 HTML**：若上游需要可构建的 HTML 参考页（如 academic-research 的 `core-survey-reference`），应改用 `full` 模式，走上游已批准 change 的审批路径；不得在 collect 模式下写入 `src/pages/`。
@@ -91,7 +91,7 @@ metadata:
 1. 先判断复杂度，再决定模式；**不得为了"凑并行"启动 lane**。
 2. 无论哪种模式，主 agent 都负责：综合结果、回原文核查冲突、创建含写作规划的 change 并取得用户确认、撰写 HTML、最终验收。
 3. subagent 只做素材分析，输出统一为「事实 + 来源指针 + 不确定性」；**不得**创建 OpenSpec change、修改 `src/pages/`、写最终 HTML 或替用户确认结构。
-4. 同一份 raw 素材可被多个 lane 独立读取（methodology / experiment / terminology / image-collection 天然可并行）；`code-analysis` 仅在代码仓库存在时启用。
+4. 同一份论文提取素材（`/tmp/doc-intake-arxiv/<slug>/` 或 WeKnora `研究素材`）可被多个 lane 独立读取（methodology / experiment / terminology / image-collection 天然可并行）；`code-analysis` 仅在代码仓库存在时启用。
 
 ---
 
@@ -101,15 +101,15 @@ metadata:
 输入: URL / PDF 路径 / 论文标题
   │
   ▼
-Phase 1 · 素材获取 ──────────── raw/<slug>/{sources,figures,images,meta.md,extraction-log.md}
+Phase 1 · 素材获取 ──────────── /tmp/doc-intake-arxiv/<slug>/{sources,figures,analysis,extraction-log.md} + media/images/<slug>/
   │
   ├─ [draft] ── 主 agent 深读 → 按论文结构共写草稿与图表 → 到此结束
   │
   ▼
-Phase 2 · 按需分析 ──────────── raw/<slug>/analysis/*.md（0..N 个 lane，direct 可为 0）
+Phase 2 · 按需分析 ──────────── /tmp/doc-intake-arxiv/<slug>/analysis/*.md（0..N 个 lane，direct 可为 0）
   │
   ▼
-Phase 3 · synthesis 导航索引 ── raw/<slug>/synthesis.md（轻量索引，不复制内容）
+Phase 3 · synthesis 导航索引 ── /tmp/doc-intake-arxiv/<slug>/synthesis.md（轻量索引；正文与分析归档至 WeKnora 研究素材）
   │
   ├─ [collect] ── 到此结束
   │
@@ -150,16 +150,17 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
 完整指引见 `phases/extraction.md`（slug 生成、目录初始化、三级降级、图片优先级、extraction-log 规范）。要点：
 
 1. **生成 slug**：`"MaskGIT: Masked Generative Image Transformer"` → `maskgit-2022`；`"Attention Is All You Need"` → `attention-2017`。
-2. **初始化目录**：
+2. **初始化临时工作区**：
    ```bash
    SLUG="<slug>"
-   mkdir -p ~/gongshangzheng.github.io/raw/${SLUG}/{sources,figures/${SLUG},images/${SLUG},analysis}
+   WORK_DIR="/tmp/doc-intake-arxiv/${SLUG}"
+   mkdir -p "${WORK_DIR}"/{sources,figures,analysis}
    ```
-3. **arXiv 读取双通道**：正文/章节走 **deepxiv**（公式无损，见 `~/.agents/skills/web-search/SKILL.md` §论文检索与精读）；源码包/原图/TeX 表格走 **doc-intake**（`--assets-only`，不重复产正文）。只要用户要求参考某篇 arXiv 论文原文，必须先执行这两步：
+3. **arXiv 读取双通道**：正文/章节走 **deepxiv**（公式无损，见 `~/.agents/skills/web-search/SKILL.md` §论文检索与精读）；源码包/原图/TeX 表格走 **doc-intake**（`--assets-only`，临时资产写入 `/tmp/doc-intake-arxiv/<slug>/`，WebP 配图直接输出到 `media/images/<slug>/`）。只要用户要求参考某篇 arXiv 论文原文，必须先执行这两步：
    ```bash
    # ① 章节地图 + 正文（deepxiv，公式无损）
-   deepxiv paper <arxiv-id> --head  > raw/<slug>/sources/<slug>.sections.json
-   deepxiv paper <arxiv-id> --raw  > raw/<slug>/sources/<slug>.md
+   deepxiv paper <arxiv-id> --head  > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.sections.json
+   deepxiv paper <arxiv-id> --raw  > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 
    # ② 源码包/原图/WebP/extraction-log（doc-intake 管理层）
    ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
@@ -172,7 +173,7 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
 7. **核验脚本产物**：不能只看脚本退出码或“提取完成”。确认 source tar、解压源码、Markdown、要求的 HTML/PDF、原图与 WebP 数量；检查转换器 stderr 和遗漏文件。当前转换器遇到单张超大图可能中止后续转换，而 fetch 脚本仍可能继续并返回成功；必须把这种部分失败写进 extraction log，再对失败图单独重试或记录原因。
 8. **校验**：Markdown 非空、已收集原图宽度 ≥ 1200 px（或以原生 SVG / Mermaid / JSXGraph 等价呈现）、无 `*_artifacts` 等临时解析垃圾残留。脚本不会可靠生成完整 `meta.md` 时，需根据原文与权威元数据补齐，不能把脚本日志当成 meta 文件。
 
-**`draft` 模式在此分叉**：提取完成后，主 agent 直读摘要 + 方法 + 实验（必要时读引言/消融/附录），填充草稿小节，按需拷贝核心原图原表到 `drafts/assets/<草稿slug>/`，汇报后结束。详见下方「draft 模式 · 论文草稿共写」。
+**`draft` 模式在此分叉**：提取完成后，主 agent 直读摘要 + 方法 + 实验（必要时读引言/消融/附录），填充草稿小节，最终配图与 `src/pages/` 共用 `media/images/<slug>/`（正文与分析文本归档至 WeKnora `研究素材`），汇报后结束。详见下方「draft 模式 · 论文草稿共写」。
 
 ---
 
@@ -180,7 +181,7 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
 
 > 进入本阶段前，读取 `references/paper-section-guide.md`，了解论文各章节在不同分析维度下的利用方式。
 
-分析产物统一落在 `raw/<slug>/analysis/`。**lane 是可选项，不是固定流水线**：
+分析产物落在 `/tmp/doc-intake-arxiv/<slug>/analysis/`，完成后统一归档至本机 WeKnora `研究素材`。**lane 是可选项，不是固定流水线**：
 
 | Lane | 触发条件 | 输出要点 |
 |------|---------|---------|
@@ -200,13 +201,13 @@ Phase 7 · 发布 + Hub + 交叉回链 [full]
 论文标题：<title>
 摘要：<abstract>
 Slug：<slug>
-素材位置：~/gongshangzheng.github.io/raw/<slug>/
-输出：~/gongshangzheng.github.io/raw/<slug>/analysis/<lane>.md
+素材位置：/tmp/doc-intake-arxiv/<slug>/
+输出：/tmp/doc-intake-arxiv/<slug>/analysis/<lane>.md
 ```
 
 **lane 输出统一格式**：事实 + 来源指针 + 不确定性。来源指针必须能回源（`file:line`、章节标题、figure/table 编号、公式编号、URL）。
 
-**兼容旧产物**：历史 `raw/<slug>/subagents/{background,citation,treasure,methodology}.md` 直接作为对应 lane 的历史产物读取，不要求迁移或补齐。旧 `treasure.md` 的事实按内容归入 `experiment.md` / `methodology.md`。
+**历史产物兼容**：WeKnora `研究素材` 中已归档的历史 `subagents/{background,citation,treasure,methodology}.md` 条目直接作为对应 lane 参考读取。旧 `treasure.md` 的事实按内容归入 `experiment.md` / `methodology.md`。
 
 **direct 模式**：可以不生成任何 lane 文件，主 agent 直接阅读并在 Phase 3 记录事实位置即可。此时 Phase 3 的 synthesis 承担全部索引职责。
 
@@ -218,7 +219,7 @@ Slug：<slug>
 
 **synthesis 的唯一功能是导航索引，不是再次总结。** analysis lane 已经是事实存储，synthesis 不复制、不压缩、不重新叙述它们的内容。
 
-生成 `raw/<slug>/synthesis.md`，内容仅为：
+生成 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（并同步归档至 WeKnora `研究素材`），内容仅为：
 
 1. **事实位置索引**：列出各产出文件中的关键事实及其位置指针，例如：
    - 核心公式 → `analysis/methodology.md` §3.2 + `sources/<slug>.md` L120-135
@@ -236,7 +237,7 @@ Slug：<slug>
 
 ## Phase 4 · 创建 OpenSpec change 并规划文章 [full only]
 
-进入本阶段前，必须确认 `drafts/` 中存在与本篇主题相关的用户实质草稿。没有时，停在正式 OpenSpec 大纲之前；可依据共享门禁先交付素材或候选大纲。不可把 raw 素材、analysis 或助手整理的章节标题当作用户草稿。
+进入本阶段前，必须确认 `drafts/` 中存在与本篇主题相关的用户实质草稿。没有时，停在正式 OpenSpec 大纲之前；可依据共享门禁先交付素材或候选大纲。不可把提取原文、analysis 或助手整理的章节标题当作用户草稿。
 
 主 agent 执行。在素材与分析完成后，文章规划**直接写入 change**，不创建独立规划草稿文件。
 
@@ -266,8 +267,8 @@ Slug：<slug>
 
 1. OpenSpec change 中已确认的 Design：结构、范围、图表计划与取舍。
 2. Design 链接的完整原始草稿及对应小节：用户的思考、解释、例子、数学推导与教学顺序；每章写作都要对照，不能仅凭大纲重新自由写作。
-3. 原文 `raw/<slug>/sources/`：事实及公式的最终核验依据；发现草稿错误时核查并说明。
-4. `raw/<slug>/analysis/` 已启用的 lane：事实存储层；`raw/<slug>/synthesis.md` 仅作导航。
+3. 原文 `/tmp/doc-intake-arxiv/<slug>/sources/`（及 WeKnora `研究素材` 已归档条目）：事实及公式的最终核验依据；发现草稿错误时核查并说明。
+4. `/tmp/doc-intake-arxiv/<slug>/analysis/` 已启用的 lane（或 WeKnora `研究素材` 对应条目）：事实存储层；`synthesis.md` 仅作导航。
 
 开始写作和完成审校时都核对草稿覆盖，遵守 `blog-rules/references/openspec-gate.md` 的「草稿贯穿规划、写作与审校」。
 
@@ -319,7 +320,7 @@ HTML 完成后，主 agent 对同一份文章按三个维度**连续审校**：
 
 | 维度 | 检查内容 | 回源要求 |
 |------|---------|---------|
-| 保真度 | 核心贡献、公式、实验数值、数据集、baseline、作者声明是否忠于原文 | 必须回 `raw/<slug>/sources/` 核查 |
+| 保真度 | 核心贡献、公式、实验数值、数据集、baseline、作者声明是否忠于原文 | 必须回 `/tmp/doc-intake-arxiv/<slug>/sources/`（或 WeKnora `研究素材`）核查 |
 | 完整性 | 方法、训练、推理、实验、消融、局限、引用、图表是否覆盖；字数与图片是否达标 | 对照 change 大纲逐节核对 |
 | HTML/站点规范 | frontmatter、组件语法、MathJax、图片、`.sources`、`chapter-nav`、build.js 兼容性 | 对照 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` |
 
@@ -400,17 +401,17 @@ HTML 完成后，主 agent 对同一份文章按三个维度**连续审校**：
 5. **分段共写与审核**：先说明当前单元的位置和范围；按已确认节奏写一个小节或一篇论文，完成后交审。完整结构不代表获得一次写完全部的授权；未写部分不能标为完成。
 6. **完整性核对**：写完当前论文时，对照上述结构、用户问题及原论文检查；重要公式、图表、训练和推理不能因用户没有主动问到而省略。后续 Design 和正文持续引用实际草稿，遵循原有门禁。
 
-**篇幅与图片**：以解释完整为准，不设固定行数；保留必要原图、原表、算法和推导，不以“草稿轻量”压缩成摘要。优先总体框架图、关键机制图、主结果和消融；图片数量按论证需要，不把 1–3 张当作上限。资产存 `drafts/assets/<草稿slug>/`，Org 使用相对文件链接，来源和图号可追溯。
+**篇幅与图片**：以解释完整为准，不设固定行数；保留必要原图、原表、算法和推导，不以“草稿轻量”压缩成摘要。优先总体框架图、关键机制图、主结果和消融；图片数量按论证需要，不把 1–3 张当作上限。资产统一直接落盘 **`media/images/<slug>/`**（WebP 格式，与 `src/pages/` 共用），Org 使用指向 `media/images/<slug>/` 的相对文件链接，来源和图号可追溯。
 
 **局部请求**：用户明确只问一个问题、修改一段或要求快读时，只完成指定范围；五类资料摘要（背景、方法、指标、工程约束、链接）仅适合明确要求的简记，不是默认论文草稿格式。
 
-**边界**：不产 HTML、不自动发布，也不把本轮草稿授权当作正文授权。遵守现有 OpenSpec 门禁和逐段审阅约定；资料整理可按项目要求委派，主 agent 负责论文理解与写作。`raw/<slug>/` 提取产物保留供后续复用。
+**边界**：不产 HTML、不自动发布，也不把本轮草稿授权当作正文授权。遵守现有 OpenSpec 门禁和逐段审阅约定；资料整理可按项目要求委派，主 agent 负责论文理解与写作。提取的正文、元数据与分析文本持久化到 WeKnora `研究素材`，临时工作区置于 `/tmp/doc-intake-arxiv/<slug>/`。
 
 ---
 
 ## 执行规则
 
-1. **必须创建 todo**：读本文后，立即创建阶段 todo 清单。todo note 必须记录论文标题、slug、原始 URL/PDF/arXiv ID、目标 HTML、raw 目录和当前执行模式（direct/assisted/deep）。
+1. **必须创建 todo**：读本文后，立即创建阶段 todo 清单。todo note 必须记录论文标题、slug、原始 URL/PDF/arXiv ID、目标 HTML、临时工作区 `/tmp/doc-intake-arxiv/<slug>/` 和当前执行模式（direct/assisted/deep）。
 2. 必须按 Phase 顺序推进；不得把中间结果当作完成态停下。
 3. Phase 1–3 的产物只用于后续分析和写作，默认不作为最终交付。
 4. **门禁顺序**：full 模式必须在 Phase 4 创建 change、在 `design.md` 中规划文章并取得用户确认，之后才能进入 Phase 5。`draft` / `collect` 在 Phase 1/3 结束。
@@ -495,7 +496,8 @@ paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 
 | 已有脚本 | 职责 | 是否可写最终产物 |
 |---|---|---|
-| `~/.agents/skills/doc-intake/scripts/doc_intake.py` | 统一提取入口：arXiv 资产/正文、本地文档路由、裁图、表格渲染、图片转换 | 否，只写 `raw/<slug>/` |
+| `~/.agents/skills/doc-intake/scripts/doc_intake.py` | 全局统一素材提取入口：`extract` / `arxiv` / `arxiv-tmp`（临时提取到 `/tmp/doc-intake-arxiv/<slug>/`，WebP 输出到 `media/images/<slug>/`）/ `crop-figures` / `render-table` / `convert-figures` | `arxiv-tmp` 只写 `/tmp`；配图直接写入 `media/images/<slug>/` |
+| `scripts/knowledge/ingest_raw.py`（ProjFlow 工具） | 将临时工作区中的合规 Markdown、分析笔记与 arXiv `source.tar` 链接同步到 WeKnora `研究素材` | 写 WeKnora |
 | `scripts/check-sub-id.py` | sub_id 冲突检查与建议 | 否 |
 | `scripts/cross-link.py` | `.sources` 与正文交叉回链 | 只改链接，不改正文语义 |
 | `node build.js` / `npm test` / `node lib/lint-html.js` | 构建、测试、标签配对检查 | 否 |
@@ -503,6 +505,12 @@ paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 **脚本不得**：判断论文贡献、替 agent 选择文章结构、自动生成或拼接正文、自动确认 OpenSpec、自动提交 Git、在没有显式参数时覆盖或删除用户文件。
 
 **环境**：Python 用 `~/.venv/bin/python`；底层文档提取全部收口到 `~/.agents/skills/doc-intake/`（全局管理层），本 skill 不再维护私有解析脚本。
+
+### WeKnora 统一知识库工作区
+
+1. **Phase 1 前置查库**：下载论文原文前，先确认本机 WeKnora `研究素材`（或 `论文库`）是否已有该 `slug` 的 `sources/<slug>.md` 与 `meta.md`，避免重复抓取与解析。
+2. **分工存储**：论文源码包、提取正文、图片原件与 analysis lane 暂存在 `/tmp/doc-intake-arxiv/<slug>/`（`doc_intake.py arxiv` / `arxiv-tmp`），完成后将正文、元数据、`analysis/*.md` 与 `synthesis.md` 归档至 WeKnora `研究素材`；最终 WebP 配图（及 ≤ 15 MB 随文参考 PDF）直接写入 `media/images/<slug>/` 与 `media/pdf/`，草稿与 HTML 共用同一路径。
+3. **跨仓按需重提源码**：查看 `.tex` 源码、公式或重编表格时，执行 `~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv-tmp --slug <slug> --from-weknora`（解压到 `/tmp/doc-intake-arxiv/<slug>/`）。
 
 ---
 
@@ -535,10 +543,10 @@ paper_code: "未开源（截至 2026.06 未找到官方仓库）"
 
 ```bash
 # 方案 1：文档提取（doc-intake 自动路由：云端凭证 → MinerU v4/PaddleOCR 云端链；无凭证 → MinerU 4.x 本地 flash）
-~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py extract <pdf> -o raw/<slug>/sources/
+~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py extract <pdf> -o /tmp/doc-intake-arxiv/<slug>/sources/
 
 # 方案 2：纯文本兜底
-pdftotext -layout <pdf> raw/<slug>/sources/<slug>.md
+pdftotext -layout <pdf> /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 ```
 
 MinerU 报 `quality_tier_unavailable` 时属于用户选择点：本地高质量档需要下载模型（`mineru-models-download`，数 GB）或配置 mineru.net API key 走 `--remote`（需用户同意上传）；否则先用 `--tier flash` 本地文本档。
@@ -549,7 +557,7 @@ MinerU 报 `quality_tier_unavailable` 时属于用户选择点：本地高质量
 
 ### 审校发现大量缺口
 
-回到 `raw/<slug>/sources/` 与相应 analysis lane 补齐缺口；缺口集中在某一维度且工作量较大时，才按需委派一个补充 lane。
+回到 `/tmp/doc-intake-arxiv/<slug>/sources/`（或 WeKnora `研究素材`）与相应 analysis lane 补齐缺口；缺口集中在某一维度且工作量较大时，才按需委派一个补充 lane。
 
 ### change 规划长时间未确认
 

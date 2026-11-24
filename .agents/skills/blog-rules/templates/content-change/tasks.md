@@ -8,7 +8,7 @@
 
 ## 1. 计划与素材
 
-- [ ] 1.1 素材就位：论文解读确认 `raw/<slug>/` 下原文与分析文件完整（缺则按 read-article Phase 1 补提取）；教程核对官方文档、版本、适用条件与计划使用的媒体来源
+- [ ] 1.1 素材就位：论文解读确认 WeKnora `研究素材`（或 `/tmp/doc-intake-arxiv/<slug>/` 临时工作区）下原文与分析文件完整（缺则按 read-article Phase 1 补提取）；教程核对官方文档、版本、适用条件与计划使用的媒体来源
 - [ ] 1.2 文章位置：确认单篇或系列、slug、分类与适用的 Hub；需要 sub_id 时运行 `~/.venv/bin/python3 scripts/check-sub-id.py --category <分类关键词> --suggest`，确认无冲突
 - [ ] 1.3 **审批门禁**：取得用户对 `design.md`「文章内容大纲」的确认（未确认不得进入第 2 组）
 
