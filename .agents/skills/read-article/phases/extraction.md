@@ -18,7 +18,7 @@ WORK_DIR="/tmp/doc-intake-arxiv/${SLUG}"
 mkdir -p "${WORK_DIR}"/{sources,figures,images}
 ```
 
-运行前先查询本机 WeKnora `研究素材`（或 `论文库`）及 `/tmp/doc-intake-arxiv/<slug>/` 是否已有内容；若需要保护已有同名目录，选用更具体的论文专属 slug。
+运行前先用全局 `weknora` skill（`python3 ~/.agents/skills/weknora/scripts/weknora.py search "<关键词>" --kb 研究素材` / `论文库`）及检查 `/tmp/doc-intake-arxiv/<slug>/` 是否已有内容；若需要保护已有同名目录，选用更具体的论文专属 slug。
 
 ## 1.2 提取命令与降级链
 
@@ -79,6 +79,6 @@ find "${WORK_DIR}/sources/" -name "*_artifacts" -type d -prune -exec rm -rf {} +
 2. **必写本地日志与元数据**：
    - `extraction-log.md`（仅保存在 `/tmp/doc-intake-arxiv/<slug>/` 本地排查用，**不写入** WeKnora）：记录 deepxiv / source tar（含 `.tex` 与原图数）/ HTML / PDF / 遗漏图的尝试结果与回源指针；
    - `meta.md`：标题、作者、单位、摘要、发表时间、分类、代码仓 URL、素材索引表，以及 `https://arxiv.org/e-print/<arxiv-id>` 下载链接。
-3. **WeKnora 持久化与按需重提**：将 `meta.md`、`sources/<slug>.md`（以及 `collect` 模式的 `paper-brief.md`）归档至本机 WeKnora `研究素材`（`extraction-log.md` 与 `todo.md` 均不入库）；非 arXiv 超过 15 MB 的参考 PDF 入 WeKnora（> 50 MB 存外置盘 `WeKnora/inbox/`），≤ 15 MB 随文发布 PDF 放 `media/pdf/`。日后查看 `.tex` 源码时执行：
+3. **WeKnora 持久化与按需重提**：用全局 `~/.agents/skills/weknora/scripts/weknora.py ingest-raw` 将 `meta.md`、`sources/<slug>.md`（以及 `collect` 模式的 `paper-brief.md`）归档至本机 WeKnora `研究素材`（`extraction-log.md` 与 `todo.md` 均不入库）；非 arXiv 超过 15 MB 的参考 PDF 用 `weknora.py ingest-paper --kb 研究素材 --pdf ... --apply` 入库（> 50 MB 存外置盘 `WeKnora/inbox/`），≤ 15 MB 随文发布 PDF 放 `media/pdf/`。日后查看 `.tex` 源码时执行：
    `~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py arxiv-tmp <arxiv-id> --slug <slug> --from-weknora`。
 4. **官方代码仓**（仅在需要代码解读时）：默认浅克隆主分支到 `/tmp/<repo>`，只有用户明确要求保留到本地代码区时才存入 `~/code`。

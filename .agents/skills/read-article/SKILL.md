@@ -139,7 +139,7 @@ metadata:
 | 脚本/工具 | 职责 | 边界 |
 |---|---|---|
 | `~/.agents/skills/doc-intake/scripts/doc_intake.py` | 统一提取 `extract`/`arxiv`/`arxiv-tmp`/`crop-figures`/`render-table`/`convert-figures` | 未显式传 `--media-dir` 时只写 `/tmp/doc-intake-arxiv/<slug>/` |
-| `scripts/knowledge/ingest_raw.py` | 归档 `meta.md`、`sources/<slug>.md`、`paper-brief.md` 与 `source.tar` 链接 | 写入本机 WeKnora `研究素材` |
+| `~/.agents/skills/weknora/scripts/weknora.py ingest-raw` | 归档 `meta.md`、`sources/<slug>.md`、`paper-brief.md` 与 `source.tar` 链接 | 写入本机 WeKnora `研究素材` |
 | `scripts/check-sub-id.py` / `scripts/cross-link.py` | `sub_id` 冲突检查与站内交叉回链 | 不改动正文语义 |
 | `node lib/lint-html.js` / `node build.js` / `npm test` | 语法配对、元素统计、站点构建与测试 | 单页写完即检 |
 
