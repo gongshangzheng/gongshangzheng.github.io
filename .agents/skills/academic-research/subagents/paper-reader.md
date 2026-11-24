@@ -27,7 +27,7 @@ trigger: academic-research Stage 2 多 subagent 并行深读论文
    - **候选配图清单**：列出 `/tmp/doc-intake-arxiv/<slug>/images/` 中有价值的架构/pipeline/结果图文件名、`caption` 语义说明及推荐用途（留在 `/tmp`，不拷进 `media/`）。
    - **引文回流线索**：标注被本文重点依赖或高频共引、值得补充进论文池的前置论文。
    - **`core-survey` 额外段落**：研究边界、原综述采用的 Taxonomy、数据集/指标全貌、代表方法对比要点与 5–10 条可直接引用的关键论断。
-4. **归档 WeKnora**：将 `meta.md`、`sources/<slug>.md`、`extraction-log.md` 与 `paper-brief.md`（含 `https://arxiv.org/e-print/<id>` 链接）归档至本机 WeKnora `研究素材`。
+4. **归档 WeKnora**：将 `meta.md`、`sources/<slug>.md` 与 `paper-brief.md`（含 `https://arxiv.org/e-print/<id>` 链接）归档至本机 WeKnora `研究素材`（`extraction-log.md` 仅留本地 `/tmp` 排查，不入库）。
 
 ## 返回给主 agent 的摘要
 
