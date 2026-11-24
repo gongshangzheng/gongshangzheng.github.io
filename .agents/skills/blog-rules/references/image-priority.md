@@ -9,7 +9,7 @@
 
 | 优先级 | 来源 | 说明 |
 |---|---|---|
-| 1（首选） | 用户截图 / 笔记附图 | 用户已在会话、草稿 `drafts/assets/` 或本地目录中提供的图 |
+| 1（首选） | 用户截图 / 笔记附图 | 用户已在会话、`media/images/<slug>/` 或本地目录中提供的图 |
 | 2 | 论文官方原始图 | 通过全局 `~/.agents/skills/doc-intake/` 提取 arXiv source tarball 原图（`doc_intake.py arxiv <id> --slug <slug> --assets-only`）、arXiv HTML 原图或论文官方项目页图 |
 | 3 | 官方代码仓库配图 | 项目 GitHub README / `docs/` / `assets/` / `figures/` 中的官方架构图、效果对比图（必须下载到本地，禁止 hotlink） |
 | 4 | PDF 高清 bbox 裁图 | `doc_intake.py crop-figures`：读取 `mineru-layout` 坐标并用 PyMuPDF 在源 PDF 上按 300–400 DPI 裁剪渲染（含矢量图）；仅在拿不到源包原图时使用 |

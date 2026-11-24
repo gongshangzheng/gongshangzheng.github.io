@@ -59,17 +59,19 @@ src/pages/<slug>.html  (已发布，build 部署到 gh-pages)
 
 ## 资产文件夹
 
-草稿用到的图片等资产放 `drafts/assets/<slug>/`（每个草稿一个子目录，git 跟踪）：
+草稿引用的图片与小型 PDF 与已发布页面 `src/pages/` 共用同一套 `media/` 目录：
 
 ```
-drafts/
-├── model-training.md
-├── assets/model-training/initialization.png
+media/
+├── images/<slug>/<file>.webp   # 图片统一入口（WebP 格式）
+└── pdf/<file>.pdf              # 可随文发布的小型参考 PDF（≤ 15 MB）
 ```
 
-- 草稿正文用相对路径引用：.md 用 `![描述](assets/<slug>/<file>.png)`；.org 用 `[[file:assets/<slug>/<file>.png]]`。
-- 草稿发布（交接给 html-blog）时，资产移到 `media/images/<slug>/` 并转 webp，HTML 用 `<div class="photo">` 包裹。
-- 大图建议先压缩再放（参考全局 doc-intake 的 `doc_intake.py convert-figures`）。
+- **图片路径**：草稿根目录（`drafts/<slug>.org`）用 `[[file:../media/images/<slug>/<file>.webp]]`（`.md` 用 `![描述](../media/images/<slug>/<file>.webp)`）；专题子目录（`drafts/<topic>/<slug>.org`）多加一层 `../`（`[[file:../../media/images/<slug>/<file>.webp]]`）。
+- **构建与清理隔离**：`build.js` 仅把 `src/pages/` 实际引用的媒体打包进 `public/media/`（草稿独有资产不会提前泄露到线上）；`media-cleanup` 同时扫描 `drafts/`，草稿引用的 `media/` 文件不会被误删。发布交接给 `html-blog` 时无需二次拷贝。
+- **大型 PDF 与研究素材**：超过 15 MB 的参考 PDF（如教程幻灯片、整本书籍）与论文提取正文、分析笔记统一存入本机 **WeKnora `研究素材`**；临时解压与提取文件放在 `/tmp/doc-intake-arxiv/<slug>/`。
+- **历史兼容**：既有 `drafts/assets/<slug>/` 保持只读兼容；新草稿图片一律放入 `media/images/<slug>/`。
+- **大图压缩**：放进 `media/images/<slug>/` 前先压缩转 WebP（参考全局 doc-intake 的 `doc_intake.py convert-figures`）。
 
 ## 模板
 
@@ -290,22 +292,17 @@ git log -1 --format=%ci src/pages/<slug>.html  # 文章最近改动时间
 详细流程见 `subagents/paper-note.md`。一句话总结：
 
 ```bash
-# 1. 提取论文（deepxiv 正文 + doc-intake 源码/原图）
+# 1. 提取论文（deepxiv 正文 → /tmp/doc-intake-arxiv/<slug>/ 与 WeKnora 研究素材；WebP 原图直接落盘 media/images/<slug>/）
 cd ~/gongshangzheng.github.io
-deepxiv paper <arxiv-id> --raw > raw/<slug>/sources/<slug>.md
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
-  arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only
+  arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io
 
-# 2. 复制图片到草稿 assets
-mkdir -p drafts/assets/<slug>
-cp media/images/<slug>/*.webp drafts/assets/<slug>/
-
-# 3. 新建草稿（paper-note 模板）
+# 2. 新建草稿（paper-note 模板，文中直接链接 ../media/images/<slug>/*.webp）
 ~/.venv/bin/python3 .agents/skills/blog-drafts/scripts/draft.py new <slug> \
   --title "<标题>" --type paper-reading --template paper-note --format md \
   --source "https://arxiv.org/abs/<id>" --tags "<tag1,tag2,tag3>"
 
-# 4. 读 raw/<slug>/sources/<slug>.md，填写草稿各节（主 agent 按快读模板填充）
+# 3. 读 /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md 或 WeKnora 研究素材中的论文正文，填写草稿各节（主 agent 按快读模板填充）
 ```
 
 与 `read-article`（`draft` 模式 vs `full` 模式）的区别：
@@ -315,7 +312,7 @@ cp media/images/<slug>/*.webp drafts/assets/<slug>/
 | 目标 | 快速记轻量要点 | 按 `paper-reading-deep.org` 分段共写深读草稿 | 发布深度解读 HTML |
 | subagents | 无（单次） | 主 agent 直读，按需委派 | direct 默认 0；复杂论文按需启 analysis lane |
 | 产出 | `drafts/<slug>.md` / `.org` | `drafts/<slug>.org`（六部分深读） | `src/pages/<slug>.html` |
-| 图片 | `drafts/assets/<slug>/` | `drafts/assets/<slug>/` | `media/images/<slug>/` |
+| 图片 | `media/images/<slug>/` | `media/images/<slug>/` | `media/images/<slug>/` |
 | 后续 | 可升级为深读草稿或 HTML | 经 OpenSpec 大纲确认后交 `html-blog` | — |
 
 ## 强制要求

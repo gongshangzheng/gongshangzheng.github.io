@@ -39,6 +39,11 @@ description: |
 | 博客内容类 OpenSpec 门禁（草稿准备、实质草稿与正式大纲审批） | 库内 | `.agents/skills/openspec-{explore,propose,apply-change,update-change,archive-change,sync-specs}/` |
 | 博客基础规范、内容生产管线、站点开发与媒体清理 | 库内 | 本仓库 `.agents/skills/` 其余 17 个博客专属 skill |
 
+## 统一资产与知识归属边界
+
+- **页面与草稿共用 `media/`**：`src/pages/` 与 `drafts/` 引用的 WebP 图片及可随文发布的小型 PDF（≤ 15 MB）统一存放在 `media/images/<slug>/` 与 `media/pdf/`。`build.js` 仅把 `src/pages/` 实际引用的媒体打包进 `public/media/`，`media-cleanup` 同时识别 `drafts/` 引用。
+- **研究文本与大型参考文档入 WeKnora**：论文正文提取、分析笔记、`meta.md` 及 > 15 MB 参考 PDF 统一归档至本机 **WeKnora `研究素材`**；临时提取与源码包按需在 `/tmp/doc-intake-arxiv/<slug>/` 处理（`doc_intake.py arxiv` / `arxiv-tmp`）。
+
 ## skill 路径口径
 
 引用其他 skill 时，路径 MUST 指到该 skill **实际所在的那棵树**（判据 = 它的 `SKILL.md` 在哪）：

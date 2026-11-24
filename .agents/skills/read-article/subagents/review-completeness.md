@@ -20,8 +20,8 @@ trigger: read-article Phase 6 完整性维度按需委派
 
 - 论文标题：<title>
 - Slug：<slug>
-- 原始全文：~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.md
-- 综合分析：~/gongshangzheng.github.io/raw/<slug>/synthesis.md
+- 原始全文：`/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（或 WeKnora `研究素材`）
+- 综合分析：`/tmp/doc-intake-arxiv/<slug>/synthesis.md`
 - HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 
 ## 检查维度
@@ -131,5 +131,5 @@ A / B / C / D + 理由
 ## 强制要求
 
 - 检查 ~/gongshangzheng.github.io/src/pages/<slug>.html（HTML 文件）
-- 对照 ~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.md 原文
+- 对照 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（或 WeKnora `研究素材`）原文
 - 每个缺口必须给出具体的补充内容，不是泛泛建议

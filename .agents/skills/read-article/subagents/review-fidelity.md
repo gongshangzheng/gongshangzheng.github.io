@@ -20,7 +20,7 @@ trigger: read-article Phase 6 保真度维度按需委派
 
 - 论文标题：<title>
 - Slug：<slug>
-- 原始全文：~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.md
+- 原始全文：`/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（或 WeKnora `研究素材`）
 - HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 
 ## 检查维度
@@ -80,6 +80,6 @@ trigger: read-article Phase 6 保真度维度按需委派
 
 ## 强制要求
 
-- 必须从 ~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.md 原文核对数值和公式
+- 必须从 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（或 WeKnora `研究素材`）原文核对数值和公式
 - 每个 ⚠️/❌ 项必须给出原文出处（行号或章节）
 - 不限制输出长度

@@ -17,8 +17,8 @@ description: Phase 5 HTML 撰写按需参考。配合 read-article/SKILL.md 使�
 
 1. change 的已确认 Design——章节结构、范围、图表与取舍。
 2. Design 链接的完整原始草稿——用户的思考、解释、例子与推导；每章对照其对应草稿小节展开。
-3. `raw/<slug>/sources/`——事实与公式的最终核验依据。
-4. `raw/<slug>/analysis/`——事实存储层；`raw/<slug>/synthesis.md` 仅作导航。
+3. `/tmp/doc-intake-arxiv/<slug>/sources/`（及 WeKnora `研究素材` 归档）——事实与公式的最终核验依据。
+4. `/tmp/doc-intake-arxiv/<slug>/analysis/`（及 WeKnora `研究素材` 归档）——事实存储层；`synthesis.md` 仅作导航。
 
 写作前核对当前草稿与已确认 Design，完成后同时核对两者的覆盖。执行 `blog-rules/references/openspec-gate.md` 的「草稿贯穿规划、写作与审校」，不能仅凭大纲抛开草稿写作。
 
@@ -261,16 +261,14 @@ hero_tagline: "<核心贡献一句话>"
 
 ### 配图三步流程
 
-1. **Phase 1 已收集的图片**：从 `raw/<slug>/images/<slug>/` 选取
+1. **Phase 1 已转换的图片**：从 `media/images/<slug>/` 选取（Phase 1 已直接输出 `.webp` 到此处）
 2. **按 change 大纲的配图计划放置**：每张图紧跟相关段落
 3. **补充代码绘制**：用 mermaid / jsxgraph 绘制架构图/流程图
 
-### 图片处理
+### 检查最终图片目录
 
 ```bash
-# 复制最终图片到博客 assets
-mkdir -p ~/gongshangzheng.github.io/media/images/<slug>/
-cp ~/gongshangzheng.github.io/raw/<slug>/images/<slug>/* ~/gongshangzheng.github.io/media/images/<slug>/
+ls -lh ~/gongshangzheng.github.io/media/images/<slug>/
 ```
 
 ### 图片 HTML 格式

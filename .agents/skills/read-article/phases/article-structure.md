@@ -34,7 +34,7 @@ Phase 4 的任务是：素材与分析完成后创建 OpenSpec change，在 `des
 
 ### 第一步：通读素材，列出关键点
 
-读 `raw/<slug>/synthesis.md`（导航索引）+ 已启用的 analysis lane + 原文，列出：
+读 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（或 WeKnora `研究素材` 对应条目）+ 已启用的 analysis lane + 原文，列出：
 
 - **核心贡献**：论文最想让人记住的 1-2 个点
 - **关键公式**：必须出现在文章中的核心数学表达（3-5 个）

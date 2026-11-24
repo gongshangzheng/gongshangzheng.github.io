@@ -8,8 +8,8 @@ trigger: read-article Phase 2 术语 lane（按需）；也被 historical-narrat
 
 > **lane 定位（read-article Phase 2 按需分析）**
 > - **默认不启动**：术语密集、符号较多或公式容易混淆时启用。
-> - 输入：`raw/<slug>/sources/` + 已产出的 analysis lane
-> - 输出：`raw/<slug>/analysis/terminology.md`（旧路径 `raw/<slug>/subagents/terminology.md` 兼容读取）
+> - 输入：`/tmp/doc-intake-arxiv/<slug>/sources/` + 已产出的 analysis lane（或 WeKnora `研究素材`）
+> - 输出：`/tmp/doc-intake-arxiv/<slug>/analysis/terminology.md`（完成后归档至 WeKnora `研究素材`）
 > - 输出格式：**事实 + 来源指针 + 不确定性**；术语/符号必须能回源到首次出现的章节
 > - 禁止：创建或修改 OpenSpec change、修改 `src/pages/`、写最终 HTML、绕过用户确认
 > - 说明：旧编号中的「Phase 5a」表示它曾经是写作 subagent；现在它是 Phase 2 的按需 analysis lane，术语表可直接被主 agent 写进正文
@@ -21,8 +21,8 @@ trigger: read-article Phase 2 术语 lane（按需）；也被 historical-narrat
 ## 输入
 
 - 论文标题：<title>
-- 原始全文：见 ~/gongshangzheng.github.io/raw/<slug>/sources/
-- 综合材料：见 ~/gongshangzheng.github.io/raw/<slug>/synthesis.md
+- 原始全文：见 `/tmp/doc-intake-arxiv/<slug>/sources/`（或 WeKnora `研究素材`）
+- 综合材料：见 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`
 
 ## 分析维度
 

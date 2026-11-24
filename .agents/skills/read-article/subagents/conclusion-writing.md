@@ -18,11 +18,11 @@ trigger: read-article Phase 5 结语写作检查清单（默认不派 lane）；
 ## 输入
 
 - 论文标题：<title>
-- 综合材料：见 ~/gongshangzheng.github.io/raw/<slug>/synthesis.md
+- 综合材料：见 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`（或 WeKnora `研究素材`）
 - 已确认大纲：见 change `openspec/changes/<change>/design.md`「文章内容大纲」
 - 规划决策：见 ~/gongshangzheng.github.io/OpenSpec change 的 `design.md`「文章内容大纲」
-- 方法素材：见 ~/gongshangzheng.github.io/raw/<slug>/analysis/methodology.md
-- 实验素材：见 ~/gongshangzheng.github.io/raw/<slug>/analysis/experiment.md
+- 方法素材：见 `/tmp/doc-intake-arxiv/<slug>/analysis/methodology.md`
+- 实验素材：见 `/tmp/doc-intake-arxiv/<slug>/analysis/experiment.md`
 
 ## 写作要求
 

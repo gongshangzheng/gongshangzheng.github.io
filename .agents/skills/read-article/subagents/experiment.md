@@ -8,8 +8,8 @@ trigger: read-article Phase 2 实验 lane（按需）
 
 > **lane 定位（read-article Phase 2 按需分析）**
 > - **默认不启动**：实验表格多、数字密集、或需要核对结果与超参数时启用。
-> - 输入：`raw/<slug>/sources/<slug>.md` + `raw/<slug>/sources/<slug>.json`
-> - 输出：`raw/<slug>/analysis/experiment.md`（旧路径 `raw/<slug>/subagents/treasure.md` 的事实可按本节归入）
+> - 输入：`/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md` + `/tmp/doc-intake-arxiv/<slug>/sources/<slug>-layout.json`（或 WeKnora `研究素材` 条目）
+> - 输出：`/tmp/doc-intake-arxiv/<slug>/analysis/experiment.md`（完成后归档至 WeKnora `研究素材`）
 > - 输出格式：**事实 + 来源指针 + 不确定性**；每个数值必须能回源（章节标题 / Table·Fig 编号 / `file:line`）
 > - 禁止：创建或修改 OpenSpec change、修改 `src/pages/`、写最终 HTML、编造数值
 > - 与 `treasure.md` 的关系：`treasure.md` 是旧编号下的同类 lane（Phase 2c 宝藏挖掘），本文件是它的重组版本，覆盖实验、超参、计算成本、失败案例与表格提取

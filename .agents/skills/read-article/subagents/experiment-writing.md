@@ -8,7 +8,7 @@ trigger: read-article Phase 5 实验写作检查清单（默认不派 lane）
 
 > **定位（read-article Phase 5 按需参考）**
 > - read-article 的 HTML **默认由主 agent 直接撰写**，不启动写作 subagent。本文件作为主 agent 的写作检查清单使用。
-> - 实验事实优先从 `raw/<slug>/analysis/experiment.md` 取；没有该 lane 时直接读原文。
+> - 实验事实优先从 `/tmp/doc-intake-arxiv/<slug>/analysis/experiment.md`（或 WeKnora `研究素材`）取；没有该 lane 时直接读原文。
 > - 仅当确实需要先生成一段 Markdown 中间稿时才派 lane；合并方式见 `phases/html-writing.md` §8。
 
 ## 任务
@@ -18,9 +18,9 @@ trigger: read-article Phase 5 实验写作检查清单（默认不派 lane）
 ## 输入
 
 - 论文标题：<title>
-- 原始全文：见 ~/gongshangzheng.github.io/raw/<slug>/sources/
-- 综合材料：见 ~/gongshangzheng.github.io/raw/<slug>/synthesis.md
-- 术语表：见 ~/gongshangzheng.github.io/raw/<slug>/analysis/terminology.md（旧路径 subagents/terminology.md 兼容）
+- 原始全文：见 `/tmp/doc-intake-arxiv/<slug>/sources/`（或 WeKnora `研究素材`）
+- 综合材料：见 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`
+- 术语表：见 `/tmp/doc-intake-arxiv/<slug>/analysis/terminology.md`
 
 ## 写作要求
 

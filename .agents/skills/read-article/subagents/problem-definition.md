@@ -18,9 +18,9 @@ trigger: read-article Phase 5 问题定义写作检查清单（默认不派 lane
 ## 输入
 
 - 论文标题：<title>
-- 原始全文：见 ~/gongshangzheng.github.io/raw/<slug>/sources/
-- 综合材料：见 ~/gongshangzheng.github.io/raw/<slug>/synthesis.md
-- 术语表：见 ~/gongshangzheng.github.io/raw/<slug>/analysis/terminology.md（旧路径 subagents/terminology.md 兼容）
+- 原始全文：见 `/tmp/doc-intake-arxiv/<slug>/sources/`（或 WeKnora `研究素材`）
+- 综合材料：见 `/tmp/doc-intake-arxiv/<slug>/synthesis.md`
+- 术语表：见 `/tmp/doc-intake-arxiv/<slug>/analysis/terminology.md`
 
 ## 分析维度
 

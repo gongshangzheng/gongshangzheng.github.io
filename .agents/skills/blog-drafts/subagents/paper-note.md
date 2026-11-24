@@ -26,27 +26,21 @@ trigger: 用户明确要求快速读/快读/简记 / blog-drafts paper-note 流�
 
 ```bash
 cd ~/gongshangzheng.github.io
-deepxiv paper <arxiv-id> --raw > raw/<slug>/sources/<slug>.md
+mkdir -p /tmp/doc-intake-arxiv/<slug>/sources
+deepxiv paper <arxiv-id> --raw > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
   arxiv <arxiv-id> --slug <slug> --root ~/gongshangzheng.github.io --assets-only
 ```
 
 脚本输出：
-- `raw/<slug>/sources/<slug>.md`：TeX 拼接正文
-- `raw/<slug>/figures/<slug>/`：原始图片
-- `media/images/<slug>/`：WebP 图片（供草稿 assets 引用）
-- `raw/<slug>/extraction-log.md`：提取日志
-
-如果图片需要放进草稿 assets（草稿发布前），复制到 `drafts/assets/<slug>/`：
-
-```bash
-mkdir -p drafts/assets/<slug>
-cp media/images/<slug>/*.webp drafts/assets/<slug>/
-```
+- `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`：paper 正文 Markdown
+- `/tmp/doc-intake-arxiv/<slug>/figures/`：原始图片
+- `media/images/<slug>/`：WebP 图片（供草稿与后续发布共用）
+- `/tmp/doc-intake-arxiv/<slug>/extraction-log.md`：提取日志
 
 ### Step 2：阅读论文正文
 
-读 `raw/<slug>/sources/<slug>.md`，重点提取：
+读 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（或 WeKnora `研究素材` 中已归档条目），重点提取：
 
 | 字段 | 来源章节 |
 |------|---------|
@@ -90,12 +84,9 @@ cp media/images/<slug>/*.webp drafts/assets/<slug>/
 ~/.venv/bin/python3 .agents/skills/blog-drafts/scripts/draft.py set <slug> status=outlining progress=30
 ```
 
-### Step 5：同步图片（可选）
+### Step 5：引用图片并归档文本（可选）
 
-如果希望草稿里的图片可预览，把 WebP 图片复制进 `drafts/assets/<slug>/`，
-草稿正文用相对路径 `![描述](assets/<slug>/<file>.webp)` 引用。
-
-**不需要** 把图片放进 `media/images/`（那是发布时的目标目录）。
+草稿正文直接通过相对路径引用 `media/images/<slug>/<file>.webp`（例如根目录草稿 `drafts/<slug>.md` 使用 `![描述](../media/images/<slug>/<file>.webp)`），并将 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md` 等文本素材按需归档到 WeKnora `研究素材`。
 
 ---
 
@@ -115,7 +106,7 @@ cp media/images/<slug>/*.webp drafts/assets/<slug>/
 
 ## 强制要求
 
-- 只修改 `drafts/` 和 `raw/`，不修改 `src/pages/` 或 `media/`（发布时才移过去）
+- 草稿写入 `drafts/`，配图放入 `media/images/<slug>/`，临时原文保存在 `/tmp/doc-intake-arxiv/<slug>/`，不写入 `src/pages/`
 - 草稿正文写自己的理解，不要复制粘贴原文大段落
 - 图片最多 2 张（选最能说明问题的）
 - 不需要完整覆盖所有细节，以后精读时再补

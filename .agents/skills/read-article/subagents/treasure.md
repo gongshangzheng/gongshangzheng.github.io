@@ -9,7 +9,7 @@ trigger: read-article Phase 2 实验 lane（旧模板）
 > **lane 定位**
 > - 本文件是旧编号下的 Phase 2c lane。新流程已把它重组为 `subagents/experiment.md`（实验、超参、计算成本、失败案例与表格提取）。
 > - **新任务请优先读 `subagents/experiment.md`**；本文件保留是为了兼容 `~/gongshangzheng.github.io/.agents/skills/blog-rules/templates/content-change/design.md` 等既有引用。
-> - 若启用本 lane，输出统一写入 `raw/<slug>/analysis/experiment.md`（事实按实验/超参/计算成本/失败案例归入）；不再单独产出 `analysis/treasure.md`。
+> - 若启用本 lane，输出统一写入 `/tmp/doc-intake-arxiv/<slug>/analysis/experiment.md`（事实按实验/超参/计算成本/失败案例归入），完成后归档至 WeKnora `研究素材`。
 > - 也不得创建/修改 OpenSpec change，不得写 `src/pages/` 或最终 HTML。
 
 ## 任务
@@ -39,8 +39,8 @@ trigger: read-article Phase 2 实验 lane（旧模板）
 ## 输入
 
 - 论文标题：<title>
-- 全文内容：见 ~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.md
-- 结构化数据：见 ~/gongshangzheng.github.io/raw/<slug>/sources/<slug>.json
+- 全文内容：见 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（或 WeKnora `研究素材`）
+- 结构化数据：见 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>-layout.json`
 
 ## 挖掘维度
 
