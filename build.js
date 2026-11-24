@@ -21,7 +21,7 @@ const {
 } = require('./lib/media-images');
 const { ensureArticleSlugs, getArticleSlug } = require('./lib/article-slugs');
 const { ensureTaxonomyRegistry } = require('./lib/taxonomy');
-const { buildArticles, buildPostsPage, buildTaxonomyPages, buildCategoryTreeData, buildSearch, buildIndex, buildRss } = require('./lib/generator');
+const { buildArticles, buildPostsPage, buildTaxonomyPages, buildCategoryTreeData, buildKnowledgePage, buildSearch, buildIndex, buildRss } = require('./lib/generator');
 const {
   exportPostGraphIndex,
   loadPostGraphDb,
@@ -557,6 +557,24 @@ async function build() {
     taxonomyStats = { ...builtTaxonomy, built: builtTaxonomy.total, reused: 0 };
   }
 
+  let knowledgeStats;
+  const knowledgeManifestPath = path.join(PATHS.root, 'data', 'knowledge-manifest.json');
+  const knowledgeScopePath = path.join(PATHS.root, 'knowledge-scope.json');
+  const knowledgeManifestRaw = fs.existsSync(knowledgeManifestPath) ? fs.readFileSync(knowledgeManifestPath, 'utf8') : '';
+  const knowledgeScopeRaw = fs.existsSync(knowledgeScopePath) ? fs.readFileSync(knowledgeScopePath, 'utf8') : '';
+  const knowledgeHash = sha1(['knowledge', globals.combined, knowledgeManifestRaw, knowledgeScopeRaw].join('|'));
+  const knowledgeOut = path.join(PATHS.public, 'knowledge', 'index.html');
+  if (!BUILD_FORCE && !firstBuild && cache.getGlobal('knowledgeHash') === knowledgeHash && fs.existsSync(knowledgeOut)) {
+    const prevCount = cache.getGlobal('knowledgeCount') || 0;
+    writtenPaths.add('knowledge/index.html');
+    knowledgeStats = { built: 0, reused: 1, total: prevCount };
+  } else {
+    const builtKnowledge = buildKnowledgePage(PATHS, buildContext);
+    cache.setGlobal('knowledgeHash', knowledgeHash);
+    cache.setGlobal('knowledgeCount', builtKnowledge.total);
+    knowledgeStats = { built: 1, reused: 0, total: builtKnowledge.total };
+  }
+
   let searchStats;
   const searchHash = sha1(['search', derivedBaseHash].join('|'));
   const searchOut = path.join(PATHS.public, 'search-index.json');
@@ -632,6 +650,7 @@ async function build() {
   logSummary('articles', { built: articleStats.built, reused: articleStats.reused, total: articleStats.total });
   logSummary('posts listing', postsPageStats);
   logSummary('taxonomy', { built: taxonomyStats.built, reused: taxonomyStats.reused, total: taxonomyStats.total });
+  logSummary('knowledge', knowledgeStats);
   logSummary('search index', searchStats);
   logSummary('post graph', { built: postGraphUpdate.stats.updated, reused: postGraphUpdate.stats.reused, removed: postGraphUpdate.stats.removed, total: postGraphUpdate.stats.total });
   logSummary('post index', indexStats);
