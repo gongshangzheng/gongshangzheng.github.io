@@ -233,7 +233,7 @@ HTML 文件：~/gongshangzheng.github.io/src/pages/<slug>.html
 | `.pptx` 编辑/创建 | `pptx` |
 | 生成或发布博客 HTML | **`html-blog`**（最终页面生成、模板、组件、frontmatter、图片/课件页引用、构建与发布的唯一入口） |
 | 需要精确结构图、信号流图或步骤动画 | 全局 `~/.agents/skills/report-figures/SKILL.md`（静态架构与流程图也可直接用 Mermaid，数学曲线优先 JSXGraph） |
-| 需要系统性学术综述 | `academic-research` |
+| 查学术文献或制作综述 | 全局 `academic-research` 负责检索；需要写综述博客时用项目 `academic-survey` |
 
 ## 大文件与超时处理
 

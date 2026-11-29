@@ -4,7 +4,7 @@ description: |
   博客分类与排序体系的唯一事实来源（Single Source of Truth）。
   统一管理：基于 aliases 中 `categories/` 路径的任意深度分类体系、翻译注册表 data/category-names.json、
   搜索别名（aliases）、taxonomy 索引页替换、Hub 页别名、sub_id 同级排序规则，以及 sortable-list/post-graph 短代码。
-  所有需要填写或校验分类、aliases、sub_id 的 skill（html-blog、read-article、academic-research 等）必须读取本 skill。
+  所有需要填写或校验分类、aliases、sub_id 的 skill（html-blog、read-article、academic-survey 等）必须读取本 skill。
   MANDATORY TRIGGERS: 分类, category, categories, subcategory, subsubcategory, 博客分类, 分类体系, 选分类, 归类, categorize, aliases, alias, 别名, sub_id, taxonomy index, Hub 别名, 索引页替换, sortable-list, post-graph
 version: 4.0.0
 category: blog-taxonomy

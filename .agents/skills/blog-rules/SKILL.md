@@ -2,7 +2,7 @@
 name: blog-rules
 description: |
   博客系列文章规则、配图来源优先级与搜图兜底、发布流程、OpenSpec 内容门禁及全局/库内边界的共享引用源。
-  本 skill 不被直接触发，只被 html-blog / read-article / academic-research /
+  本 skill 不被直接触发，只被 html-blog / read-article / academic-survey /
   historical-narrative / course-notes / github-repo-read 在需要时读取。
 ---
 
@@ -30,8 +30,8 @@ description: |
 
 | 能力域 | 唯一归属 | 调用入口 |
 |------|---------|---------|
-| 网页与学术搜索（Bing / deepxiv / S2 / OpenAlex / HF / Wiki / 代理诊断） | 全局 | `~/.agents/skills/web-search/SKILL.md` |
-| Google Scholar 检索、被引与 BibTeX | 全局 | `~/.agents/skills/google-scholar/SKILL.md` |
+| 学术文献检索与引文（PubMed / DeepXiv / S2 / OpenAlex / Google Scholar） | 全局 | `~/.agents/skills/academic-research/SKILL.md` |
+| 通用网页搜索（Bing / HF / Wiki / 代理诊断） | 全局 | `~/.agents/skills/web-search/SKILL.md` |
 | 文档解析、arXiv 源码资产、PDF 高清裁图、LaTeX 表格渲染 | 全局 | `~/.agents/skills/doc-intake/SKILL.md` 与 `mineru` |
 | 科研制图、手写可编辑 SVG（含信号流/布局/动画）、Mermaid 静态渲染、Matplotlib 数据图 | 全局 | `~/.agents/skills/report-figures/SKILL.md` |
 | 真实浏览器自动化与视觉质量检测 | 全局 | `~/.agents/skills/ego-browser/` 与 `~/.agents/skills/impeccable/` |
@@ -51,7 +51,7 @@ description: |
 | skill 类型 | 写法 | 例 |
 |-----------|------|-----|
 | 库内 skill | `~/gongshangzheng.github.io/.agents/skills/<name>/...` | `html-blog`、`read-article`、`blog-rules`、`blog-categories` |
-| 全局工具 skill | `~/.agents/skills/<name>/...` | `web-search`、`google-scholar`、`doc-intake`、`report-figures` |
+| 全局工具 skill | `~/.agents/skills/<name>/...` | `academic-research`、`web-search`、`doc-intake`、`report-figures` |
 | 仅其他 harness 有的 skill | 指向其所属树（如 `~/.hanako/skills/<name>/...`） | `org-roam-capture`、`send-email` |
 
 **禁止**在 `~/.agents/skills/` 下建指向库内 skill 的软链接来“兼容”旧路径：既会与库内 skill 撞名，也掩盖真实路径问题。

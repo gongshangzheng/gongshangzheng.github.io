@@ -5,7 +5,7 @@ description: |
   .md 可选），frontmatter + 正文，记录目标位置、进度、状态。通过 git 跟踪草稿版本，
   对照已发布文章判断需要回补哪些信息。脚本在 `.agents/skills/blog-drafts/scripts/`（draft.py 做
   new/list/show/set/set-all/archive/delete/factcheck，draft-convert.py 做 md↔org 互转）。
-  不直接写 HTML——写正文交给 read-article / html-blog / academic-research 等上游 skill。
+  不直接写 HTML——写正文交给 read-article / html-blog / academic-survey 等上游 skill。
   草稿目录不进 build.js，不部署到 gh-pages。
 version: 1.2.0
 category: blog-workflow
