@@ -1,11 +1,11 @@
 ---
-name: academic-research
+name: academic-survey
 description: |
-  学术领域深度调研与综述（Survey）写作，四阶段精简流：
+  博客仓库的学术综述（Survey）写作与发布；只查论文或通用调研用全局 academic-research。四阶段流程：
   1. 多数据库检索与分层论文池 → 2. 多 subagent 并行 `read-article collect` 直读全文产出 `paper-brief.md` →
   3. 跨论文主题重组、OpenSpec 草稿门禁与 HTML 写作 → 4. 轻量审校与发布。
   不按单篇论文罗列流水账，按任务/技术路线/对比矩阵/时间线/开放问题重构综述。
-  触发词：调研 XX 领域、文献综述、学术调研、survey、academic research、学术综述。
+  触发词：写综述博客、把学术调研发布到博客、更新博客 survey、academic survey article。
   注意：单篇论文深读直接用 read-article。
 metadata:
   default-enabled: true
@@ -34,7 +34,7 @@ metadata:
 | `revision` | 升级或修复已有综述 HTML | 旧文核查 + Stage 3–4 | 更新后的 HTML 与构建校验 |
 
 **共享引用**（按需读取）：
-- 检索入口与记录规范：[`references/scholarly-search.md`](references/scholarly-search.md)（底层能力见全局 `~/.agents/skills/web-search/SKILL.md`、`~/.agents/skills/google-scholar/SKILL.md` 与库内 `arxiv-paper-digest`）
+- 检索入口与记录规范：[`references/scholarly-search.md`](references/scholarly-search.md)（学术检索由全局 `~/.agents/skills/academic-research/SKILL.md` 负责，库内 `arxiv-paper-digest` 补充 arXiv 字段检索）
 - 单篇深读规范：[`../read-article/SKILL.md`](../read-article/SKILL.md)（Stage 2 使用其 `collect` 模式）
 - 库内检索、草稿与 OpenSpec 门禁、系列、配图与发布：[`pre-generation-search.md`](../blog-rules/references/pre-generation-search.md)、[`openspec-gate.md`](../blog-rules/references/openspec-gate.md)、[`series-rules.md`](../blog-rules/references/series-rules.md)、[`image-priority.md`](../blog-rules/references/image-priority.md)、[`publishing.md`](../blog-rules/references/publishing.md)
 - 分类与 `sub_id`：[`../blog-categories/SKILL.md`](../blog-categories/SKILL.md)；HTML 组件与写入：[`../html-blog/SKILL.md`](../html-blog/SKILL.md)
@@ -44,7 +44,7 @@ metadata:
 ## Stage 1 · 多源检索与论文池
 
 1. **前置查库与旧文盘点**：按 `pre-generation-search.md` 检索站内已有文章、草稿及 WeKnora `研究素材`/`论文库`。若属于综述更新（`revision` 或升级旧文），先读取旧文提取可保留数据与结构缺口，并牢记硬约束：**旧文盘点、写作策略与升级对比只留在内部工作区，最终 HTML 直接面向完全不知旧文的新读者论述主题本身**。
-2. **多源检索**：按 `references/scholarly-search.md` 组合 `deepxiv`、`s2.py`、`openalex.py`、`google-scholar`、Bing 与 `arxiv-paper-digest` 检索核心综述、里程碑工作与最新代表作，记录检索式与日期。
+2. **多源检索**：按全局 `academic-research` 的 `pubmed.py`、DeepXiv、`s2.py`、`openalex.py`、Google Scholar 与 `arxiv-paper-digest` 组合检索 检索核心综述、里程碑工作与最新代表作，记录检索式与日期。
    ```bash
    cd ~/gongshangzheng.github.io/.agents/skills/arxiv-paper-digest && \
    .venv/bin/python -c '

@@ -1,7 +1,7 @@
 ---
-name: academic-research-paper-reader
+name: academic-survey-paper-reader
 description: Stage 2 并行深读 subagent 模板：执行 `read-article collect` 产出单份 `paper-brief.md` 并归档至 WeKnora。
-trigger: academic-research Stage 2 多 subagent 并行深读论文
+trigger: academic-survey Stage 2 多 subagent 并行深读论文
 ---
 
 # Stage 2 并行深读 · Paper Reader

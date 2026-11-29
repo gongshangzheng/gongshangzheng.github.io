@@ -4,7 +4,7 @@ description: |
   单篇论文深度阅读与博客发布：明确问题与方法缺口 → 原文双通道提取（deepxiv + doc-intake）→
   主 agent 一次直读全文（按模式产出 `paper-brief.md`、共写草稿或教学式 HTML）→
   轻量审校 → 发布与交叉回链。直接通过 html-blog 发表。
-  被 academic-research 并行调用时使用 `collect` 模式产出 `paper-brief.md`；
+  被 academic-survey 并行调用时使用 `collect` 模式产出 `paper-brief.md`；
   为草稿共写时使用 `draft` 模式。
   强制触发：用户要求参考、阅读、核对、下载、总结或比较某篇论文原文时，
   即使最终任务是回答问题、补充草稿、更新笔记或 OpenSpec，也先启动 Stage 1 原文整理。
@@ -50,7 +50,7 @@ metadata:
 | 模式 | 触发场景 | 执行范围 | 交付产物 |
 |------|---------|---------|---------|
 | `full`（默认） | 用户要求写博客解读 | Stage 1 → 2 → 3 → 4 | `/tmp/doc-intake-arxiv/<slug>/` + WeKnora `研究素材` + `media/images/<slug>/` + OpenSpec change + `src/pages/<slug>.html` |
-| `collect` | `academic-research` 并行深读或只需结构化拆解 | Stage 1 + 一次直读 | `/tmp/doc-intake-arxiv/<slug>/paper-brief.md` + WeKnora `研究素材` 归档（不建 change，不写 `src/pages/`） |
+| `collect` | `academic-survey` 并行深读或只需结构化拆解 | Stage 1 + 一次直读 | `/tmp/doc-intake-arxiv/<slug>/paper-brief.md` + WeKnora `研究素材` 归档（不建 change，不写 `src/pages/`） |
 | `draft` | "存到草稿/为草稿调研/填充草稿小节" | Stage 1 + 一次直读共写 | `drafts/<slug>.*` 实质草稿 + 仅草稿引用的 `media/images/<slug>/` + WeKnora `研究素材`（不产 HTML） |
 
 ---

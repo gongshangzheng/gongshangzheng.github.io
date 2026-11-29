@@ -5,7 +5,7 @@ description: |
   用于"讲讲 XX 历史""事件来龙去脉""朝代兴亡""战争始末""人物生平""历史专题"等任务。
   触发词：讲讲历史、事件来龙去脉、战争始末、朝代兴亡、历史叙事、编年体、人物生平、历史专题。
 
-  注意：纯学术综述用 academic-research；单篇论文/文章解读用 read-article；
+  注意：学术调研用 academic-research，学术综述博客用 academic-survey；单篇论文/文章解读用 read-article；
   轻量闲聊式历史问答直接回答即可。
 metadata:
   default-enabled: true

@@ -1,7 +1,7 @@
 ---
-name: academic-research-review
+name: academic-survey-review
 description: Stage 4 可选轻量审校 subagent 模板，用于大型综述或系列文章发布前质量复核。
-trigger: academic-research Stage 4 大型/系列综述按需审校
+trigger: academic-survey Stage 4 大型/系列综述按需审校
 ---
 
 # 可选 Subagent · 综述质量复核

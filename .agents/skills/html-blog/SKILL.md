@@ -3,7 +3,7 @@ name: html-blog
 description: |
   管理并发布静态 HTML 博客文章到 ~/gongshangzheng.github.io。
   本 skill 是所有博客 HTML 生成的唯一入口，负责创建、frontmatter 规范和发布流程。
-  上游 skill（academic-research、arxiv-paper-digest、course-notes、github-repo-read、historical-narrative、read-article）通过本 skill 发布文章。
+  上游 skill（academic-survey、arxiv-paper-digest、course-notes、github-repo-read、historical-narrative、read-article）通过本 skill 发布文章。
   MANDATORY TRIGGERS: 发布到博客, 写博客, 同步到博客, 更新博客, blog, 博客, post article, write blog, publish blog, 生成 HTML, 发布 HTML
 version: 3.1.0
 category: html-generation
@@ -568,7 +568,7 @@ Admonition 是带图标和颜色编码的提示块，适用于**核心原则、�
 
 ## 3. 上游 Skill 对接规范
 
-其他内容生产 skill（`academic-research`、`arxiv-paper-digest`、`course-notes`、`github-repo-read`、`historical-narrative`、`read-article`）发布文章时：
+其他内容生产 skill（`academic-survey`、`arxiv-paper-digest`、`course-notes`、`github-repo-read`、`historical-narrative`、`read-article`）发布文章时：
 
 1. **调用 capture.js 创建骨架**，不要手动创建文件
 2. **frontmatter 规范**以本 skill §1 为准，不得自创或使用废弃字段（`categories`/`subcategory`/`subsubcategory`/`hub`）
@@ -576,5 +576,5 @@ Admonition 是带图标和颜色编码的提示块，适用于**核心原则、�
 4. **上游 skill 可指定 template 参数**，capture.js 根据参数选择对应模板
 5. **发布后更新 Hub 页**：`node build.js` 自动更新 taxonomy index；仅当存在手动维护的专题 Hub 页（`src/pages/*-hub.html`）且新文章 aliases 分类路径匹配时，需更新 `chapter-list`、阅读路径、关系图入口或卡片目录，并重新 build。Hub 页别名与 `sub_id` 规范见 **blog-categories** skill。
 6. **系列文章交付**：上游 skill 判断主题过大时，应在同一 `aliases` 分类路径下创建多篇文章。总览篇负责领域地图、文章目录和推荐阅读顺序；专题篇负责单一问题的深讲；最终篇负责综合比较、业务选型、算力/成本和开放问题。所有系列文章 frontmatter 中的 `aliases` 分类路径、核心 tag 应保持一致，避免为系列临时新建不必要分类。系列必须包含：统一命名、统一导航、统一术语、跨篇引用、前后篇衔接、总览页目录，以及每篇各自完整的 sources。`sub_id` 赋值与总览篇接管分类 index 的具体规则见 **blog-categories** skill。
-7. **papers / repos 自动填充**：`read-article`、`academic-research` 发布论文解读时，必须将论文的 arXiv/DOI 链接写入 `papers` 字段；`github-repo-read` 发布源码解读时，必须将 GitHub 仓库 URL 写入 `repos` 字段。这两个字段会自动渲染到文章头部 meta 区和底部 footer 区。
+7. **papers / repos 自动填充**：`read-article`、`academic-survey` 发布论文解读时，必须将论文的 arXiv/DOI 链接写入 `papers` 字段；`github-repo-read` 发布源码解读时，必须将 GitHub 仓库 URL 写入 `repos` 字段。这两个字段会自动渲染到文章头部 meta 区和底部 footer 区。
 8. **单页写完即检**：每完成或实质改写一篇 `src/pages/<slug>.html`，固定运行 `node lib/lint-html.js src/pages/<slug>.html` 检查语法与核对自动输出的元素构成统计。
