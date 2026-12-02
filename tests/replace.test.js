@@ -306,6 +306,48 @@ const tests = {
     assert(out.includes('background:#fa9494'), 'bg not processed, got: ' + out);
     assert(out.includes('https://en.wikipedia.org/wiki/Albert%20Einstein'), 'wiki not processed, got: ' + out);
   },
+
+  'code block preserves $$, $&, and $\' verbatim': () => {
+    const input = '<pre><code>const a = "$$"; const b = "$&"; const c = "$\'";</code></pre>';
+    const out = processBody(input, defaultOpts);
+    assert(out === input, 'code block special $ sequences corrupted, got: ' + out);
+  },
+
+  'inline code preserves $$, $&, and $\' verbatim': () => {
+    const input = '<p>Use `$$`, `$&`, and `$\'` literally.</p>';
+    const out = processBody(input, defaultOpts);
+    assert(out.includes('<code>$$</code>'), '$$ in inline code corrupted, got: ' + out);
+    assert(out.includes('<code>$&</code>'), '$& in inline code corrupted, got: ' + out);
+    assert(out.includes("<code>$'</code>"), "$' in inline code corrupted, got: " + out);
+  },
+
+  'script block preserves $$, $&, and $\' verbatim': () => {
+    const input = '<script>const re = "$$ $& $\'";</script>';
+    const out = processBody(input, defaultOpts);
+    assert(out === input, 'script block special $ sequences corrupted, got: ' + out);
+  },
+
+  'adjacent same-line arxiv/github/google/wiki links all convert': () => {
+    const input = '<p>[[arxiv 2301.00001 abs | A]][[arxiv 2301.00002 pdf | B]] [[github a/b | G1]][[github c/d | G2]] [[google foo | Q1]][[google bar | Q2]]</p>';
+    const out = processBody(input, defaultOpts);
+    assert(out.includes('href="https://arxiv.org/abs/2301.00001"'), 'first arxiv missing, got: ' + out);
+    assert(out.includes('href="https://arxiv.org/pdf/2301.00002"'), 'second arxiv missing, got: ' + out);
+    assert(out.includes('href="https://github.com/a/b"'), 'first github missing, got: ' + out);
+    assert(out.includes('href="https://github.com/c/d"'), 'second github missing, got: ' + out);
+    assert(out.includes('href="https://www.google.com/search?q=foo"'), 'first google missing, got: ' + out);
+    assert(out.includes('href="https://www.google.com/search?q=bar"'), 'second google missing, got: ' + out);
+    assert(!out.includes('[['), 'unconverted bracket link remained, got: ' + out);
+  },
+
+  'wiki links are case-insensitive and allow leading whitespace': () => {
+    const input = '<p>[[Wiki Albert Einstein | 爱因斯坦]] 与 [[ wiki.zh 日本历史 | 日本历史 ]]</p>';
+    const out = processBody(input, defaultOpts);
+    assert(out.includes('href="https://en.wikipedia.org/wiki/Albert%20Einstein"'), 'capitalized Wiki failed, got: ' + out);
+    assert(out.includes('>爱因斯坦</a>'), 'capitalized Wiki alias failed, got: ' + out);
+    assert(out.includes('href="https://zh.wikipedia.org/wiki/%E6%97%A5%E6%9C%AC%E5%8E%86%E5%8F%B2"'), 'leading-space wiki failed, got: ' + out);
+    assert(out.includes('>日本历史</a>'), 'leading-space wiki alias failed, got: ' + out);
+    assert(!out.includes('[['), 'unconverted wiki bracket remained, got: ' + out);
+  },
 };
 
 module.exports = { tests, name: 'replace' };
