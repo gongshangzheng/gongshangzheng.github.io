@@ -56,6 +56,42 @@ const tests = {
     assert.deepEqual(links, ['b', 'c']);
   },
 
+  'extractPostLinks: strips leading @ from wiki targets': () => {
+    const lookup = buildPostLookup(posts);
+    const links = extractPostLinks('[[@Beta]] [[@Gamma|文章]]', lookup, 'a');
+    assert.deepEqual(links, ['b', 'c']);
+  },
+
+  'updatePostGraphDb: [[@Title]] creates a graph edge': () => {
+    const result = updatePostGraphDb(null, posts, {
+      sourceContents: {
+        'src/pages/a.html': '[[@Beta]]',
+        'src/pages/b.html': '',
+        'src/pages/c.html': '',
+      },
+      sourceHashes: {
+        'src/pages/a.html': '1',
+        'src/pages/b.html': '1',
+        'src/pages/c.html': '1',
+      },
+    });
+    assert.deepEqual(result.graphDb.posts.a.outgoing, ['b']);
+    assert.ok(result.graphDb.edges['a->b']);
+    assert.deepEqual(result.graphDb.posts.b.incoming, ['a']);
+  },
+
+  'updatePostGraphDb: lookupHash is a 40-char sha1 hex digest': () => {
+    const result = updatePostGraphDb(null, posts, {
+      sourceContents: {},
+      sourceHashes: {},
+    });
+    Object.keys(result.graphDb.posts).forEach((slug) => {
+      const lookupHash = result.graphDb.posts[slug].lookupHash;
+      assert.equal(lookupHash.length, 40);
+      assert.match(lookupHash, /^[0-9a-f]{40}$/);
+    });
+  },
+
   'updatePostGraphDb: updates changed outgoing and rebuilds incoming': () => {
     const first = updatePostGraphDb(null, posts, {
       sourceContents: {

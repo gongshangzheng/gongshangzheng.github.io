@@ -166,19 +166,6 @@
     return currentNode;
   }
 
-  // Collect the folder slug for each level along a category path.
-  function collectCategorySlugs(tree, path) {
-    var slugs = [];
-    var currentNodes = tree || [];
-    for (var i = 0; i < path.length; i++) {
-      var node = currentNodes.find(function(n) { return n.type === 'folder' && n.text === path[i]; });
-      if (!node) return slugs;
-      slugs.push(node.slug || '');
-      currentNodes = node.children || [];
-    }
-    return slugs;
-  }
-
   // Render the breadcrumb as clickable links that navigate the category browser in-place.
   // Every level — including the root "Categories" — is a JS-driven link with data-path.
   function renderBreadcrumb(tree, path) {
