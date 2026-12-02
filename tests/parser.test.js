@@ -41,11 +41,16 @@ const tests = {
   },
 
   'parseFrontmatter: YAML with comment keys stripped': () => {
-    const raw = `---\ntitle: Test\n# comment: ignored\ndate: 2025-01-01\n---\n\nBody.`;
+    const raw = `---\ntitle: Test\n# comment: ignored\n#excluded: true\ndate: 2025-01-01\n---\n\nBody.`;
     const { data } = parseFrontmatter(raw);
     assert.equal(data.title, 'Test');
     assert.equal(data.date, '2025-01-01');
     assert(!('comment' in data));
+    assert(!(' comment' in data));
+    assert(!('# comment' in data));
+    assert(!('excluded' in data));
+    assert(!('#excluded' in data));
+    assert.deepEqual(Object.keys(data).sort(), ['date', 'title']);
   },
 
   'parseFrontmatter: TOML single-line basic': () => {
