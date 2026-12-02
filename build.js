@@ -29,7 +29,7 @@ const {
   updatePostGraphDb,
 } = require('./lib/post-graph-db');
 
-const { execSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
 const CACHE_PATH = path.join(PATHS.root, '.cache', 'build-manifest.json');
 const POST_GRAPH_DB_PATH = path.join(PATHS.root, '.cache', 'post-graph-db.json');
@@ -71,23 +71,27 @@ function buildContext(pageData = {}) {
   };
 }
 
-function collectPosts() {
+function collectPosts(rawByFile = new Map()) {
   const posts = [];
   const pageFiles = walkDir(PATHS.pages);
   const rawRecords = [];
 
   for (const file of pageFiles) {
+    const resolved = path.resolve(file);
+    const raw = fs.readFileSync(file, 'utf8');
+    rawByFile.set(resolved, raw);
+
     const bn = path.basename(file);
     if (!bn.endsWith('.md') && !bn.endsWith('.html')) continue;
     if (bn.startsWith('index.') || bn.startsWith('about.')) continue;
 
-    const raw = fs.readFileSync(file, 'utf8');
     const { data: fm } = parseFrontmatter(raw);
     const fallbackTitle = path.basename(file, path.extname(file));
     const sourcePath = path.relative(PATHS.root, file).replace(/\\/g, '/');
 
     // Exclude files with `excluded: true` from post list
-    if (fm.excluded) continue;
+    const isExcluded = fm.excluded === true || String(fm.excluded || '').trim().toLowerCase() === 'true';
+    if (isExcluded) continue;
 
     const aliases = parseListField(fm.aliases);
     // Derive all categoryPaths from aliases; /index aliases identify hub pages, not memberships.
@@ -274,12 +278,13 @@ function postsFingerprint(allPosts) {
   }))));
 }
 
-function collectPostGraphSources(allPosts) {
+function collectPostGraphSources(allPosts, rawByFile = new Map()) {
   const sourceContents = {};
   const sourceHashes = {};
 
   allPosts.forEach(post => {
-    const raw = fs.readFileSync(post.file, 'utf8');
+    const resolved = path.resolve(post.file);
+    const raw = rawByFile.has(resolved) ? rawByFile.get(resolved) : fs.readFileSync(post.file, 'utf8');
     sourceContents[post.sourcePath] = raw;
     sourceHashes[post.sourcePath] = sha1(raw);
   });
@@ -311,32 +316,40 @@ function convertMediaImagesToWebP() {
     const base = srcFile.replace(/\.[^.]+$/, '');
     const webpFile = base + '.webp';
 
-    // Skip if WebP already exists
+    // Skip if valid non-empty WebP already exists
     if (fs.existsSync(webpFile)) {
-      fs.unlinkSync(srcFile);
+      if (fs.statSync(webpFile).size > 0) {
+        fs.unlinkSync(srcFile);
+      }
       continue;
     }
 
     try {
       if (ext === '.pdf') {
         // PDF → PNG → WebP
-        const tmpPng = base + '_tmp_convert.png';
-        execSync(`pdftoppm -png -r 200 -singlefile "${srcFile}" "${base}_tmp_convert"`, { stdio: 'pipe' });
-        if (fs.existsSync(tmpPng)) {
-          execSync(`cwebp -q 80 "${tmpPng}" -o "${webpFile}"`, { stdio: 'pipe' });
-          fs.unlinkSync(tmpPng);
+        const tmpPrefix = base + '_tmp_convert';
+        const tmpPng = tmpPrefix + '.png';
+        try {
+          execFileSync('pdftoppm', ['-png', '-r', '200', '-singlefile', srcFile, tmpPrefix], { stdio: 'pipe' });
+          if (fs.existsSync(tmpPng)) {
+            execFileSync('cwebp', ['-q', '80', tmpPng, '-o', webpFile], { stdio: 'pipe' });
+          }
+        } finally {
+          if (fs.existsSync(tmpPng)) fs.unlinkSync(tmpPng);
         }
       } else if (ext === '.gif') {
         // GIF → animated WebP (preserves animation)
-        execSync(`gif2webp -q 80 "${srcFile}" -o "${webpFile}"`, { stdio: 'pipe' });
+        execFileSync('gif2webp', ['-q', '80', srcFile, '-o', webpFile], { stdio: 'pipe' });
       } else {
         // PNG/JPG/JPEG → WebP
         const srcStat = fs.statSync(srcFile);
-        const flag = srcStat.size < 51200 ? '-lossless' : '-q 80';
-        execSync(`cwebp ${flag} "${srcFile}" -o "${webpFile}"`, { stdio: 'pipe' });
+        const args = srcStat.size < 51200
+          ? ['-lossless', srcFile, '-o', webpFile]
+          : ['-q', '80', srcFile, '-o', webpFile];
+        execFileSync('cwebp', args, { stdio: 'pipe' });
       }
 
-      if (fs.existsSync(webpFile)) {
+      if (fs.existsSync(webpFile) && fs.statSync(webpFile).size > 0) {
         fs.unlinkSync(srcFile);
         stats.converted++;
       }
@@ -452,12 +465,14 @@ async function build() {
   const bundleStats = buildRuntimeBundle();
   const imagePipeline = await buildImagePipeline(mediaRefs);
 
-  const allPosts = collectPosts();
+  const rawByFile = new Map();
+  const allPosts = collectPosts(rawByFile);
+  const postsBySourcePath = new Map(allPosts.map(p => [p.sourcePath, p]));
   const taxonomy = ensureTaxonomyRegistry(allPosts);
   // One shared category tree for the whole site (pages fetch it on demand
   // instead of each inlining its own copy).
   const categoryTree = buildCategoryTreeData(PATHS, allPosts, taxonomy);
-  const graphSources = collectPostGraphSources(allPosts);
+  const graphSources = collectPostGraphSources(allPosts, rawByFile);
   const postGraphUpdate = updatePostGraphDb(loadPostGraphDb(POST_GRAPH_DB_PATH), allPosts, {
     force: BUILD_FORCE,
     sourceContents: graphSources.sourceContents,
@@ -501,14 +516,15 @@ async function build() {
 
   for (const file of pageFiles) {
     const resolved = path.resolve(file);
-    const pageHash = computePageSourceHash(file);
+    const raw = rawByFile.has(resolved) ? rawByFile.get(resolved) : fs.readFileSync(file, 'utf8');
+    const pageHash = sha1(raw);
     pageHashes[resolved] = pageHash;
     const prev = cache.getPage(resolved);
     const sourcePath = path.relative(PATHS.root, file).replace(/\\/g, '/');
-    const outSlug = allPosts.find(p => p.sourcePath === sourcePath)?.slug || path.basename(file, path.extname(file));
+    const outSlug = postsBySourcePath.get(sourcePath)?.slug || path.basename(file, path.extname(file));
     const outName = outSlug + '.html';
     const outPath = path.join(PATHS.public, outName);
-    const usesPostGraph = fs.readFileSync(file, 'utf8').indexOf('{{< post-graph') >= 0;
+    const usesPostGraph = raw.indexOf('{{< post-graph') >= 0;
     const changed = globalChanged || BUILD_FORCE || !prev || prev.sourceHash !== pageHash || !fs.existsSync(outPath) || (postGraphChanged && usesPostGraph);
     if (changed) changedPageFiles.push(file);
   }
@@ -521,9 +537,10 @@ async function build() {
     postGraph: postGraphIndex,
     onBuilt(file) {
       const resolved = path.resolve(file);
+      const sourcePath = path.relative(PATHS.root, file).replace(/\\/g, '/');
       cache.setPage(resolved, {
         sourceHash: pageHashes[resolved],
-        output: (allPosts.find(p => p.sourcePath === path.relative(PATHS.root, file).replace(/\\/g, '/'))?.slug || path.basename(file, path.extname(file))) + '.html',
+        output: (postsBySourcePath.get(sourcePath)?.slug || path.basename(file, path.extname(file))) + '.html',
       });
     },
   });
@@ -662,12 +679,11 @@ async function build() {
 
   // Post-build lint: check page files for HTML structure errors
   try {
-    const { execSync } = require('child_process');
     let out;
     try {
-      out = execSync('node lib/lint-html.js src/pages/*.html 2>&1', { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
+      out = execFileSync('node', ['lib/lint-html.js', 'src/pages/*.html'], { encoding: 'utf8', maxBuffer: 4 * 1024 * 1024 });
     } catch(e) {
-      out = e.stdout || '';
+      out = (e.stdout || '') + (e.stderr || '');
     }
     const lines = out.split('\n');
     let errCount = 0, errNames = [], pendingFile = '';

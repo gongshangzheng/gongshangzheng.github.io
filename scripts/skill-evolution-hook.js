@@ -118,7 +118,7 @@ function skillsForFile(file) {
   const skills = new Set();
   const add = (...s) => s.forEach((x) => skills.add(x));
 
-  if (/^lib\/(shortcodes\/|replace\.js|shortcode-deps\.js|parser\.js)/.test(file)) {
+  if (/^lib\/(shortcodes\/|replace\.js|parser\.js)/.test(file)) {
     add('blog-syntax', 'site-dev');
   } else if (/^lib\/(taxonomy\.js|article-slugs\.js)/.test(file)) {
     add('blog-categories', 'site-dev');
