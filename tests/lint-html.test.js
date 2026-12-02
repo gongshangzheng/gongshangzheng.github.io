@@ -11,7 +11,7 @@ const path = require('path');
 // We'll use child_process for the CLI entry point, but test the core logic inline.
 
 const LINT_HTML = path.join(__dirname, '..', 'lib', 'lint-html.js');
-const { collectPageStats } = require(LINT_HTML);
+const { collectPageStats, expandPatterns } = require(LINT_HTML);
 
 // ── Helper: run linter as CLI and capture output ──
 function runLint(filePathOrArgs) {
@@ -548,6 +548,16 @@ aliases: ["categories/AI/test"]
     const multiStats = runLint(['--stats', fa, fb]);
     assert.equal(multiStats.exitCode, 0);
     assert((multiStats.output.match(/📊/g) || []).length === 2, 'Multi-file run with --stats should print both');
+    cleanTmp();
+  },
+
+  // ===== Pattern Expansion =====
+
+  'expandPatterns: resolves globs without spawning a shell and treats special chars safely': () => {
+    const f1 = writeTmp('a$1.html', '---\ntitle: A\n---\n<div class="wrap"></div>');
+    const f2 = writeTmp('b.html', '---\ntitle: B\n---\n<div class="wrap"></div>');
+    const expanded = expandPatterns([path.join(tmpDir, '*.html')]);
+    assert.deepEqual(expanded.sort(), [f1, f2].sort());
     cleanTmp();
   },
 

@@ -77,7 +77,7 @@ async function report() {
   for (const file of files) {
     const size = fs.statSync(file).size;
     total += size;
-    const rel = path.relative(MEDIA_DIR, file).replace(/\\/g, '/');
+    const rel = 'media/' + path.relative(MEDIA_DIR, file).replace(/\\/g, '/');
     const key = statKey(file);
     let entry = images[rel];
     if (!entry || entry.key !== key) {
