@@ -68,6 +68,42 @@ const tests = {
     assert(subHtml.includes('数字信号处理｜课程笔记中枢页'), subHtml);
     assert(!catHtml.includes('http-equiv="refresh"'), catHtml);
     assert(!subHtml.includes('http-equiv="refresh"'), subHtml);
+  },
+
+  'buildTaxonomyPages: non-category alias redirects climb to the site root': () => {
+    const root = '/tmp/taxonomy-alias-redirect-' + Date.now();
+    fs.mkdirSync(root + '/templates', { recursive: true });
+    fs.mkdirSync(root + '/public', { recursive: true });
+    fs.writeFileSync(path.join(root, 'templates', '_base.html'), '<html><head></head><body><!-- INJECT content --></body></html>');
+    fs.writeFileSync(path.join(root, 'templates', '_header.html'), '');
+    fs.writeFileSync(path.join(root, 'templates', '_footer.html'), '');
+
+    const paths = {
+      templates: path.join(root, 'templates'),
+      public: path.join(root, 'public')
+    };
+    const buildContext = (page = {}) => ({ base_url: '/', title: 't', description: 'd', ...page });
+    const taxonomy = createTaxonomyResolver({ version: 1, tags: {}, categories: { 'AI': 'ai' }, subcategories: {} });
+    const posts = [{
+      title: 'AI Infra 系列总览',
+      slug: 'ai-infra-series-hub',
+      url: './ai-infra-series-hub.html',
+      tags: [],
+      categoryPath: ['AI'],
+      aliases: ['AI Infra', 'deep/nested/alias'],
+      created_at: '2026-01-01',
+      updated_at: '2026-01-01'
+    }];
+
+    buildTaxonomyPages(paths, posts, buildContext, taxonomy);
+
+    const topHtml = fs.readFileSync(path.join(root, 'public', 'AI Infra', 'index.html'), 'utf8');
+    assert(topHtml.includes('url=../ai-infra-series-hub.html'), 'one directory up for a top-level alias page: ' + topHtml);
+    assert(topHtml.includes('location.replace("../ai-infra-series-hub.html")'), topHtml);
+    assert(!topHtml.includes('url=./ai-infra-series-hub.html'), 'must not emit a document-relative ./ target: ' + topHtml);
+
+    const nestedHtml = fs.readFileSync(path.join(root, 'public', 'deep', 'nested', 'alias', 'index.html'), 'utf8');
+    assert(nestedHtml.includes('url=../../../ai-infra-series-hub.html'), 'three directories up for a depth-3 alias page: ' + nestedHtml);
   }
 };
 
