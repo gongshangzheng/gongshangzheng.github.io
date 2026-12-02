@@ -37,6 +37,7 @@ description: |
 
 ```
 build.js              # 入口：tests → clean → copy → collect → build
+preview.js            # 本地预览服务器（监听 src/lib/assets/data + 查询参数与路径安全校验）
 knowledge-scope.json  # WeKnora 公开知识筛选配置（供 scripts/sync-knowledge.py 读取）
 data/
   knowledge-manifest.json # 构建时静态知识库清单（scripts/sync-knowledge.py 生成）
@@ -57,12 +58,12 @@ lib/
   shortcodes/plots.js     # functionplot / jsxgraph shortcode 处理
   slides.js               # 独立横向幻灯片构建
   media-images.js         # media/images 资源收集与转换
-  utils.js                # copyDir, walkDir, writePublic
+  utils.js                # copyDir, walkDir, writePublic（临时文件 + renameSync 原子写入）
 src/
   templates/
     _base.html            # <base href>, Tailwind CDN, Prism.js, 字体, CSS
-    _header.html          # 导航栏 + 移动端 TOC drawer + 搜索框
-    _footer.html          # 页脚 + back-to-top
+    _header.html          # 导航栏 + 移动端 TOC drawer + 搜索框 + back-to-top 浮标
+    _footer.html          # 页脚（不含重复 #back-to-top）
   assets/media/           # 少量静态迁移保留媒体（新建媒体统一放根目录 media/）
   pages/                  # 博客源页面（*.html / *.md）
   slides/                 # 独立幻灯片源码
@@ -91,12 +92,12 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 **build.js 流程**：
 1. `runTests()` — 全部回归测试门禁
 2. `rm public/` — 清理旧构建
-3. `convertMediaImagesToWebP()` — 自动转换 `media/images/` 中的 PNG/JPG/PDF 为 WebP，删除原件，并更新文章中的图片引用
+3. `convertMediaImagesToWebP()` — 使用 `execFileSync('cwebp', ...)` 安全转换 `media/images/` 中的 PNG/JPG/PDF 为 WebP，删除原件，并更新文章中的图片引用
 4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`
 5. `copyDir(media)` — 复制 WebP/SVG/PDF/PPT/音频/视频到 `public/media/`
 6. `copyDir(media → audio/)` — 兼容旧路径 `/audio/*.mp3`
-7. `collectPosts()` — 遍历 `src/pages/` 收集所有文章元数据
-8. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body → TOC → meta → footer → sidebar）
+7. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
+8. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body（含 `.ch fade-in` 归一化）→ TOC → meta → footer → sidebar；shortcode 依赖由 `lib/config.js` 的 `SHORTCODE_DEPS` 驱动，无 `lib/shortcode-deps.js`）
 9. `buildPostsPage()` — 生成 `posts.html` 列表页
 10. `buildTaxonomyPages()` — 生成 `tags/` 与多层 `categories/` 索引页
 11. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
@@ -114,7 +115,6 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 | `processIncludes(content, templatesDir)` | 处理模板 include |
 | `assemblePage(templatesDir, contentHtml, context)` | 组装完整页面（header + content + footer） |
 | `buildHero(fm)` | 根据 frontmatter 构建 hero 区域 |
-| `processBody(bodyHtml)` | 注入 fade-in class |
 | `estimateReadingTime(html)` | 估算阅读时长 |
 | `transformLatex(bodyHtml)` | LaTeX 公式预处理 |
 | `transformMarkdownTables(bodyHtml)` | Markdown 表格转 HTML |
@@ -309,7 +309,7 @@ date = 2025-01-01
 **本地验证**（push 前建议执行）：
 ```bash
 node build.js       # 编译 + 测试
-npm run serve       # 本地预览（preview.js --watch，端口 4000，LiveReload 热重载）
+npm run serve       # 本地预览（preview.js --watch，端口 4000，监听 src/lib/assets/data 与根配置，支持查询参数与路径边界校验）
 npx serve public    # 纯静态预览（无热重载，备选）
 ```
 

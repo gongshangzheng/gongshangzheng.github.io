@@ -1,0 +1,38 @@
+#+TITLE: Proposal: Harden Build and Runtime Pipeline
+
+* Why
+
+A full repository audit identified twenty concrete defects across the static site generator, local preview server, and client runtime. Five defects are already breaking live pages or wasting substantial build resources: 50 top-level alias redirect pages in =public/= resolve to 404, code blocks containing =$$= in =public/bo-ke-te-xing-jie-shao.html= lose one dollar sign during build restoration, five pages declaring =mathjax: false= still inject MathJax, all 22 =post-graph= hub pages display "未分类" and miss 35 =[[@Title]]= links, and =.cache/post-graph-db.json= has grown to 102 MB by storing full site metadata on every node.
+
+In addition, category-tree =?v== cache busting never reaches the HTML output, WebP conversion and HTML linting pass filenames into shell strings, YAML =#= comments parse into active keys, every page emits two =#back-to-top= elements, and Mermaid errors abort all later diagrams on the page. Several scaling and maintainability issues also slow down every change: =package.json= carries an unused native =better-sqlite3= dependency, the build runs avoidable O(n^2) loops and four redundant file reads per article, =lib/taxonomy.js= never triggers translation upgrades, =hasSourceWrap= pages drop =paper-info=, =scripts/optimize-images.js= mismatches =.cache/image-dims.json= keys, and roughly 160 lines of dead code remain across =lib/=, =assets/js/=, and =README.md=.
+
+* What Changes
+
+This change resolves all twenty audit findings (#1–#20) through four strictly disjoint parallel implementation tracks followed by a single serial integration pass:
+
+- *Track A (Parser, Transforms, and Shortcode Replacements)*: Fix YAML =#= comment skipping in =lib/parser.js=, convert placeholder restoration to callback functions so =$$=, =$&=, and =$'= stay intact, add a loop-exit guard for unclosed =<div = scans in =lib/generators/transform.js=, convert sequential external-link loops in =lib/replace.js= to single-pass =.replace()=, and remove verified dead code (=parseTomlBlock=, =transform.js= =processBody=, and =wrapBareLi=).
+- *Track B (Taxonomy, Articles, TOC, and Atomic File IO)*: Fix relative redirect targets in =lib/generators/taxonomy-pages.js=, fix =mathjax=/=slide= boolean evaluation and =hasSourceWrap= =buildPaperInfo= parity plus safe =toc_sidebar= injection in =lib/generators/articles.js=, forward =options= to =buildCategoryHtml= and compute =initialPath= in O(1) depth steps in =lib/toc.js=, unify =ensureEntry= and allow translation upgrades in =lib/taxonomy.js=, replace O(n) cloning in =lib/article-slugs.js=, switch =writePublic= in =lib/utils.js= to atomic =fs.renameSync=, and remove dead helpers.
+- *Track C (Post Graph, Client Runtime, and Footer Template)*: Hash =lookupHash= with SHA-1 and strip leading =@= from =[[@Title]]= wiki links in =lib/post-graph-db.js=, read =categoryPath= in =assets/js/post-graph-runtime.js=, isolate each Mermaid diagram in =try/catch/finally= inside =assets/js/mermaid-init.js=, remove duplicate =#back-to-top= markup from =src/templates/_footer.html=, and delete unused =collectCategorySlugs= in =assets/js/runtime/toc.js=.
+- *Track D (Build CLI, Preview Server, Linter, Image Script, and Dependencies)*: Replace shell-interpolated =execSync= calls with =execFileSync= and directory reads in =build.js= and =lib/lint-html.js=, verify WebP output size before unlinking originals, check =excluded === true || String(excluded).toLowerCase() === 'true'=, cache read post data in =build.js=, fix =preview.js= URL query stripping, malformed URI handling, path-prefix boundary, and =assets/= watching, align =media/= cache keys in =scripts/optimize-images.js=, uninstall unused =better-sqlite3=, remove =lib/shortcode-deps.js=, and update =scripts/skill-evolution-hook.js= and =README.md=.
+- *Wave 2 (Serial Integration and Verification)*: Merge all four worktree branches into =main=, sync =.agents/skills/site-dev/SKILL.md=, run =FORCE_BUILD=1 node build.js= and =npm test=, verify all live-output invariants, and run the impeccable visual detector against local preview for template changes.
+
+* Capabilities
+
+** New Capabilities
+
+- =build-pipeline-reliability=: Guarantees safe static-site generation invariants across frontmatter parsing, placeholder restoration, alias redirects, subprocess execution, atomic file writes, cache sizing, and linear-time indexing.
+- =client-runtime-correctness=: Guarantees valid interactive client behavior and local preview serving across post-graph tooltips and cross-links, resilient Mermaid diagram rendering, unique navigation controls, and query-aware local preview routing.
+
+** Modified Capabilities
+
+- =site-performance=: Clarifies that =mathjax: false= explicitly suppresses MathJax injection even when =$= text appears in the body, and requires =data-src= on the shared category browser to carry the content-hashed =?v== query parameter.
+
+* Impact
+
+| Area | Files Touched | Notes |
+|------+---------------+-------|
+| Track A | =lib/parser.js=, =lib/generators/transform.js=, =lib/replace.js=, =tests/parser.test.js=, =tests/replace.test.js=, =tests/transform-safety.test.js= | Disjoint parser and text-transform unit scope |
+| Track B | =lib/generators/taxonomy-pages.js=, =lib/generators/articles.js=, =lib/toc.js=, =lib/taxonomy.js=, =lib/article-slugs.js=, =lib/utils.js=, =tests/taxonomy-alias-redirect.test.js=, =tests/toc.test.js=, =tests/generator.test.js= | Disjoint generator, taxonomy, and IO scope |
+| Track C | =lib/post-graph-db.js=, =assets/js/post-graph-runtime.js=, =assets/js/mermaid-init.js=, =assets/js/runtime/toc.js=, =src/templates/_footer.html=, =tests/post-graph-db.test.js= | Disjoint graph and client-runtime scope; =_footer.html= triggers impeccable check |
+| Track D | =build.js=, =preview.js=, =lib/lint-html.js=, =scripts/optimize-images.js=, =lib/shortcode-deps.js= (delete), =scripts/skill-evolution-hook.js=, =package.json=, =package-lock.json=, =README.md=, =tests/preview.test.js=, =tests/lint-html.test.js= | Disjoint CLI, server, dependency, and doc scope |
+| Wave 2 | =.agents/skills/site-dev/SKILL.md= (plus regenerated =public/= and =.cache/=) | Architecture doc sync and end-to-end verification |

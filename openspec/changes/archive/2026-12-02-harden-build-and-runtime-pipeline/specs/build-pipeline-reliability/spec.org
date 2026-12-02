@@ -1,0 +1,95 @@
+#+TITLE: Spec: build-pipeline-reliability
+
+* Purpose
+
+Defines correctness, safety, and scalability invariants for the static blog build pipeline, including frontmatter parsing, body placeholder restoration, alias redirects, subprocess execution, cache hygiene, and atomic file outputs.
+
+* ADDED Requirements
+
+** Requirement: 子目录别名重定向目标有效
+
+站内非分类、非标签的短别名重定向页 MUST 生成可从其所在子目录正确跳转至目标文章页的 URL，不得直接输出相对当前子目录的 ~./<slug>.html~。
+
+*** Scenario: 顶层别名目录跳转到根路径文章
+- *WHEN* 一篇文章配置了非分类别名（如 ~AI Infra~）并生成 ~public/AI Infra/index.html~
+- *THEN* 该重定向页中的 ~meta refresh~、~canonical~ 与跳转脚本均指向根路径或按目录深度回退一级的目标文章（如 ~/ai-infra-series-hub.html~ 或 ~../ai-infra-series-hub.html~），而非 ~./ai-infra-series-hub.html~
+
+** Requirement: 占位符还原保留特殊美元符序列
+
+构建期文本管线在还原代码块、表格、脚本、行内代码与侧栏等占位符时，MUST 按字面值插入原始内容，不得把 ~$$~、~$&~ 或 ~$'~ 解析为正则替换指令。
+
+*** Scenario: 代码块中的双美元符号原样输出
+- *WHEN* 源文章的代码块或行内代码包含 ~$$~、~$&~ 或 ~$'~
+- *THEN* 构建后的 HTML 保留完整的 ~$$~、~$'~ 与 ~$&~ 字符序列，不被折叠为单个 ~$~
+
+** Requirement: Frontmatter 注释跳过与布尔开关严格求值
+
+YAML frontmatter 解析器 MUST 跳过以 ~#~ 开头的注释行；构建管线对 ~excluded~、~slide~ 与 ~mathjax~ 开关 MUST 仅在值为布尔 ~true~ 或不区分大小写的字符串 ~"true"~ 时判定为开启。
+
+*** Scenario: 被注释的 YAML 键不生效
+- *WHEN* YAML frontmatter 中存在 ~#excluded: true~ 或 ~# comment: ignored~
+- *THEN* 解析结果不包含 ~excluded~ 或 ~ comment~ 键，文章不会被隐藏
+
+*** Scenario: 布尔字符串 false 不触发开关
+- *WHEN* 文章 frontmatter 显式声明 ~excluded: false~ 或 ~slide: false~
+- *THEN* 文章正常参与全站收集与常规文章页构建，不被排除或当作独立幻灯片处理
+
+** Requirement: 子进程无 Shell 注入且图片转换安全删原
+
+构建期 WebP 转换与 HTML 语法检查 MUST 通过无 Shell 解释的参数数组或原生目录遍历执行外部命令与文件匹配，MUST 仅在目标 ~.webp~ 文件存在且字节数大于零时删除原图，并 MUST 在转换失败后清理临时文件。
+
+*** Scenario: 含特殊字符的图片文件名安全转换
+- *WHEN* ~media/images/~ 下存在文件名含空格、引号或 ~$~ 符号的可转换图片
+- *THEN* 构建以参数数组方式调用转换工具而不触发 Shell 解释，并在失败时保留原图且不残留临时 PNG 文件
+
+*** Scenario: 空 WebP 文件不会导致原图被删
+- *WHEN* 目录中已存在同名但长度为 0 字节的 ~.webp~ 产物
+- *THEN* 构建不会直接删除源图片文件
+
+** Requirement: 关系图与图片尺寸缓存紧凑且键格式一致
+
+构建期关系图缓存 MUST 以固定长度摘要记录全站查找表版本，且图片维度查询脚本 MUST 使用与构建管线一致的 ~media/...~ 相对键名读写共享缓存。
+
+*** Scenario: 关系图缓存体积受控
+- *WHEN* 全站数百篇文章执行增量或全量构建
+- *THEN* 关系图缓存每篇文章条目仅存固定长度的摘要字符串而非整站标题列表副本，缓存体积保持在数 MB 以内
+
+*** Scenario: 图片统计脚本命中构建尺寸缓存
+- *WHEN* 构建生成 ~.cache/image-dims.json~ 后运行图片报告脚本
+- *THEN* 脚本以 ~media/~ 前缀键查询并命中已有尺寸记录，不再写入无前缀重复键
+
+** Requirement: 译名升级生效与结构化布局完备
+
+分类注册表初始化时 MUST 允许 ~data/category-names.json~ 中新增的英文翻译覆盖旧拼音缓存；同时，自带 ~<div class="wrap">~ 的论文精读页 MUST 与普通文章页一样渲染 Frontmatter 中的论文信息框。
+
+*** Scenario: 新增分类英文译名覆盖旧缓存
+- *WHEN* ~data/category-names.json~ 为已有中文分类补充了英文译名
+- *THEN* 构建自动将注册表中的旧拼音 slug 升级为新译名
+
+*** Scenario: 自带 wrap 容器的文章仍展示论文信息框
+- *WHEN* 源文章正文的 ~.stats~ 之后以 ~<div class="wrap">~ 开头且 Frontmatter 配置了 ~paper_title~ 等字段
+- *THEN* 构建产物在元信息栏后渲染 ~.paper-info~ 信息框
+
+** Requirement: 文本扫描防死循环与文件写入原子替换
+
+平衡 ~<div>~ 扫描器在遇到未闭合 ~<div ~ 标签时 MUST 安全退出而不陷入无限循环；外部 Wiki/arXiv/GitHub/Google 链接替换 MUST 单遍完成而不遗漏相邻链接；构建产物写入 MUST 使用原子重命名替换目标文件。
+
+*** Scenario: 畸形未闭合 div 不挂起构建
+- *WHEN* 文章正文中出现缺少闭合 ~>~ 的 ~<div class="x"~ 片段
+- *THEN* 标题处理与容器提取流程正常返回而不进入死循环
+
+*** Scenario: 同一行相邻外链与大写 Wiki 标记正确转换
+- *WHEN* 正文同一行出现 ~[[Wiki Einstein]]~ 或紧邻的两个 ~[[arxiv ...]]~ 链接
+- *THEN* 所有链接均正确转换为对应的 ~<a>~ 标签
+
+*** Scenario: 产物写入通过原子重命名完成
+- *WHEN* 写入生成后的 HTML 或 JSON 到输出目录
+- *THEN* 临时文件通过同目录重命名覆盖目标文件，不在写入阶段重复复制文件内容
+
+** Requirement: 线性时间索引与无用依赖清理
+
+文章 slug 查找与文章侧栏分类路径提取 MUST 在常数或路径深度时间内完成而不随全站文章数呈平方级增长；仓库 MUST 移除未被引用的原生依赖与已验证无调用方的死代码，并保持构建文档同步。
+
+*** Scenario: 未使用的原生依赖已移除
+- *WHEN* 检查 ~package.json~ 的运行依赖
+- *THEN* 不再包含未在仓库中被任何脚本引用的 ~better-sqlite3~
