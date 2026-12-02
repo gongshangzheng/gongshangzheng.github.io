@@ -45,6 +45,48 @@ function parseListField(val) {
   return val.split(',').map(s => s.trim()).filter(Boolean);
 }
 
+// Build a throwaway site layout and run the real buildArticles pipeline over it.
+// `sources` maps a file name under src/pages/ to its raw file contents.
+function buildArticleFixture(sources) {
+  const root = fs.mkdtempSync(path.join(require('os').tmpdir(), 'gen-article-'));
+  const pages = path.join(root, 'src', 'pages');
+  const publicDir = path.join(root, 'public');
+  const templates = path.join(root, 'templates');
+  fs.mkdirSync(pages, { recursive: true });
+  fs.mkdirSync(publicDir, { recursive: true });
+  fs.mkdirSync(templates, { recursive: true });
+  fs.writeFileSync(path.join(templates, '_base.html'),
+    '<!DOCTYPE html><html><head><meta charset="utf-8"><title>{{title}}</title></head>\n<body><!-- INJECT header --><!-- INJECT content --><!-- INJECT toc_sidebar --><!-- INJECT toc_toggle --><!-- INJECT audio --></body></html>');
+  fs.writeFileSync(path.join(templates, '_header.html'), '<header></header>');
+  fs.writeFileSync(path.join(templates, '_footer.html'), '<footer></footer>');
+
+  const allPosts = [];
+  for (const [name, contents] of Object.entries(sources)) {
+    fs.writeFileSync(path.join(pages, name), contents);
+    const slug = name.replace(/\.[^.]+$/, '');
+    allPosts.push({
+      sourcePath: 'src/pages/' + name,
+      slug,
+      title: slug,
+      url: './' + slug + '.html',
+      tags: [],
+      categoryPath: ['AI'],
+      created_at: '2026-01-01',
+      updated_at: '2026-01-01'
+    });
+  }
+
+  const paths = { root, pages, public: publicDir, templates };
+  const buildContext = (page = {}) => ({ base_url: '/', title: 't', description: 'd', ...page });
+  buildArticles(paths, allPosts, buildContext, 5, {});
+
+  return {
+    root,
+    read(slug) { return fs.readFileSync(path.join(publicDir, slug + '.html'), 'utf8'); },
+    clean() { fs.rmSync(root, { recursive: true, force: true }); }
+  };
+}
+
 const tests = {
 
   'walkDir: finds files at any depth': () => {
@@ -242,6 +284,41 @@ const tests = {
   'startsWithWrap: empty body': () => {
     const startsWithWrap = /^\s*<div class="wrap">/i.test('');
     assert(!startsWithWrap);
+  },
+
+  // ===== buildArticles end-to-end: boolean flags and paper-info placement =====
+
+  'buildArticles: mathjax: false does not inject MathJax scripts': () => {
+    const fixture = buildArticleFixture({
+      'no-math.html': '---\ntitle: No Math\nmathjax: false\n---\n<p>Inline $x^2$ math.</p>',
+      'math.html': '---\ntitle: Math\nmathjax: true\n---\n<p>Inline $x^2$ math.</p>'
+    });
+    try {
+      const offPage = fixture.read('no-math');
+      assert(!offPage.includes('window.MathJax'), 'mathjax: false must not load MathJax, got: ' + offPage);
+      assert(!offPage.includes('mathjax@3'), 'no MathJax CDN script for mathjax: false');
+      const onPage = fixture.read('math');
+      assert(onPage.includes('window.MathJax'), 'mathjax: true still loads MathJax');
+    } finally { fixture.clean(); }
+  },
+
+  'buildArticles: hasSourceWrap pages render .paper-info inside the wrap': () => {
+    const fixture = buildArticleFixture({
+      'paper.html': '---\ntitle: Paper Post\npaper_title: A Test Paper\npaper_authors: [Ada, Bob]\n---\n\n<div class="wrap">\n\n<h2>Body heading</h2>\n\n<p>Body text.</p>\n\n</div>\n'
+    });
+    try {
+      const page = fixture.read('paper');
+      assert(page.includes('class="info-box paper-info"'), 'paper-info block missing: ' + page);
+      assert(page.includes('A Test Paper'), 'paper title missing from paper-info');
+      assert(page.includes('Ada, Bob'), 'paper authors missing from paper-info');
+      const wrapIdx = page.indexOf('<div class="wrap">');
+      const paperIdx = page.indexOf('paper-info');
+      const bodyIdx = page.indexOf('Body text.');
+      assert(wrapIdx >= 0, 'source wrap should be reused');
+      assert(paperIdx > wrapIdx, 'paper-info must sit inside the wrap');
+      assert(paperIdx < bodyIdx, 'paper-info precedes the article body');
+      assert.equal(page.split('<div class="wrap">').length - 1, 1, 'exactly one wrap div');
+    } finally { fixture.clean(); }
   },
 
   // ===== buildArticleMeta (reproduce key logic) =====
@@ -946,6 +1023,29 @@ window.MathJax = {
     const input = '<html><body><main>No slides</main></body></html>';
     const result = injectSlideStateRestore(input);
     assert.equal(result, input, 'non-slide output unchanged');
+  },
+
+  'taxonomy: ensureTaxonomyRegistry upgrades cached pinyin slug when translation exists': () => {
+    const taxonomyModule = require('../lib/taxonomy');
+    const tmpDir = fs.mkdtempSync(path.join(require('os').tmpdir(), 'tax-upgrade-'));
+    const regPath = path.join(tmpDir, 'taxonomy-slugs.json');
+    try {
+      fs.writeFileSync(regPath, JSON.stringify({
+        version: 2,
+        tags: {},
+        categorySlugs: { '扩散模型': 'kuo-san-mo-xing' }
+      }));
+      const resolver = taxonomyModule.ensureTaxonomyRegistry([{
+        tags: [],
+        categoryPaths: [['AI', '扩散模型']]
+      }], { registryPath: regPath });
+      assert.equal(resolver.getNameSlug('扩散模型'), 'diffusion-model');
+      const saved = JSON.parse(fs.readFileSync(regPath, 'utf8'));
+      assert.equal(saved.categorySlugs['扩散模型'], 'diffusion-model',
+        'stale pinyin cache should upgrade to translation');
+    } finally {
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   },
 };
 

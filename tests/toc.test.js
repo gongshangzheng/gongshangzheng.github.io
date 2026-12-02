@@ -297,6 +297,52 @@ const tests = {
     assert(sidebar.includes('基础'), sidebar);
   },
 
+  'buildTocSidebar: treeSrc option is propagated so the ?v= hash survives': () => {
+    const taxonomy = createTaxonomyResolver({ version: 1, tags: {}, categories: {}, subcategories: {} });
+    const posts = [{
+      slug: 'demo',
+      title: 'Demo',
+      url: './demo.html',
+      categoryPath: ['人工智能', '基础'],
+      created_at: '2026-01-01'
+    }];
+    const { sidebar } = buildTocSidebar([], posts, posts[0], taxonomy, {
+      treeSrc: 'assets/data/category-tree.json?v=abc1234567'
+    });
+    assert(sidebar.includes('data-src="assets/data/category-tree.json?v=abc1234567"'), sidebar);
+    assert(!sidebar.includes('data-src="assets/data/category-tree.json"'), 'bare path must not be emitted when a versioned src is given');
+  },
+
+  'buildTocSidebar: data-initial-path comes from the current post alone': () => {
+    const taxonomy = createTaxonomyResolver({ version: 1, tags: {}, categories: {}, subcategories: {} });
+    const current = {
+      slug: 'deep',
+      title: 'Deep',
+      url: './deep.html',
+      categoryPath: ['AI', '图像压缩', '红外图像压缩'],
+      created_at: '2026-01-01'
+    };
+    // Only the current post is passed: no site-wide tree is needed any more.
+    const { sidebar } = buildTocSidebar([], [current], current, taxonomy);
+    assert(sidebar.includes('data-initial-path='), sidebar);
+    assert(sidebar.includes('图像压缩') && sidebar.includes('红外图像压缩'), 'initial path keeps the full category path: ' + sidebar);
+    assert(sidebar.includes('data-src="assets/data/category-tree.json"'), sidebar);
+  },
+
+  'buildTocSidebar: posts without categories emit no category browser': () => {
+    const taxonomy = createTaxonomyResolver({ version: 1, tags: {}, categories: {}, subcategories: {} });
+    const posts = [{ slug: 'plain', title: 'Plain', url: './plain.html', created_at: '2026-01-01' }];
+    const { sidebar } = buildTocSidebar([{ level: 2, text: 'Intro', id: 'Intro' }], posts, posts[0], taxonomy);
+    assert(sidebar.includes('toc-sidebar'));
+    assert(!sidebar.includes('category-browser'), 'uncategorised article gets no category nav');
+  },
+
+  'processHeadings: unclosed <div class="…" tag does not hang': () => {
+    const html = `<div class="info-box"><div class="stats"`;
+    const { headings } = processHeadings(html);
+    assert(Array.isArray(headings), 'processHeadings must return instead of looping');
+  },
+
   'buildCategoryTree: folder slugs come from the taxonomy registry': () => {
     const { buildCategoryTree } = require('../lib/toc');
     const taxonomy = createTaxonomyResolver({ version: 1, tags: {}, categories: {}, subcategories: {} });
