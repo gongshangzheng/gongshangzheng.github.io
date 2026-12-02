@@ -172,7 +172,7 @@
         if (tooltip) {
           tooltip.hidden = false;
           tooltip.innerHTML = '<strong>' + node.title + '</strong><br>' +
-            (node.subcategory || (node.categories || []).join(' / ') || '未分类') + '<br>' +
+            ((node.categoryPath && node.categoryPath.length ? node.categoryPath.join(' / ') : '') || node.subcategory || (node.categories || []).join(' / ') || '未分类') + '<br>' +
             '连接数：' + (node.degree || 0);
           tooltip.style.left = Math.min(node.x + 18, width - 180) + 'px';
           tooltip.style.top = Math.max(12, node.y - 12) + 'px';
