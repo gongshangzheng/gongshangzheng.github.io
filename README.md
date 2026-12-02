@@ -7,29 +7,30 @@ A minimalist blog built with pure HTML, CSS, and JavaScript. No frameworks.
 ```bash
 npm install
 node build.js
+npm test
+npm run serve
 ```
 
 ## Features
 
 - 🌓 Dark/Light mode
-- 🎵 Music player support
-- 📱 Responsive design
-- ⚡ Zero dependencies
+- 🎵 Background audio support (`audio_src` frontmatter)
+- 📱 Responsive design & automated image variants
 
 ## Deployment
 
-Push to GitHub and GitHub Actions will auto-build and deploy.
+Push to `main` on GitHub and GitHub Actions will auto-build, test, and deploy to GitHub Pages.
 
-## Music
+## Audio
 
-Add music with the `<music-player>` tag in Markdown:
+Add background music via frontmatter:
 
-```html
-<music-player title="Track Name" src="/media/song.mp3"></music-player>
+```yaml
+audio_src: "media/audio/song.mp3"
 ```
 
-Or use native audio:
+Or embed native HTML audio:
 
 ```html
-<audio controls src="/media/song.mp3"></audio>
+<audio controls src="media/audio/song.mp3"></audio>
 ```

@@ -111,7 +111,7 @@ function startWatcher() {
   const watchDirs = [
     path.join(ROOT, 'src'),
     path.join(ROOT, 'lib'),
-    path.join(ROOT, 'templates'),
+    path.join(ROOT, 'assets'),
     path.join(ROOT, 'data'),
   ].filter(p => fs.existsSync(p));
 
@@ -125,7 +125,7 @@ function startWatcher() {
   watchDirs.forEach(dir => {
     fs.watch(dir, { recursive: true }, (event, filename) => {
       if (!filename || ignored.test(filename)) return;
-      console.log(`   📝 Changed: src/${filename}`);
+      console.log(`   📝 Changed: ${path.basename(dir)}/${filename}`);
       scheduleBuild();
     });
   });
@@ -137,11 +137,11 @@ function startWatcher() {
     });
   });
 
-  console.log(`   👀 Watching: ${watchDirs.map(d => path.basename(d)).join(', ')} + config.json`);
+  console.log(`   👀 Watching: ${watchDirs.map(d => path.basename(d)).join(', ')} + config.json, build.js`);
 }
 
 // ---------- HTTP server ----------
-function serve(req, res, filePath, status = 200) {
+function serve(req, res, filePath, status = 200, watch = WATCH) {
   const ext = path.extname(filePath).toLowerCase();
   const contentType = MIME[ext] || 'application/octet-stream';
 
@@ -152,7 +152,7 @@ function serve(req, res, filePath, status = 200) {
       return;
     }
 
-    if (ext === '.html' && WATCH) {
+    if (ext === '.html' && watch) {
       fs.readFile(filePath, (readError, data) => {
         if (readError) {
           res.writeHead(404, { 'Content-Type': 'text/plain' });
@@ -210,65 +210,89 @@ function serve(req, res, filePath, status = 200) {
   });
 }
 
-const server = http.createServer((req, res) => {
-  let p = decodeURIComponent(req.url);
-  if (!p.startsWith('/')) p = '/' + p;
+function createPreviewServer(options = {}) {
+  const publicRoot = path.resolve(options.publicDir || PUBLIC);
+  const watch = options.watch !== undefined ? options.watch : WATCH;
 
-  // / -> index.html
-  if (p === '/') p = '/index.html';
-
-  const fp = path.join(PUBLIC, p);
-
-  // Security: prevent path traversal
-  if (!fp.startsWith(PUBLIC)) {
-    res.writeHead(403); res.end('Forbidden');
-    return;
-  }
-
-  fs.stat(fp, (err, stats) => {
-    if (err) {
-      // File not found: try .html suffix, then directory/index.html
-      const html = path.join(PUBLIC, p.replace(/\/$/, '') + '.html');
-      fs.stat(html, (e2, s2) => {
-        if (!e2 && s2.isFile()) return serve(req, res, html);
-        const idx = path.join(PUBLIC, p, 'index.html');
-        fs.stat(idx, (e3, s3) => {
-          if (!e3 && s3.isFile()) return serve(req, res, idx);
-          res.writeHead(404, {'Content-Type':'text/plain'}); res.end('Not Found: ' + p);
-        });
-      });
+  return http.createServer((req, res) => {
+    let p;
+    try {
+      const parsed = new URL(req.url || '/', 'http://localhost');
+      p = decodeURIComponent(parsed.pathname);
+    } catch (_) {
+      res.writeHead(400, { 'Content-Type': 'text/plain' });
+      res.end('Bad Request');
       return;
     }
-    if (stats.isFile()) return serve(req, res, fp);
-    // Directory: try index.html inside it
-    const idx = path.join(fp, 'index.html');
-    fs.stat(idx, (e2, s2) => {
-      if (!e2 && s2.isFile()) return serve(req, res, idx);
-      // No index.html: try同名 .html (e.g. /categories/AI → categories/AI.html)
-      const html = path.join(PUBLIC, p.replace(/\/$/, '') + '.html');
-      fs.stat(html, (e3, s3) => {
-        if (!e3 && s3.isFile()) return serve(req, res, html);
-        res.writeHead(404, {'Content-Type':'text/plain'}); res.end('Not Found: ' + p);
+    if (!p.startsWith('/')) p = '/' + p;
+
+    // / -> index.html
+    if (p === '/') p = '/index.html';
+
+    const fp = path.resolve(publicRoot, '.' + p);
+
+    // Security: prevent path traversal (enforce directory boundary)
+    if (fp !== publicRoot && !fp.startsWith(publicRoot + path.sep)) {
+      res.writeHead(403, { 'Content-Type': 'text/plain' });
+      res.end('Forbidden');
+      return;
+    }
+
+    fs.stat(fp, (err, stats) => {
+      if (err) {
+        // File not found: try .html suffix, then directory/index.html
+        const html = path.resolve(publicRoot, '.' + p.replace(/\/$/, '') + '.html');
+        if (html !== publicRoot && !html.startsWith(publicRoot + path.sep)) {
+          res.writeHead(403, { 'Content-Type': 'text/plain' });
+          res.end('Forbidden');
+          return;
+        }
+        fs.stat(html, (e2, s2) => {
+          if (!e2 && s2.isFile()) return serve(req, res, html, 200, watch);
+          const idx = path.join(fp, 'index.html');
+          fs.stat(idx, (e3, s3) => {
+            if (!e3 && s3.isFile()) return serve(req, res, idx, 200, watch);
+            res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not Found: ' + p);
+          });
+        });
+        return;
+      }
+      if (stats.isFile()) return serve(req, res, fp, 200, watch);
+      // Directory: try index.html inside it
+      const idx = path.join(fp, 'index.html');
+      fs.stat(idx, (e2, s2) => {
+        if (!e2 && s2.isFile()) return serve(req, res, idx, 200, watch);
+        // No index.html: try同名 .html (e.g. /categories/AI → categories/AI.html)
+        const html = path.resolve(publicRoot, '.' + p.replace(/\/$/, '') + '.html');
+        fs.stat(html, (e3, s3) => {
+          if (!e3 && s3.isFile()) return serve(req, res, html, 200, watch);
+          res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not Found: ' + p);
+        });
       });
     });
   });
-});
+}
 
 // ---------- Start ----------
 const PORT = 4000;
-server.on('error', (e) => {
-  if (e.code === 'EADDRINUSE') {
-    console.error(`❌ Port ${PORT} is already in use.`);
-    console.error(`   Run: kill $(lsof -t -i :${PORT})`);
-    process.exit(1);
-  }
-  throw e;
-});
-server.listen(PORT, () => {
-  console.log(`🏠 Local preview → http://localhost:${PORT}/`);
-  if (WATCH) {
-    startLiveReload();
-    startWatcher();
-  }
-  console.log('   Ctrl+C to stop');
-});
+if (require.main === module) {
+  const server = createPreviewServer();
+  server.on('error', (e) => {
+    if (e.code === 'EADDRINUSE') {
+      console.error(`❌ Port ${PORT} is already in use.`);
+      console.error(`   Run: kill $(lsof -t -i :${PORT})`);
+      process.exit(1);
+    }
+    throw e;
+  });
+  server.listen(PORT, () => {
+    console.log(`🏠 Local preview → http://localhost:${PORT}/`);
+    if (WATCH) {
+      startLiveReload();
+      startWatcher();
+    }
+    console.log('   Ctrl+C to stop');
+  });
+}
+
+module.exports = { createPreviewServer };
