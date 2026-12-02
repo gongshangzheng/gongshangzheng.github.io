@@ -47,45 +47,54 @@
       var src = sources[i];
       if (!src.trim()) continue;
 
-      /* Light */
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'loose',
-        theme: 'base', themeVariables: VARS.light });
-      var c1 = document.createElement('div');
-      c1.style.cssText = 'position:absolute;left:-9999px';
-      document.body.appendChild(c1);
-      var r1 = await mermaid.render('mml-' + i, src, c1);
-      document.body.removeChild(c1);
-      var lightSvg = document.createElement('div');
-      lightSvg.innerHTML = r1.svg;
-      cleanSvg(lightSvg.firstElementChild);
+      var c1 = null;
+      var c2 = null;
 
-      /* Dark */
-      mermaid.initialize({ startOnLoad: false, securityLevel: 'loose',
-        theme: 'base', themeVariables: VARS.dark });
-      var c2 = document.createElement('div');
-      c2.style.cssText = 'position:absolute;left:-9999px';
-      document.body.appendChild(c2);
-      var r2 = await mermaid.render('mmd-' + i, src, c2);
-      document.body.removeChild(c2);
-      var darkSvg = document.createElement('div');
-      darkSvg.innerHTML = r2.svg;
-      cleanSvg(darkSvg.firstElementChild);
+      try {
+        /* Light */
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'loose',
+          theme: 'base', themeVariables: VARS.light });
+        c1 = document.createElement('div');
+        c1.style.cssText = 'position:absolute;left:-9999px';
+        document.body.appendChild(c1);
+        var r1 = await mermaid.render('mml-' + i, src, c1);
+        var lightSvg = document.createElement('div');
+        lightSvg.innerHTML = r1.svg;
+        cleanSvg(lightSvg.firstElementChild);
 
-      /* Build dual container */
-      var wrap = document.createElement('div');
-      wrap.className = 'mermaid-dual';
+        /* Dark */
+        mermaid.initialize({ startOnLoad: false, securityLevel: 'loose',
+          theme: 'base', themeVariables: VARS.dark });
+        c2 = document.createElement('div');
+        c2.style.cssText = 'position:absolute;left:-9999px';
+        document.body.appendChild(c2);
+        var r2 = await mermaid.render('mmd-' + i, src, c2);
+        var darkSvg = document.createElement('div');
+        darkSvg.innerHTML = r2.svg;
+        cleanSvg(darkSvg.firstElementChild);
 
-      var lightDiv = document.createElement('div');
-      lightDiv.className = 'mermaid-d';
-      lightDiv.appendChild(lightSvg.firstElementChild);
+        /* Build dual container */
+        var wrap = document.createElement('div');
+        wrap.className = 'mermaid-dual';
 
-      var darkDiv = document.createElement('div');
-      darkDiv.className = 'mermaid-d mermaid-d--dark';
-      darkDiv.appendChild(darkSvg.firstElementChild);
+        var lightDiv = document.createElement('div');
+        lightDiv.className = 'mermaid-d';
+        lightDiv.appendChild(lightSvg.firstElementChild);
 
-      wrap.appendChild(lightDiv);
-      wrap.appendChild(darkDiv);
-      pres[i].replaceWith(wrap);
+        var darkDiv = document.createElement('div');
+        darkDiv.className = 'mermaid-d mermaid-d--dark';
+        darkDiv.appendChild(darkSvg.firstElementChild);
+
+        wrap.appendChild(lightDiv);
+        wrap.appendChild(darkDiv);
+        pres[i].replaceWith(wrap);
+      } catch (error) {
+        console.error('Mermaid diagram ' + i + ' failed to render', error);
+      } finally {
+        [c1, c2].forEach(function (container) {
+          if (container && container.parentNode) container.parentNode.removeChild(container);
+        });
+      }
     }
   }
 
