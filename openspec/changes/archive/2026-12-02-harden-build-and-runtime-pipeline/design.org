@@ -1,0 +1,106 @@
+#+TITLE: Design: Harden Build and Runtime Pipeline
+
+* Context
+
+=gongshangzheng.github.io= is a custom Node.js static blog generator (=build.js= + =lib/= + =src/templates/=) compiling 814 source articles under =src/pages/= into =public/=, paired with a local watch/preview server (=preview.js=) and deferred browser runtime bundles (=assets/js/=). See =proposal.org= for motivation and =specs/= for behavioral requirements.
+
+Measured repository baselines prior to this change:
+
+| Baseline Item | Measured Value | Target After Change |
+|---------------+----------------+---------------------|
+| Top-level alias redirect pages pointing to =./<slug>.html= | 50 broken pages | 0 broken pages |
+| =mathjax: false= pages still receiving =window.MathJax= | 5 pages | 0 pages |
+| =.cache/post-graph-db.json= size | 102 MB | < 2 MB |
+| =post-graph= pages displaying =未分类= in tooltips | 22 / 22 pages | 0 pages |
+| =[[@Title]]= cross-links indexed as graph edges | 0 / 35 links | All valid targets indexed |
+| Duplicate =#back-to-top= IDs per rendered page | 2 per page | 1 per page |
+| Automated test suite (=node tests/run.js=) | 239 passed | All passing + new regression tests |
+
+* Goals / Non-Goals
+
+** Goals
+
+- Resolve all 20 findings (#1–#20) from the repository audit without changing valid rendered output for unaffected articles.
+- Partition implementation into four file-disjoint tracks so four coding agents (=zcode=, =pi=, =kimi=, plus =codex= or a second =zcode=) can execute concurrently in isolated Git worktrees via Herdr Desktop (=hc=).
+- Keep =public/= and =.cache/= clean of unintended diffs and leave =.agents/skills/site-dev/SKILL.md= synchronized with code changes.
+
+** Non-Goals
+
+- The six minor omitted audit items (=feeds.js= invalid date fallback, =innerHTML= title escaping in search/post-list, extra =SELF_CLOSING_SHORTCODES= entries, =check-figure-whitespace.py= parameter cleanup, =escapeHtml= helper deduplication, and =auto-push.sh= staging scope) are out of scope.
+- =.agents/skills/arxiv-paper-digest/= Python crawler, =scripts/*.py= one-off migration tools, and =src/pages/= article content fixes are untouched.
+
+* Decisions
+
+** 1. Frontmatter comments and boolean flag evaluation
+
+Keep =parseYamlBlock= returning string values (="true"= / ="false"=) for backward compatibility with =tests/parser.test.js= (=draft: 'false'=). Fix =#= comment skipping in =lib/parser.js= (=if (key.startsWith('#')) { i++; continue; }=) and apply explicit truthiness checks (=val === true || String(val).toLowerCase() === 'true'=) at flag consumers (=build.js= for =excluded=, =lib/generators/articles.js= for =slide= and =mathjax=).
+
+Alternative considered: Coercing ="false"= to =false= inside =parseFrontmatter=. That breaks existing parser assertions and risks breaking downstream string callers, whereas checking booleans at consumer boundaries matches how =build.js= already handles =pin=.
+
+** 2. Alias redirect target resolution
+
+In =lib/generators/taxonomy-pages.js:writeAliasRedirect=, compute the relative prefix from =outRel= directory depth (='../'.repeat(depth)= replacing =./= on =targetHref=, or emit root-relative =/<slug>.html= matching =config.json= =base_url: "/"=). Using depth-adjusted =../= keeps both local sub-path serving and root-domain hosting valid.
+
+Alternative considered: Injecting =<base href="/">= into redirect shells, which still breaks relative file-based tests and non-root previews.
+
+** 3. Placeholder restoration and single-pass link rewriting
+
+Replace string replacements in =lib/generators/transform.js:wrapBareParagraphs=, =lib/replace.js:processBody=, and =lib/generators/articles.js= (=toc_sidebar= / =toc_toggle= injections) with callback replacements (=() => block=). In =lib/replace.js=, rewrite the =wiki=, =arxiv=, =github=, and =google= =while (re.exec)= mutation loops as single-pass =.replace()= calls.
+
+Alternative considered: Escaping =$= as =$$$$= before string replacement, which is error-prone and allocates extra copies.
+
+** 4. Subprocess safety and original-image preservation
+
+Replace =execSync= shell command strings in =build.js:convertMediaImagesToWebP= with =execFileSync= argument arrays, check =fs.statSync(webpFile).size > 0= before deleting =srcFile=, and remove =tmpPng= inside a =finally= block. Replace =ls ${pattern}= in =lib/lint-html.js:expandPatterns= with Node directory reads (=fs.readdirSync=) and suffix/glob filtering.
+
+Alternative considered: Shell-quoting filenames, which still fails on edge cases such as =$= or backticks inside double quotes.
+
+** 5. Post-graph cache compaction and category tooltip parity
+
+In =lib/post-graph-db.js=, hash =lookupHash= with =crypto.createHash('sha1').update(...).digest('hex')= instead of storing the raw 120 KB JSON string on every node, and strip any leading =@= in =extractPostLinks= (=wikiMatch[1].trim().replace(/^@/, '')=). In =assets/js/post-graph-runtime.js=, format node categories from =node.categoryPath= (=(node.categoryPath || []).join(' / ') || '未分类'=).
+
+Alternative considered: Moving =lookupHash= to a top-level field, which would require bumping =GRAPH_DB_VERSION=; hashing it keeps the schema identical while shrinking =.cache/post-graph-db.json= from 102 MB to under 2 MB.
+
+** 6. Category-tree =?v== propagation, linear lookups, and preview server routing
+
+Forward =options= from =buildTocSidebar= to =buildCategoryHtml= in =lib/toc.js= so =data-src= receives =assets/data/category-tree.json?v=<version>=. Compute =initialPath= directly from =currentPost.categoryPath= (with =getCategoryPaths(currentPost)= fallback) instead of calling =buildCategoryTree(posts, currentPost, taxonomy)= on every article. Pre-index =postMap= outside the article loop in =lib/generators/articles.js=, read =registryInput.articles[sourcePath]= directly in =lib/article-slugs.js:getArticleSlug=, reuse pre-read post contents across =build.js= stages, and unify =lib/taxonomy.js:ensureEntry= so new translations in =data/category-names.json= upgrade cached pinyin slugs.
+
+In =preview.js=, parse =req.url= with =new URL(req.url, 'http://localhost')= inside a =try/catch= (returning =400= on invalid URI encoding), resolve =fp= and verify =fp === PUBLIC || fp.startsWith(PUBLIC + path.sep)=, and watch =assets/= instead of the non-existent root =templates/= directory.
+
+** 7. Dependency and dead-code removal
+
+Remove unused =better-sqlite3= from =package.json= and =package-lock.json=, delete dead functions verified across the entire repository (=parseTomlBlock= in =lib/parser.js=, =processBody= in =lib/generators/transform.js=, =wrapBareLi= and dead no-op regex line 441 in =lib/replace.js=, =renderCategoryBrowserNode= in =lib/toc.js=, =usedCategorySlugs= in =lib/taxonomy.js=, =breadcrumbParts=/=parentSlugs= in =lib/generators/taxonomy-pages.js=, =collectCategorySlugs= in =assets/js/runtime/toc.js=, and =lib/shortcode-deps.js=), and update =scripts/skill-evolution-hook.js= plus =README.md=.
+
+* Parallel Execution Architecture (Herdr Desktop ~hc~)
+
+Verified runtime environment: Herdr Desktop caller terminal =$HC_TERMINAL_ID= is =t10x= (=hc get t10x= live), and =zcode=, =pi=, =kimi=, =codex=, and =agy= binaries are installed. Note that =hc= requires running outside sandboxed subshells that restrict socket access; when executing via =hc=, each worker runs in its own isolated =git worktree= created from =main= without touching the primary working directory.
+
+** Wave 1: Four Disjoint Parallel Tracks
+
+| Track | Worktree / Branch | Recommended Agent | Strictly Owned Files (Disjoint) |
+|-------+-------------------+-------------------+---------------------------------|
+| Track A | =../wt-audit-a= (=audit/track-a=) | =zcode= | =lib/parser.js=, =lib/generators/transform.js=, =lib/replace.js=, =tests/parser.test.js=, =tests/replace.test.js=, =tests/transform-safety.test.js= |
+| Track B | =../wt-audit-b= (=audit/track-b=) | =pi= | =lib/generators/taxonomy-pages.js=, =lib/generators/articles.js=, =lib/toc.js=, =lib/taxonomy.js=, =lib/article-slugs.js=, =lib/utils.js=, =tests/taxonomy-alias-redirect.test.js=, =tests/toc.test.js=, =tests/generator.test.js= |
+| Track C | =../wt-audit-c= (=audit/track-c=) | =kimi= | =lib/post-graph-db.js=, =assets/js/post-graph-runtime.js=, =assets/js/mermaid-init.js=, =assets/js/runtime/toc.js=, =src/templates/_footer.html=, =tests/post-graph-db.test.js= |
+| Track D | =../wt-audit-d= (=audit/track-d=) | =codex= (or 2nd =zcode=) | =build.js=, =preview.js=, =lib/lint-html.js=, =scripts/optimize-images.js=, =lib/shortcode-deps.js= (delete), =scripts/skill-evolution-hook.js=, =package.json=, =package-lock.json=, =README.md=, =tests/preview.test.js=, =tests/lint-html.test.js= |
+
+Coordination rules for all four workers launched via =hc run --bg --name <track> --cwd <worktree> <agent> "<brief>"=:
+
+- Each worker edits only its listed owned files, runs =node tests/run.js= inside its own worktree, must not spawn nested subagents, and reports completion or blockers via =hc send t10x=.
+- Because =node_modules/= and =.cache/= are untracked in worktrees, symlink read-only =node_modules= inside each worktree so tests run cleanly without mutating shared =public/=.
+
+** Wave 2: Serial Integration & Verification
+
+1. Coordinator verifies each worker's =git diff= against owned-file boundaries, merges the four branches into =main=, and removes the four temporary worktrees and branches.
+2. Coordinator updates =.agents/skills/site-dev/SKILL.md= to match removed =lib/shortcode-deps.js=, removed =processBody= in =transform.js=, =preview.js= watching =assets/=, and =build.js= changes.
+3. Coordinator runs =FORCE_BUILD=1 node build.js= and =npm test=, verifies all six live-output invariants in =public/= and =.cache/=, and runs the impeccable visual detector against local =preview.js= for both the homepage and a sample article page because =src/templates/_footer.html= was modified.
+
+* Risks / Trade-offs
+
+- *Cross-track runtime pairing (=toc.js= =?v== + =preview.js= query stripping)* → Track B adds =?v=<hash>= to =data-src= while Track D teaches =preview.js= to strip =?query=. Each track passes unit tests independently in Wave 1; full browser/preview integration is verified together in Wave 2 right after merge.
+- *Worktree =node_modules= availability* → =npm test= loads =marked=, =pinyin-pro=, and =sharp= from =node_modules/=. Symlinking =node_modules= from the main repo root lets Wave 1 tests run cleanly; Track D edits =package.json= and =package-lock.json= (or coordinator runs =npm prune= in Wave 2) without mutating shared =node_modules= mid-flight.
+- *Uncommitted draft history files in main workspace* → Current =git status= shows two untracked =daily-history= files in =src/=. Worktrees branched from =HEAD= leave those untracked files untouched during Wave 1.
+
+* Migration Plan
+
+Merge the four Wave 1 branches sequentially into =main=, regenerate =public/= and =.cache/= via =FORCE_BUILD=1 node build.js=, and verify with =npm test= plus =impeccable detect=. If any track introduces a regression discovered during Wave 2, revert that track's merge commit cleanly without disturbing the other tracks.

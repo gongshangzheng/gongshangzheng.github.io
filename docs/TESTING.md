@@ -37,20 +37,22 @@ module.exports = { tests, name: 'mymodule' };
 
 | File | Tests |
 |------|-------|
-| generator | 85 |
+| generator | 88 |
 | knowledge-page | 3 |
-| lint-html | 27 |
+| lint-html | 28 |
 | media-images | 1 |
 | parser | 28 |
 | perf-budget | 11 |
-| post-graph-db | 4 |
-| replace | 47 |
+| post-graph-db | 7 |
+| preview | 1 |
+| replace | 52 |
 | Slides | 1 |
-| taxonomy-alias-redirect | 1 |
-| toc | 31 |
+| taxonomy-alias-redirect | 2 |
+| toc | 35 |
+| transform-safety | 5 |
 
 ## Coverage
 
-**Total:** 239 tests across 11 modules.
+**Total:** 262 tests across 13 modules.
 
 See `docs/coverage.md` for per-module breakdown.
