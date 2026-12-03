@@ -66,6 +66,6 @@ A / B / C / D + 理由
 
 ## 强制要求
 
-- 检查 ~/Org/roam/note/<title>.org
+- 检查 ~/Org/wiki/domains/history/<title>.org
 - 检查 ~/gongshangzheng.github.io/src/pages/<slug>.html
 - 每个缺口必须给出具体补充内容

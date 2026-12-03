@@ -57,7 +57,7 @@
 - 每个 subagent 至少 2 个独立来源 URL。
 - 每个 subagent 至少 2 个具体场景/人物故事。
 - 每个 subagent 至少 5 个日期/数字/具体数据。
-- 所有内容直接返回，不把素材写入 `~/Org/roam/` 根目录。
+- 所有内容直接返回，不把素材写入 `~/Org/wiki/` 目录。
 - Subagent 派出后，**持续轮询** `check_pending_tasks`，直到全部 subagent 都 resolved 才停止。期间不要停下来等、不要盲目等待通知，主动轮询直到所有结果回来。
 
 ## SubAgent 监控与故障处理
