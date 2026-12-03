@@ -1,15 +1,15 @@
 # Test Results
 
-**Run:** 2026-12-02T13:51:10.807Z
+**Run:** 2026-12-03T09:31:23.402Z
 
 ## Summary
 
 | Metric | Value |
 |--------|-------|
-| Total | 262 |
-| Passed | 262 |
+| Total | 259 |
+| Passed | 259 |
 | Failed | 0 |
-| Duration | 9.34s |
+| Duration | 14.41s |
 
 ## Per-Module Results
 

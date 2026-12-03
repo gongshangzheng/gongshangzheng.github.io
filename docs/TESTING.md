@@ -38,7 +38,6 @@ module.exports = { tests, name: 'mymodule' };
 | File | Tests |
 |------|-------|
 | generator | 88 |
-| knowledge-page | 3 |
 | lint-html | 28 |
 | media-images | 1 |
 | parser | 28 |
@@ -53,6 +52,6 @@ module.exports = { tests, name: 'mymodule' };
 
 ## Coverage
 
-**Total:** 262 tests across 13 modules.
+**Total:** 259 tests across 12 modules.
 
 See `docs/coverage.md` for per-module breakdown.
