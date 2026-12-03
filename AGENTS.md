@@ -10,7 +10,7 @@
 ## Architecture navigation contract
 
 - **Consult before editing**: Before adding, moving, deleting, or rewiring `build.js`, `lib/` generators/helpers, `src/templates/`, `assets/`, or `scripts/` utilities, read `.agents/skills/site-dev/SKILL.md`.
-- **Sync after editing**: Whenever a change alters those structural modules, build stages, or data artifacts (for example `knowledge-scope.json`, `scripts/sync-knowledge.py`, or `data/knowledge-manifest.json`), update `.agents/skills/site-dev/SKILL.md` in the same change and run `node tests/run.js`.
+- **Sync after editing**: Whenever a change alters those structural modules, build stages, or data artifacts (for example `config.json`, `assets/css/css-manifest.json`, or `data/article-slugs.json`), update `.agents/skills/site-dev/SKILL.md` in the same change and run `node tests/run.js`.
 
 ## Visual changes
 

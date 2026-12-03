@@ -38,16 +38,11 @@ description: |
 ```
 build.js              # 入口：tests → clean → copy → collect → build
 preview.js            # 本地预览服务器（监听 src/lib/assets/data + 查询参数与路径安全校验）
-knowledge-scope.json  # WeKnora 公开知识筛选配置（供 scripts/sync-knowledge.py 读取）
-data/
-  knowledge-manifest.json # 构建时静态知识库清单（scripts/sync-knowledge.py 生成）
-scripts/
-  sync-knowledge.py     # 从本机 WeKnora Lite 导出公开知识清单到 data/knowledge-manifest.json（离线自动跳过）
 lib/
   config.js               # CONFIG, PATHS, RECENT_COUNT
   parser.js               # parseFrontmatter (YAML/TOML), parseListField, render
   generator.js            # 聚合生成器入口（委托 lib/generators/*）
-  generators/             # articles.js, feeds.js, knowledge-page.js, meta.js, page.js, post-graph.js, post-list.js, scripts.js, taxonomy-pages.js, transform.js
+  generators/             # articles.js, feeds.js, meta.js, page.js, post-graph.js, post-list.js, scripts.js, taxonomy-pages.js, transform.js
   taxonomy.js             # 分类路径解析与翻译注册表
   article-slugs.js        # 中文标题转拼音 slug 注册表
   lint-html.js            # Frontmatter/HTML/Shortcode/图片格式校验，单页模式自动输出元素构成统计
@@ -69,14 +64,14 @@ src/
   slides/                 # 独立幻灯片源码
 assets/
   css/
-    modules/              # 全站样式模块源文件（含 knowledge.css）；构建时合并为 public/assets/css/hugo-theme.css
+    modules/              # 全站样式模块源文件；构建时合并为 public/assets/css/hugo-theme.css
     plots.css             # functionplot / jsxgraph 样式
     slides.css            # 幻灯片样式
-  js/                     # 站点前端运行时脚本（dark-mode, knowledge-page, search, citation, toc 等）
+  js/                     # 站点前端运行时脚本（dark-mode, search, citation, toc 等）
 public/                   # 构建输出（git deploy 目标，CI 自动生成）
 tests/
   run.js                  # 测试运行器（自动发现 tests/*.test.js）
-  *.test.js               # generator / knowledge-page / lint-html / parser / perf-budget / post-graph-db / replace / slides / taxonomy-alias-redirect / toc
+  *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / slides / taxonomy-alias-redirect / toc
 ```
 
 ---

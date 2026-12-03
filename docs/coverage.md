@@ -3,7 +3,6 @@
 | Module | Tests |
 |--------|-------|
 | generator | 88 |
-| knowledge-page | 3 |
 | lint-html | 28 |
 | media-images | 1 |
 | parser | 28 |
@@ -16,4 +15,4 @@
 | toc | 35 |
 | transform-safety | 5 |
 
-**Total:** 262 tests across 13 modules.
+**Total:** 259 tests across 12 modules.
