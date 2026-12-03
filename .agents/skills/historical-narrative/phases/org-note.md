@@ -9,7 +9,7 @@ emacs --script ~/.hanako/skills/org-roam-capture/org-roam-capture-template.el re
 笔记目录：
 
 ```text
-~/Org/roam/note/
+~/Org/wiki/domains/history/
 ```
 
 ## 编年体结构
