@@ -25,6 +25,13 @@
 - The primary agent integrates the findings, checks evidence and version boundaries, and owns the article's argument, mathematical reasoning, draft, and OpenSpec consistency.
 - Follow the `read-article` source extraction workflow for papers. Record official URLs and figure locations; distinguish original architecture diagrams from capability examples. When no public architecture diagram or technical report is found, record that gap rather than inventing one.
 
+## Research materials
+
+- Papers live in exactly one place: the WeKnora `论文库` (full text + abstract card, keyed by arXiv ID). Ingest with `weknora.py ingest-paper --kb 论文库 --arxiv <id> --apply`; when an abstract-only card already owns the ID, add `--force` to replace it with the full text.
+- **Do not recreate a `raw/` directory.** It was retired on 2026-12-05: it was gitignored, so the extracted text existed only on one machine, and it duplicated every paper a second time next to the knowledge base. Save reading notes as wiki cards, not as files under a research scratch tree.
+- To inspect a paper's LaTeX source, fetch it on demand with `doc_intake.py arxiv-tmp <arxiv-id>` (writes to `/tmp`, cleared on reboot) and discard it afterwards.
+- Search both knowledge stores before answering from memory: WeKnora for long text (`weknora.py search`, chunk-level results with scores) and Refto for saved webpages (`refto__search_items`, item-level). Neither replaces the other: a 2026-12-05 check found a paper in Refto that the paper KB did not hold.
+
 ## Writing requirements
 
 1. Make connections between sentences explicit. When two statements appear consecutively and the second does not directly continue the first, insert a sentence explaining their relationship. Readers should not have to infer whether the relationship is contrast, cause and effect, or additional information. Apply the same rule to questions and answers: after posing a question, include at least one intervening sentence before developing the answer.
