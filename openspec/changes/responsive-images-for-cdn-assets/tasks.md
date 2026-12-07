@@ -37,7 +37,9 @@
 - [x] 4.3 退役无条件 `publicDir` 检查，改为「清单优先、未覆盖路径才看站点侧」— 证据：同 commit，JSDoc 已写明两类来源的优先级
 - [x] 4.4 `lib/generators/articles.js` 两处调用相应调整 — 证据：签名与过渡期能力保留，只更新注释
 - [x] 4.5 保留原图上界候选与 `sizes` 常量 — 证据：`IMG_SIZES` 无改动，原图仍作 `Math.max(width,height)w` 候选
-- [ ] 4.6 抽查 `agent-tutorial.html`、`a-survey-of-mamba.html`、`kv-cache-fundamentals.html` 的 srcset 候选，逐个 `curl -sIL` 验证可达（jsDelivr 对本仓返 301 → raw，必须跟随跳转，只看 `-I` 会误判）
+- [x] 4.6 抽查 `agent-tutorial.html`、`a-survey-of-mamba.html`、`kv-cache-fundamentals.html` 的 srcset 候选，逐个 `curl -sIL` 验证可达（jsDelivr 对本仓返 301 → raw，必须跟随跳转，只看 `-I` 会误判）— **部分完成**：三个页面的候选已确认为 `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/<path>.wNNN.webp`，host 与 ref 与 `src` 逐字相同（合流验证 `reports/D-integration.md`）；可达性验证仍需派生图发布后才能做
+- [x] 4.7 合流验证 B×C：清单 → CDN 候选 → 门禁计数端到端成立 — 证据：`feat/responsive-img-d-integration` `62077e44`，`largeWithoutSrcset` 1000 → 990，差额 −10 正好是清单里 10 条 `width>1600` 的条目，违规中引用清单路径的为 0；`tests/run.js` 273/272
+- [ ] 4.8 把 `data/media-variants.json` 并入 `buildGlobalsFingerprint()`（Unit D 报的 R1）：只改清单不改正文时 `node build.js` 会复用旧 HTML，发布后清单从 20 条变 975 条也不会触发重建 — Unit F（`feat/responsive-img-f-fingerprint`）在处理
 
 ## 5. CI 恢复绿
 
