@@ -13,7 +13,7 @@
 | 有派生图的图片总数 | 32（build 报告 `image variants: 0 built, 32 reused, 1 skipped, 32 total`） |
 | `data/media-dims.json` 条目 | 1740 |
 
-`scanReferencedMedia` 的属性正则只匹配 `(?:\./)?media/...`，CDN 绝对 URL 进不了变体队列；`plannedVariantWidths` 按 960/1600 两档规划，原图更宽才出档位。jsDelivr 按 `<user>/<repo>@<ref>/<path>` 取文件，单文件超过 20MB 不代理（迁移文档已记录 21.1MB 的 `lip-sync-safari.m4v`）。
+`scanReferencedMedia` 的属性正则只匹配 `(?:\./)?media/...`，CDN 绝对 URL 进不了变体队列；`plannedVariantWidths` 按 960/1600 两档规划，原图更宽才出档位。jsDelivr 按 `<user>/<repo>@<ref>/<path>` 取文件。
 
 ## Goals / Non-Goals
 
@@ -46,10 +46,34 @@
 
 **档位规则沿用 `plannedVariantWidths`。** 原图宽度大于 960 才出 `w960`，大于 1600 才出 `w1600`，原图永远作为上界候选。这样既有的 32 张图行为不变，新增的 1000 张图按同一规则补齐。
 
+## 派生图规格与体积实测
+
+档位与编码参数沿用 `lib/media-images.js` 的现有实现，不新造参数：`resize({ width, withoutEnlargement: true }).webp({ quality: 82, effort: 2 })`，档位 `VARIANT_WIDTHS = [960, 1600]`。975 张图宽度都 >1600，两档均命中。
+
+命名固定为 `<原仓库路径去掉 .webp 扩展名>.w960.webp` / `.w1600.webp`，即 `media/images/<slug>/<name>.w960.webp`，URL 为 `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/media/images/<slug>/<name>.w960.webp`，ref 与 `src` 同为 `@main`。这条规则就是 `variantRelPath` 的现有实现，Unit B 必须复用，不得新造 `@宽` 之类命名。
+
+体积估算用存量 32 个真实派生文件做锚点（19 个 w960、13 个 w1600，参数与将来一致），不靠猜：
+
+| 档位 | bytes/MPix 中位 | p25 | p75 |
+|---|---|---|---|
+| w960 | 65,647 | 50,137 | 78,430 |
+| w1600 | 43,498 | 32,824 | 49,515 |
+
+975 张图的派生像素为 w960 482.3 MPix、w1600 1339.7 MPix，总量公式：
+
+```
+total = Σ_i [ 960 × round(H_i × 960 / W_i) × bpp960 + 1600 × round(H_i × 1600 / W_i) × bpp1600 ]
+```
+
+代入中位 bpp 得 **85.8 MB**（p25 65.0 MB / p75 99.3 MB）。单张最大约 0.29 MB（`media/images/vfhq-2022/statistic-1.webp`，2267×4000），最小 13 KB。对照：原图 163.5 MB / 4096.8 MPix（41,836 B/MPix），派生图约为原图的一半。
+
+落到 images 仓后，该仓从 **1.27 GB 涨到约 1.36 GB**（+86 MB，+6.8%）。gh-pages 侧不增加：站点已有 32 个派生文件、合计 1.8 MB，本 change 不新增站点侧派生图。
+
 ## Risks / Trade-offs
 
 - [images 仓体积增长] → 先用 20 张代表性大图估算两档增量，超过预算就只保留 1600 一档，或导出 AVIF 代替 WebP。
-- [jsDelivr 单文件 20MB 上限] → 生成前对源图与产物做体积检查，超限的图回退单档 srcset 并记入清单，不生成注定 404 的候选。
+- [images 仓 clone 变慢] → 现有 8869 条目 1.27 GB，追加约 86 MB 派生图后 clone 与首次 fetch 同比变慢；缓解：只追加新路径，不重排既有路径、不改该仓历史。
+- [派生图与原图脱节] → 原图更新后旧派生图仍会被声明；缓解：清单记录源图尺寸，`--check` 发现尺寸变化即失败。
 - [构建时间变长] → 变体生成不进 `build.js` 主路径，构建只读清单；生成脚本单独运行。
 - [清单与 images 仓漂移] → 生成脚本提供 `--check`，CI 比对清单与实际发布文件，漂移即失败。
 - [首次访问走 jsDelivr 回源变慢] → 派生图体积小、命中率高，冷启动只影响首次请求，接受。

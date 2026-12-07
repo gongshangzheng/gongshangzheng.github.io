@@ -9,15 +9,15 @@
 ## 1. 证据与预算
 
 - [ ] 1.1 从 `data/media-dims.json` 取宽度 >1600 的 1000 条，抽样 20 张在 `gongshangzheng/images` 手工生成 `.w960/.w1600`，记录命名、体积、jsDelivr 200 响应
-- [ ] 1.2 按抽样均值估算全量两档的增量体积，与 images 仓现状对比，给出「两档 / 仅 1600 / 转 AVIF」的取舍结论
+- [ ] 1.2 用存量 32 个真实派生文件的 bytes/MPix 做锚点，按 `960×h960×bpp960 + 1600×h1600×bpp1600` 逐张外推 975 张的总量（planner 中位算得 85.8 MB，p25 65.0 / p75 99.3，要求复算对账）；同时给出「两档 / 仅 1600 / 转 AVIF」三方案对比
 - [ ] 1.3 把 1.1、1.2 的实测数字写回本 change 的 `design.md`，替换估算口径
-- [ ] 1.4 确认 `>20MB` 源图清单（迁移文档记录 21.1MB 的 `lip-sync-safari.m4v` 等），标记为不生成候选
+- [ ] 1.4 核对 images 仓现有 8869 条目里没有同名的 `<name>.w960.webp` / `.w1600.webp`（避免覆盖既有文件），结果写进报告
 
 ## 2. 变体生成脚本
 
 - [ ] 2.1 新增 `scripts/build-cdn-variants.js`，以 `data/media-dims.json` 为输入，按 `plannedVariantWidths` 规则决定档位，默认 dry-run
-- [ ] 2.2 产物命名沿用 `lib/media-images.js` 的 `variantRelPath`（`<path>.w960.webp`），保证与现有 32 张图规则一致
-- [ ] 2.3 生成前做体积检查，超过 jsDelivr 20MB 上限的档位跳过并记入清单的 `skipped` 字段
+- [ ] 2.2 产物命名固定为 `<原路径去扩展名>.w960.webp` / `.w1600.webp`（直接复用 `variantRelPath`，不得自创 `@宽` 之类命名），与站点侧现有 32 个派生文件同名同构
+- [ ] 2.3 逐档记录产物字节并汇总进报告（供 85.8 MB 估算复核）；单张单档 >2 MB 的图单独标出，供体积复核
 - [ ] 2.4 输出 `data/media-variants.json`：`仓库路径 -> [已发布档位]`，同时记录源图尺寸用于漂移检测
 - [ ] 2.5 提供 `--check`：比对清单与 images 仓实际文件，漂移时 exit 1
 - [ ] 2.6 给 `scripts/build-cdn-variants.js` 写单元测试（放 `tests/`，新文件，不改现有测试）
