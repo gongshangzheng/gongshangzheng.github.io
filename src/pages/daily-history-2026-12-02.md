@@ -16,6 +16,6 @@
 
 ---
 
-![大卫《拿破仑加冕》，1804年12月2日，巴黎圣母院](/Users/zhengxinyu/gongshangzheng.github.io/src/assets/media/images/daily-history.jpg)
+![大卫《拿破仑加冕》，1804年12月2日，巴黎圣母院](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/src/assets/media/images/daily-history.jpg)
 
 #每日历史
