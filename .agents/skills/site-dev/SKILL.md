@@ -53,6 +53,8 @@ lib/
   shortcodes/plots.js     # functionplot / jsxgraph shortcode 处理
   slides.js               # 独立横向幻灯片构建
   media-images.js         # media/images 资源收集与转换；srcset 候选来源（清单 vs public/）
+  build-cache.js          # sha1/statSignature、目录签名、build-manifest.json 读写
+  build-fingerprint.js    # 全局指纹：模板/lib/config/三张 data 注册表 → combined，决定整站是否重建
   utils.js                # copyDir, walkDir, writePublic（临时文件 + renameSync 原子写入）
 src/
   templates/
@@ -71,7 +73,7 @@ assets/
 public/                   # 构建输出（git deploy 目标，CI 自动生成）
 tests/
   run.js                  # 测试运行器（自动发现 tests/*.test.js）
-  *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / slides / taxonomy-alias-redirect / toc
+  *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / slides / taxonomy-alias-redirect / toc / build-fingerprint
 ```
 
 ---
@@ -80,7 +82,7 @@ tests/
 
 `enhanceImgTags` 为每张 `<img>` 写 `width`/`height`（消灭 CLS）与 `srcset`/`sizes`，候选来源按以下优先级择一：
 
-1. **`data/media-variants.json`（长期方案）**：`仓库路径 → [已发布档位]`，由变体脚本写入、随派生图同一次提交发布。清单命中的路径输出**自有 CDN 绝对 URL**，host 与 ref 直接取自 `src`（当前 `@main`），因此一条 `<img>` 里不会混两个 ref。构建只读清单，不探测网络。文件缺失/损坏/非对象一律读成空清单，构建行为退回到第 2 条。
+1. **`data/media-variants.json`（长期方案）**：`仓库路径 → [已发布档位]`，由变体脚本写入、随派生图同一次提交发布。清单内容参与全局指纹（见「增量构建与全局指纹」），所以「只发布派生图、不改正文」也会让全部页面重建。清单命中的路径输出**自有 CDN 绝对 URL**，host 与 ref 直接取自 `src`（当前 `@main`），因此一条 `<img>` 里不会混两个 ref。构建只读清单，不探测网络。文件缺失/损坏/非对象一律读成空清单，构建行为退回到第 2 条。
 2. **`publicDir`（过渡期）**：清单未覆盖的路径，才回到「派生图文件真实存在于 `public/` 才声明」的站点侧 `media/...w960.webp` 候选。这是 3 个页面（`agent-tutorial`、`determinant-linear-algebra`、`kv-cache-fundamentals`）当前的来源，不要为了「干净」删掉。
 
 共同约束：档位由 `plannedVariantWidths(dim, widths)` 决定（原图更宽才出档），同一档位不重复，原图始终作为上界候选，`sizes` 固定为 `IMG_SIZES`。测试用 `MEDIA_VARIANTS_FILE` 指向 fixture 清单，见 `tests/media-srcset.test.js`。
@@ -109,6 +111,25 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 11. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
 12. `buildIndex()` — 生成 `post-index.json`（slug → title 映射）
 13. Post-build lint：`node lib/lint-html.js src/pages/*.html` 批量校验（单页模式可输出元素构成统计）
+
+---
+
+## 增量构建与全局指纹
+
+构建靠 `.cache/build-manifest.json` 复用旧产物：每页存 `sourceHash`（正文原文的 sha1），全局存一个 `globalFingerprint`。两者任一变化，该页才重建。
+
+全局指纹由 `lib/build-fingerprint.js` 的 `buildGlobalsFingerprint()` 计算，输入按固定顺序拼接后取 sha1（**顺序参与哈希**，重排会让所有既有缓存失效一次）：
+
+| 输入 | 字段 | 为什么进指纹 |
+|------|------|--------------|
+| `src/templates/**` | `templatesHash` | 模板决定整页骨架 |
+| `lib/*.js` | `libHash` | 生成器逻辑决定输出 |
+| `config.json` | `configHash` | 站点配置决定导航/排序 |
+| `data/taxonomy-slugs.json` | `taxonomyRegistryHash` | 分类 slug 进 URL |
+| `data/article-slugs.json` | `articleRegistryHash` | 文章 slug 进 URL |
+| `data/media-variants.json` | `variantManifestHash` | srcset 候选来源；不改正文也必须重写页面 |
+
+约定：这些文件都是提交在仓库里的文本，按**原文内容**哈希（不做 JSON 归一化），不看 mtime；文件不存在时贡献空串 `''`（因此「文件缺失」与「空文件」指纹不同，多付一次重建，与既有注册表语义一致）。新增同类输入时往 `lib/build-fingerprint.js` 的 `DATA_REGISTRIES` 末尾追加，并同步 `tests/build-fingerprint.test.js`。
 
 ---
 
