@@ -41,6 +41,34 @@
 
 因此迁移完成后，夜间提交仍会把新图写回本仓；调整方案另开 `openspec/changes/guard-nightly-image-writeback/`（暂存阶段拦截媒体、每日历史配图落 images 仓、清理越界媒体）。
 
+## 顺带发现：响应式图片回归（2026-12-07）
+
+迁移把 `src/pages` 里的 `media/...` 相对引用改成 jsDelivr 绝对 URL，打断了「引用 → 派生图 → srcset」这条链路。
+
+**迁移前的链路**：相对引用被 `scanReferencedMedia` 的 `media/...` 正则命中，图片进入变体队列生成 `.w960/.w1600`；`enhanceImgTags` 再用同一个 `src` 查尺寸表，注入 width/height 与 `srcset`。
+
+**迁移后断在哪一环**：CDN 绝对 URL 不匹配 `scanReferencedMedia` 的正则，因此不再生成派生图；`enhanceImgTags` 拿 CDN URL 也查不到尺寸表，width/height 与 srcset 一起消失。实测 1809 个自有 CDN `<img>` 里只有 11 个带 width+height，这 11 个的尺寸来自正文里手写的属性，不是注入结果；srcset 为 0。
+
+**已修复的部分**（本仓 commit `9a009b68`）：`cdnToRepoPath` 把 CDN URL 反查成仓库路径，`readDimsManifest` 从 `data/media-dims.json`（1740 条）取尺寸，`enhanceImgTags` 改以仓库路径为键；新增的 `publicDir` 选项让 srcset 只写 `public/` 里确实存在的派生图。修复后 width+height 覆盖 1809/1809，srcset 出现在 19 个 `<img>`、3 个页面上——这 19 个正好是原图仍在 `media/`、派生图仍被生成的图。
+
+**尚未解决的部分**：1000 张 >1600px 的自有大图没有多档 srcset。派生图仍只在站点侧生成，`scanReferencedMedia` 仍不认 CDN 引用，所以这批图的 `.w960/.w1600` 根本不存在，`publicDir` 检查只会诚实地不声明它们。
+
+**门禁数字怎么读**：`scripts/check-perf-budget.js` 的「>1600px 图片需多档 srcset」只在标签已带 `width` 时才判定。基线对照用 `11a435d1` 的 lib 代码重建后跑 `node scripts/check-perf-budget.js --check`，得 `errors=1`、`largeWithoutSrcset=3`、`withWidthHeight=11/1810`；修复后 `errors=1`、`largeWithoutSrcset=1000`。同一项检查从 3 处变成 1000 处，是尺寸终于可见后测量口径暴露出来的存量缺口，不是本次修复新引入的缺陷，也没有把原本通过的检查变红。
+
+**CI 现状**：`.github/workflows/deploy.yml` 先 `npm run build` 再 `npm test`，门禁在 CI 里真的会跑。这一项在 `11a435d1` 上已经是红的（3 处），修复后红得更大（1000 处），路线落地前 CI 不会变绿。
+
+**明确否决的路线**：在 `scripts/check-perf-budget.js` 里给自有 CDN 图登记豁免。它改的是测量口径而不是内容，还得连带改 `tests/`，等于把缺口藏起来。
+
+### 三条候选路线
+
+| 路线 | 做法 | 优点 | 代价 |
+|---|---|---|---|
+| A1 站点侧派生 | build 时按清单把自有 CDN 原图下载到 `.cache/`，生成 `.w960/.w1600` 发布到 `public/media/...`，srcset 指本站 | 不动 images 仓与正文，派生图路径与现在一致 | gh-pages 重新背上 MB 级派生图体积，迁移「本仓回到纯文本量级」的目标被反向抵消；构建依赖网络，离线构建退化 |
+| A2 局部派生 | 只给每页第一屏的大图派生，其余不派生 | 改动面最小 | 门禁仍需按页维护例外，治标不治本；同一篇文章内行为不一致 |
+| A3 变体随原图进 images 仓（选定） | 在 `gongshangzheng/images` 里生成并提交 `.w960/.w1600`，srcset 候选直接指 jsDelivr | 本仓保持纯文本量级；构建无网络依赖；jsDelivr 分发与缓存免费，和原图同仓同路径规则 | images 仓体积增长；需要变体生成与发布流水线，并与 `data/media-dims.json` 保持同步；20MB 单文件上限约束仍在 |
+
+A3 立为后续 change `openspec/changes/responsive-images-for-cdn-assets/`，本 change 不实现。
+
 ## Open Questions
 
 - 超过 20MB 的单文件（21.1MB 的 m4v、10.4MB 的 pdf）是否改用 GitHub Release 资产分发，需要实测 jsDelivr 行为后决定
