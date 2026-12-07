@@ -49,7 +49,7 @@ mkdir -p "${WORK_DIR}"/{sources,figures,images}
 1. **优先级 S（用户截图/笔记附图）**：复制原图到 `figures/` 后运行 `doc_intake.py convert-figures`。
 2. **优先级 A（arXiv source tarball 原图，默认首选）**：上述 `arxiv --assets-only` 自动解压 `source-tar/`、提取 PDF/PNG/EPS 原图并输出候选 WebP 到 `images/`。
 3. **优先级 B（arXiv / 官方 HTML 原图）**：source 缺图时抓 `https://arxiv.org/html/<arxiv-id>`，解析 `<img>` 真实 URL 后下载至 `figures/` 并转换。
-4. **优先级 C（官方 GitHub 仓库 / 项目页图）**：浅克隆 `git clone --depth 1` 至 `/tmp/${SLUG}-repo` 收集 README/docs/figures/images 原图到本地再转 WebP（严禁 hotlink）。
+4. **优先级 C（官方 GitHub 仓库 / 项目页图）**：浅克隆 `git clone --depth 1` 至 `/tmp/${SLUG}-repo` 收集 README/docs/figures/images 原图到本地再转 WebP（严禁 hotlink）（引用阶段改用自有 CDN URL）。
 5. **优先级 D（PDF 高 DPI bbox 裁图）**：前三项皆缺时作为兜底，先记录 fallback 原因，再用 `mineru-layout` 坐标 JSON + `crop-figures` 按 300–400 DPI clip 渲染：
    ```bash
    ~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py crop-figures \
