@@ -55,6 +55,8 @@ const DEFAULT_CONCURRENCY = 4;
 const VARIANT_FILE_RE = /\.w(\d+)\.webp$/i;
 /** 清单里的档位与 srcset 里的候选指向同一个 ref；与 enhanceImgTags 保持一致。 */
 const CDN_VARIANT_BASE = 'https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/';
+/** 同一个文件的 GitHub 原始地址。只用作 jsDelivr 毛刺时的兜底证据，不改把 CDN 当分发路径的事实。 */
+const RAW_VARIANT_BASE = 'https://raw.githubusercontent.com/gongshangzheng/images/main/';
 
 const KB = 1024;
 
@@ -453,6 +455,24 @@ async function probeRemote(file, attempts = 3) {
     }
     if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
   }
+  // jsDelivr 在 975 次连续 HEAD 下偶发对个别文件持续报错（实测：975 张里稳定掉 1 张，
+  // 隔几分钟单发又 200）。这类毛刺不是漂移，也不该让 CI 变红，所以拿同一个文件的
+  // GitHub 原始地址做一次兜底判定：
+  //   原始地址 200 → 文件确实已发布，只是 CDN 这一跳不健康，记为 cdn-unhealthy 并通过；
+  //   原始地址 404 → 真的没发布，漂移成立；
+  //   原始地址也报错 → 无法判定，保持 error，让调用方看见「不确定」而不是假装通过。
+  if (last !== 404) {
+    try {
+      const res = await fetch(RAW_VARIANT_BASE + file, {
+        method: 'HEAD',
+        signal: AbortSignal.timeout(20000),
+      });
+      if (res.ok) return { file, ok: true, status: 'cdn-unhealthy', attempts, fallback: true };
+      if (res.status === 404) return { file, ok: false, status: 404, attempts };
+    } catch {
+      // 落到下面的 error
+    }
+  }
   return { file, ok: false, status: last, attempts };
 }
 
@@ -460,17 +480,22 @@ async function listRemoteVariants(files, concurrency) {
   const queue = [...files];
   const present = [];
   const absent = [];
+  const unhealthy = [];
   const workers = new Array(concurrency).fill(0).map(async () => {
     for (;;) {
       const file = queue.shift();
       if (!file) return;
       const res = await probeRemote(file);
-      if (res.ok) present.push(file);
-      else absent.push(`${file} → ${res.status}`);
+      if (res.ok) {
+        present.push(file);
+        if (res.fallback) unhealthy.push(file);
+      } else {
+        absent.push(`${file} → ${res.status}`);
+      }
     }
   });
   await Promise.all(workers);
-  return { present, absent };
+  return { present, absent, unhealthy };
 }
 
 async function runCheck(opts) {
@@ -502,8 +527,8 @@ async function runCheck(opts) {
   }
 
   // 远端模式：清单里的每个档位都 HEAD 一次 jsDelivr，确认发布真的生效。
-  const { present, absent } = await listRemoteVariants(expected, opts.concurrency);
-  return reportCheck({
+  const { present, absent, unhealthy } = await listRemoteVariants(expected, opts.concurrency);
+  const code = reportCheck({
     label: CDN_VARIANT_BASE,
     entries: entries.length,
     expected: expected.length,
@@ -513,6 +538,14 @@ async function runCheck(opts) {
     manifestPath,
     present: present.length,
   });
+  if (unhealthy.length > 0) {
+    console.warn(
+      `⚠  ${unhealthy.length} 个文件 jsDelivr 不可靠，已用 GitHub 原始地址确认存在（非漂移）：`,
+    );
+    for (const file of unhealthy.slice(0, 10)) console.warn(`     ${file}`);
+    if (unhealthy.length > 10) console.warn(`     …还有 ${unhealthy.length - 10} 个`);
+  }
+  return code;
 }
 
 function reportCheck({ label, entries, expected, missing, extra, schemaErrors, manifestPath, present }) {
