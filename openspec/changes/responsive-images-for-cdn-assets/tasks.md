@@ -9,18 +9,18 @@
 ## 1. 证据与预算
 
 - [ ] 1.1 从 `data/media-dims.json` 取宽度 >1600 的 1000 条，抽样 20 张在 `gongshangzheng/images` 手工生成 `.w960/.w1600`，记录命名、体积、jsDelivr 200 响应
-- [ ] 1.2 用存量 32 个真实派生文件的 bytes/MPix 做锚点，按 `960×h960×bpp960 + 1600×h1600×bpp1600` 逐张外推 975 张的总量（planner 中位算得 85.8 MB，p25 65.0 / p75 99.3，要求复算对账）；同时给出「两档 / 仅 1600 / 转 AVIF」三方案对比
+- [ ] 1.2 用存量真实派生文件的 bytes/MPix 做锚点，按 `960×h960×bpp960 + 1600×h1600×bpp1600` 逐张外推（planner 已用 Unit B 的 30 个真实产物复算：w960 88,759、w1600 73,265 B/MPix；门禁口径 975 张两档 = 1,950 文件 ≈ 134.4 MB，planned 口径 1,480 张 = 2,482 文件 ≈ 169.2 MB。Unit B 报告里「面积比公式偏低 1.9×」应修正为 1.3–1.6×）；同时给出「两档 / 仅 960 / 仅 1600」三方案对比
 - [ ] 1.3 把 1.1、1.2 的实测数字写回本 change 的 `design.md`，替换估算口径
 - [ ] 1.4 核对 images 仓现有 8869 条目里没有同名的 `<name>.w960.webp` / `.w1600.webp`（避免覆盖既有文件），结果写进报告
 
 ## 2. 变体生成脚本
 
-- [ ] 2.1 新增 `scripts/build-cdn-variants.js`，以 `data/media-dims.json` 为输入，按 `plannedVariantWidths` 规则决定档位，默认 dry-run
-- [ ] 2.2 产物命名固定为 `<原路径去扩展名>.w960.webp` / `.w1600.webp`（直接复用 `variantRelPath`，不得自创 `@宽` 之类命名），与站点侧现有 32 个派生文件同名同构
-- [ ] 2.3 逐档记录产物字节并汇总进报告（供 85.8 MB 估算复核）；单张单档 >2 MB 的图单独标出，供体积复核
-- [ ] 2.4 输出 `data/media-variants.json`：`仓库路径 -> [已发布档位]`，同时记录源图尺寸用于漂移检测
-- [ ] 2.5 提供 `--check`：比对清单与 images 仓实际文件，漂移时 exit 1
-- [ ] 2.6 给 `scripts/build-cdn-variants.js` 写单元测试（放 `tests/`，新文件，不改现有测试）
+- [x] 2.1 新增 `scripts/build-cdn-variants.js`（输入 `data/media-dims.json`，复用 `plannedVariantWidths`，默认 dry-run）— 证据：`feat/responsive-img-b-generator` `dbfc8a4b`；dry-run 报 2,482 个档位文件 / 1,479 张候选图
+- [x] 2.2 产物命名固定为 `<原路径去扩展名>.w960.webp` / `.w1600.webp`（复用 `variantRelPath`）— 证据：同 commit，生成器直接调用该函数，未新增命名规则
+- [x] 2.3 逐档记录产物字节并汇总进报告，单档 >2 MB 单独标出 — 证据：`reports/2.x-generator.md` 第 2.1 节含分布与 20 条样例字节（30 个文件合计 1.46 MB）
+- [x] 2.4 输出 `data/media-variants.json`：`仓库路径 -> [已发布档位]` — 证据：20 条真实条目 / 30 个档位文件（1.46 MB），schema 与 Unit C 的 `readVariantManifest` 一致
+- [x] 2.5 提供 `--check`：比对清单与实际文件，漂移时 exit 1 — 证据：`--check --out .cache/cdn-variants` 退出码 0，输出「✓ 清单与产物一致：20 条 / 30 个文件」
+- [x] 2.6 给生成器写单元测试（新文件）— 证据：`tests/cdn-variants.test.js` 9 例，被 `tests/run.js` 自动发现，全套 268/268 通过
 
 ## 3. 发布到 images 仓的流水线
 
