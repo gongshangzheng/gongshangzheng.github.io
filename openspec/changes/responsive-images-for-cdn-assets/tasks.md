@@ -25,8 +25,9 @@
 ## 3. 发布到 images 仓的流水线
 
 - [x] 3.1 确定发布方式（手工 `git add/commit/push`，脚本只生成与回写清单） — 证据：报告 3.1 节的方案比较与建议
-- [ ] 3.2 在 `gongshangzheng/images` 建立分支与目录约定，确认派生图与原图同路径规则、不触发 `guard-nightly-image-writeback` 的拦截
-- [ ] 3.3 一次提交里同时推派生图与 `data/media-variants.json`，保证 HTML 引用的候选在发布时已存在
+- [x] 3.2 在 `gongshangzheng/images` 建立分支与目录约定，确认派生图与原图同路径规则、不触发 `guard-nightly-image-writeback` 的拦截 — 证据：完整 clone HEAD `7a15ac2`（8,356 tracked）；`git ls-files | grep '\.w(960|1600)\.webp$'` 无输出（无同名冲突）；仓库无 `.gitignore`，派生图会被正常跟踪；报告 `reports/3.x-publish.md`
+- [ ] 3.3 一次提交里同时推派生图与 `data/media-variants.json` — **停在体积门禁**：已在 clone 落盘 1,950 文件 / 132,001,714 B（125.89 MiB），未 `git add`、未 commit、未 push；等用户重定体积口径
+- [x] 3.6 发布前把清单对齐到实际发布集合 — 证据：当前 `data/media-variants.json` 声明 985 条 / 1,960 档，其中 10 档是 Unit B 的旧样例、从未生成，发布前必须剔除，否则 `--check --remote` 会报缺失（报告第 6 节）
 - [ ] 3.4 试点一个目录（如 `media/images/agent-tutorial/`），验证 jsDelivr 对 `.w960.webp` 路径的响应与缓存头
 - [ ] 3.5 全量发布，记录 images 仓提交 sha 与体积变化
 
