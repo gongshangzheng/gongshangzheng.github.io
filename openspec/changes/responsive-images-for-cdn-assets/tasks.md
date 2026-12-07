@@ -2,6 +2,10 @@
 
 > 本 change 只做规划，尚未实施。所有条目保持未勾选状态。
 
+## 0. 前置条件（先于一切实施）
+
+- [ ] 0.1 确认窗口未关闭：`git ls-tree -d --name-only HEAD media/` 仍能看到 `media/`，且 `.github/workflows/deploy.yml` 的 Cache image derivatives 步骤 key 仍为 `media-derivatives-${{ hashFiles('media/**/*.webp', 'media/**/*.png', 'media/**/*.jpg', 'media/**/*.svg') }}`（派生缓存可命中）。若 `media/` 已被 4.x 历史重写删除，本判据失效，先按 `migrate-images-to-jsdelivr/design.md` 的排序约束从 images 仓远端重构变体，再进入第 1 组
+
 ## 1. 证据与预算
 
 - [ ] 1.1 从 `data/media-dims.json` 取宽度 >1600 的 1000 条，抽样 20 张在 `gongshangzheng/images` 手工生成 `.w960/.w1600`，记录命名、体积、jsDelivr 200 响应

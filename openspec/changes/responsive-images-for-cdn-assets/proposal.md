@@ -29,4 +29,5 @@ None. 页面 URL、HTML 结构与现有 `<img>` 语义保持不变，改变的�
 - `data/media-dims.json` 及新增的档位清单：提交物，随图片变化。
 - `gongshangzheng/images`：新增派生图文件，仓库体积增长。
 - `.github/workflows/deploy.yml`：评估是否需要在构建前同步派生图状态；`Build → Test` 的顺序不变。
+- **落地顺序约束**：本 change 必须在 `migrate-images-to-jsdelivr` 的 4.x 历史重写之前落地。重写会删除 `media/` 原图，CI 的 `public/media` 派生缓存随之 key 失配，`srcset` 候选一起消失；届时变体只能从 `gongshangzheng/images` 远端重构。
 - 边界：不改 `src/pages/**` 正文、不改 `tests/`、不改 `scripts/check-perf-budget.js` 的规则、不动 git 历史。
