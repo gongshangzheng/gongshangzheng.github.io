@@ -53,9 +53,13 @@
 
 **尚未解决的部分**：1000 张 >1600px 的自有大图没有多档 srcset。派生图仍只在站点侧生成，`scanReferencedMedia` 仍不认 CDN 引用，所以这批图的 `.w960/.w1600` 根本不存在，`publicDir` 检查只会诚实地不声明它们。
 
-**门禁数字怎么读**：`scripts/check-perf-budget.js` 的「>1600px 图片需多档 srcset」只在标签已带 `width` 时才判定。基线对照用 `11a435d1` 的 lib 代码重建后跑 `node scripts/check-perf-budget.js --check`，得 `errors=1`、`largeWithoutSrcset=3`、`withWidthHeight=11/1810`；修复后 `errors=1`、`largeWithoutSrcset=1000`。同一项检查从 3 处变成 1000 处，是尺寸终于可见后测量口径暴露出来的存量缺口，不是本次修复新引入的缺陷，也没有把原本通过的检查变红。
+**门禁数字怎么读（本地，无 CI 缓存）**：`scripts/check-perf-budget.js` 的「>1600px 图片需多档 srcset」只在标签已带 `width` 时才判定。基线对照用 `11a435d1` 的 lib 代码重建后跑 `node scripts/check-perf-budget.js --check`，得 `errors=1`、`largeWithoutSrcset=3`、`withWidthHeight=11/1810`；修复后 `errors=1`、`largeWithoutSrcset=1000`。同一项检查从 3 处变成 1000 处，是尺寸终于可见后测量口径暴露出来的存量缺口，不是本次修复新引入的缺陷，也没有把原本通过的检查变红。
 
-**CI 现状**：`.github/workflows/deploy.yml` 先 `npm run build` 再 `npm test`，门禁在 CI 里真的会跑。这一项在 `11a435d1` 上已经是红的（3 处），修复后红得更大（1000 处），路线落地前 CI 不会变绿。
+**CI 现状（2026-12-07 修正）**：GitHub CI 上 `9a009b68` 的 Build and Deploy 是 success，`11a435d1` 与 `9e672d00` 才是 failure。绿的原因不是站点真的具备响应式图，而是缓存把缺口盖住了。`.github/workflows/deploy.yml` 的 Cache image derivatives 步骤把 `public/media` 一起缓存，key 取 `media/**/*` 的哈希，`restore-keys` 是 `media-derivatives-`；本次迁移没有删除 `media/` 原图，key 不变，每次构建都命中旧缓存，带回来的 `public/media` 里仍有迁移前生成的 `.w960/.w1600`。`enhanceImgTags` 的 `publicDir` 检查因此找得到候选，perf 门禁随之通过。
+
+本地没有这份缓存，`ensureVariants` 又只对 `scanReferencedMedia` 命中的 32 张图生成派生图，所以本地跑同一个门禁会如实报出 1000 处。两份结果对不上，差别在缓存而不在代码；CI 绿的只是缓存，不是能力。
+
+**排序约束**：`responsive-images-for-cdn-assets` 必须在 4.x 历史重写之前落地。缓存里的派生图是靠 `media/` 原图算出来的，两者同源：4.x 删掉原图后缓存 key 立刻失配，`restore-keys` 只能拿到迁移后的快照，`public/media` 不再带派生文件。那一刻 CI 会转红，线上也真的缺少变体（尺寸注入不受影响，srcset 消失），之后要补变体只能从 images 仓远端重新构造。换句话说，重写一次就同时失去缓存掩体和本地原图，修复窗口随之关闭。
 
 **明确否决的路线**：在 `scripts/check-perf-budget.js` 里给自有 CDN 图登记豁免。它改的是测量口径而不是内容，还得连带改 `tests/`，等于把缺口藏起来。
 
