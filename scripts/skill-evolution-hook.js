@@ -68,7 +68,6 @@ const ARTICLE_OR_RESOURCE_PREFIXES = [
 const ARCH_EXACT = new Set([
   'build.js',
   'preview.js',
-  'migrate-hugo.js',
   'config.json',
   'package.json',
   'package-lock.json',
