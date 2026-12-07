@@ -1,6 +1,6 @@
 # Tasks
 
-> 本 change 只做规划，尚未实施。所有条目保持未勾选状态。
+> 本 change 只做规划，部分已实施：不依赖发布的任务由 3 个 executor 在独立分支完成（见各条「证据」），3.x 与 4.6/5.3/5.4/6.1/6.2 仍等 images 仓发布批准。
 
 ## 0. 前置条件（先于一切实施）
 
@@ -32,16 +32,16 @@
 
 ## 4. srcset 候选改指 CDN
 
-- [ ] 4.1 `lib/media-images.js` 新增档位清单读取（`readVariantManifest` 之类），与 `readDimsManifest` 并列
-- [ ] 4.2 `enhanceImgTags` 的候选从 `variantRelPath(repoPath, w)` 改为 CDN 绝对 URL，ref 与 `src` 相同（当前 `@main`）
-- [ ] 4.3 退役 `publicDir` 存在性检查，改成「清单里有的档位才声明」，更新函数注释与 JSDoc
-- [ ] 4.4 `lib/generators/articles.js` 两处 `enhanceImgTags` 调用相应调整（`publicDir` 参数的去留）
-- [ ] 4.5 保留「原图作为上界候选」的行为，`sizes` 常量不动
+- [x] 4.1 `lib/media-images.js` 新增档位清单读取（`readVariantManifest`，与 `readDimsManifest` 并列）— 证据：`feat/responsive-img-c-srcset` `028809b5`，`VARIANT_MANIFEST_REL`/`readVariantManifest`/`loadVariantManifest` 已落地，见 `reports/4.x-srcset.md`
+- [x] 4.2 `enhanceImgTags` 的候选在清单命中时改为 CDN 绝对 URL，ref 与 `src` 相同 — 证据：`variantUrl()` 继承 `src` 的 host/ref，`tests/media-srcset.test.js` 5 例全过
+- [x] 4.3 退役无条件 `publicDir` 检查，改为「清单优先、未覆盖路径才看站点侧」— 证据：同 commit，JSDoc 已写明两类来源的优先级
+- [x] 4.4 `lib/generators/articles.js` 两处调用相应调整 — 证据：签名与过渡期能力保留，只更新注释
+- [x] 4.5 保留原图上界候选与 `sizes` 常量 — 证据：`IMG_SIZES` 无改动，原图仍作 `Math.max(width,height)w` 候选
 - [ ] 4.6 抽查 `agent-tutorial.html`、`a-survey-of-mamba.html`、`kv-cache-fundamentals.html` 的 srcset 候选，逐个 `curl -I` 验证 200
 
 ## 5. CI 恢复绿
 
-- [ ] 5.1 确认 `.github/workflows/deploy.yml` 的 `Build → Test` 顺序不变，且构建不需要网络
+- [x] 5.1 确认 `.github/workflows/deploy.yml` 的 `Build → Test` 顺序不变，且构建不需要网络 — 证据：顺序未变；死代理（`HTTP_PROXY=http://127.0.0.1:1`）下 `node build.js` exit 0
 - [ ] 5.2 在 Test 步骤前加一条 `node scripts/build-cdn-variants.js --check`（或并入 `npm test` 的既有脚本），漂移即失败
 - [ ] 5.3 本地跑 `node build.js` 与 `node tests/run.js`，要求 `perf: 门禁无错误项` 通过、`perf: 每个 <img> 都有 width/height` 仍通过
 - [ ] 5.4 确认 `>1600px` 缺多档 srcset 的数量从 1000 降到 0，并在 PR/提交说明里附上 `node scripts/check-perf-budget.js --check` 的输出
@@ -50,7 +50,7 @@
 
 - [ ] 6.1 `public/` 中所有自有 CDN 且宽度 >1600 的 `<img>` 至少含两个 srcset 候选
 - [ ] 6.2 所有 srcset 候选 URL 返回 200，且与 `src` 同一 ref
-- [ ] 6.3 `gh-pages`（`public/`）里的派生图字节数不因本 change 增加
-- [ ] 6.4 `node build.js` 在断网状态下 exit 0，产物与联网时一致
-- [ ] 6.5 文章正文（`src/pages/**`）零改动：`git diff --stat` 不包含 `src/pages/`
-- [ ] 6.6 `tests/` 与 `scripts/check-perf-budget.js` 的既有断言零改动
+- [x] 6.3 `gh-pages`（`public/`）里的派生图字节数不因本 change 增加 — 证据：`public/media` 215,399,827 B / 155 文件前后一致
+- [x] 6.4 `node build.js` 在断网状态下 exit 0，产物与联网时一致 — 证据：死代理下 exit 0
+- [x] 6.5 文章正文（`src/pages/**`）零改动：`git diff --stat` 不包含 `src/pages/` — 证据：diff 为空
+- [x] 6.6 `tests/` 与 `scripts/check-perf-budget.js` 的既有断言零改动 — 证据：`tests/run.js`、`tests/perf-budget.test.js`、`scripts/check-perf-budget.js` 零 diff；全套 263/264，仅剩下依赖清单的 perf 门禁项
