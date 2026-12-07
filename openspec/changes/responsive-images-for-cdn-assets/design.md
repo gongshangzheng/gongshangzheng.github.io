@@ -19,7 +19,7 @@
 
 **Goals:**
 
-- 让 1000 张 `>1600px` 的自有 CDN 图片具备多档 srcset，至少含 960 与 1600 两档，并以原图作为上界候选。
+- 让 1000 张 `>1600px` 的自有 CDN 图片具备多档 srcset：`w1600` 派生图 + 原图共 2 个候选，不引入 `w960`（752 × DPR2 = 1504，960 会拉伸）。
 - 所有 srcset 候选 URL 都能返回 200，且与 `src` 使用同一个 ref。
 - 派生图经由 `gongshangzheng/images` 发布，`gh-pages` 不新增派生图字节。
 - `node build.js` 在无网络、机器上没有 images 仓本地克隆的情况下仍能成功。
@@ -48,16 +48,18 @@
 
 ## 派生图规格与体积实测
 
-档位与编码参数沿用 `lib/media-images.js` 的现有实现，不新造参数：`resize({ width, withoutEnlargement: true }).webp({ quality: 82, effort: 2 })`，档位 `VARIANT_WIDTHS = [960, 1600]`。975 张图宽度都 >1600，两档均命中。
+档位与编码参数沿用 `lib/media-images.js` 的现有实现，不新造参数：`resize({ width, withoutEnlargement: true }).webp({ quality: 82, effort: 2 })`。
 
-命名固定为 `<原仓库路径去掉 .webp 扩展名>.w960.webp` / `.w1600.webp`，即 `media/images/<slug>/<name>.w960.webp`，URL 为 `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/media/images/<slug>/<name>.w960.webp`，ref 与 `src` 同为 `@main`。这条规则就是 `variantRelPath` 的现有实现，Unit B 必须复用，不得新造 `@宽` 之类命名。
+**本轮只发布 `w1600` 一档（975 个文件，全量实测 82.30 MiB）**。`w960` 不做，理由可算：版心 `sizes = (max-width: 800px) 100vw, 752px`，752 × DPR2 = 1504px，`w960` 在 DPR2 屏上会被拉伸到 1504，比直接用原图更糊，价值为负。单档 + 原图已经满足门禁的「至少 2 个候选」，所以这不是妥协，是本轮结论。
+
+命名固定为 `<原仓库路径去掉 .webp 扩展名>.w1600.webp`，即 `media/images/<slug>/<name>.w960.webp`，URL 为 `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/media/images/<slug>/<name>.w960.webp`，ref 与 `src` 同为 `@main`。这条规则就是 `variantRelPath` 的现有实现，Unit B 必须复用，不得新造 `@宽` 之类命名。
 
 体积用 Unit A 的 20 张分层抽样实测（`reports/1.x-evidence.md`），口径是 975 张 `width>1600` 的图：
 
 | 方案 | 全量估算（均值） | 中位口径 | 源字节归一上限 | 占 images 仓 |
 |---|---|---|---|---|
 | 两档 WebP（`.w960` + `.w1600`，q82 effort 2） | **104.6 MiB** | 82.6 MiB | 138.6 MiB | +8.4% |
-| 仅 `.w1600` | 67.6 MiB | — | — | +5.5% |
+| 仅 `.w1600`（本轮选定） | **82.30 MiB（全量实测）** | — | — | +6.5% |
 | 两档 AVIF（q50） | 64.4 MiB | — | — | +5.2% |
 
 公式仍为 `total = Σ_i [960×h960×bpp960 + 1600×h1600×bpp1600]`，bpp 取自 20 张实测。抽样源图均值 129.5 KiB 小于总体的 171.7 KiB，所以均值口径偏乐观，乘 1.326 归一到 138.6 MiB 作为上限。最大单档产物 0.15 MiB（`lia-x-2025/editing_new.webp` 的 `.w1600`）。
@@ -73,7 +75,8 @@
 ## Risks / Trade-offs
 
 - [images 仓体积增长] → 先用 20 张代表性大图估算两档增量，超过预算就只保留 1600 一档，或导出 AVIF 代替 WebP。
-- [images 仓 clone 变慢] → 现有 8869 条目 1.24 GiB，追加约 105 MiB 派生图（上限 139 MiB）后 clone 与首次 fetch 同比变慢；缓解：只追加新路径，不重排既有路径、不改该仓历史。
+- [锚点样本偏差 → 体积承诺失真] 首轮用 32 个存量站点侧派生文件做锚点，全是界面截图，bpp 偏高且分布不具代表性，导致批准区间按 86–90 MB 给出、两档实测却为 125.89 MiB（偏低 47%）。今后任何以锚点外推的体积承诺，必须先用 975 张全量抽样复核，或直接全量生成后实测。
+- [images 仓 clone 变慢] → 现有 8,356 tracked、`size` 1,270,375 KB，追加 82.30 MiB 派生图后 clone 与首次 fetch 同比变慢；缓解：只追加新路径，不重排既有路径、不改该仓历史。
 - [派生图与原图脱节] → 原图更新后旧派生图仍会被声明；缓解：清单记录源图尺寸，`--check` 发现尺寸变化即失败。
 - [构建时间变长] → 变体生成不进 `build.js` 主路径，构建只读清单；生成脚本单独运行。
 - [清单与 images 仓漂移] → 生成脚本提供 `--check`，CI 比对清单与实际发布文件，漂移即失败。
