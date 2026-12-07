@@ -1,0 +1,64 @@
+#+TITLE: Design
+
+* Context
+本设计接续 ~openspec/changes/guard-nightly-image-writeback/proposal.org~。约束有三条：本仓迁移后只保留文本与代码；夜间自动提交由仓外调度器触发，本仓没有对应 workflow；每日历史任务在无人值守环境下运行，文件工具可能被限制在工作目录内。
+
+调查方法是把名为 ~Nightly auto sync~ 的提交全部取出，按扩展名与路径前缀统计改动，再对照每日历史任务的运行记录与当前 HEAD 的媒体分布。
+
+#+BEGIN_SRC
+nightly commits: 83
+image change entries: 5037 (distinct paths 5028)
+media/images          4613
+drafts/assets          401
+drafts/_assets          11
+drafts/3dgrowthnet.pdf   1
+src/assets               1
+src/pages                1
+#+END_SRC
+
+提交时间集中在 00:00–00:05（00:01 有 46 次），提交者与仓库主账号相同。单次提交常包含其他会话留下的成批图片，例如 2026-10-16 的 ~8e7c41f3~ 带入 2275 张、2026-10-17 的 ~27932d17~ 带入 633 张、2026-10-28 的 ~fd55f29c~ 带入 505 张。这说明夜间任务按工作区全量提交，没有路径白名单。
+
+每日历史任务每天把抓到的图写到 ~src/assets/media/images/daily-history.jpg~，并写一份说明到 ~src/assets/media/daily-history/<date>-<slug>.md~。抓图来源与限制记录在 ~src/assets/media/images/.daily-history-log.md~、~src/assets/media/images/daily-history.txt~ 与 ~src/assets/media/daily-history/run-log.md~：Wikimedia Commons 直链下载在定时任务沙盒里需要审批，失败时改用 mmx 生图，成图落在 ~~/Org/OH-媒体库/~，再复制进仓。文件工具被限定在工作目录时，副本会落到 ~src/pages/src/assets/media/images/daily-history.jpg~，见 ~src/pages/daily-history/2026-11-02-贝尔福宣言.md~ 的自述。页面引用写的是本机绝对路径（~src/pages/daily-history-2026-12-02.md~），构建只把根目录 ~assets/~ 复制到 ~public/assets/~（~lib/config.js~ 的 ~assets~ 指向根 ~assets/~），所以 ~src/assets/~ 下的图片既不会被发布，也不是可用的线上地址。
+
+当前 HEAD 上不属于迁移范围的媒体：~src/assets/~ 7 个（2.67MB）、~src/pages/src/~ 1 个（1.41MB）、~drafts/_assets/~ 11 个（7.11MB）、根目录 2 张截图（0.35MB）。迁移只覆盖 ~media/~ 与 ~drafts/assets/~，这些文件会留在仓库里。
+
+* Goals / Non-Goals
+** Goals
+- 夜间任务与任何自动提交不再把图片、视频、PDF 提交进本仓。
+- 每日历史任务的配图进入 ~gongshangzheng/images~，页面引用使用 jsDelivr 模板地址。
+- 现有越界媒体要么搬进 images 仓并改写引用，要么删除重复副本。
+- 守卫本身可离线运行，不依赖网络，且不拖慢纯文本提交。
+
+** Non-Goals
+- 不重复 8213 张图的迁移与历史重写（属于 ~migrate-images-to-jsdelivr~ 的 1.x–4.x）。
+- 不改文章内容与站点视觉。
+- 不解决夜间任务本身的调度方式（只约束它提交什么）。
+
+* Decisions
+** 在暂存边界拦截，而不是靠事后清理
+新增 ~scripts/check-media-writeback.js~：读取 ~git diff --cached --name-only --diff-filter=ACMR~，凡命中图片、视频、PDF 扩展名且位于 ~media/~、~drafts/assets/~、~src/assets/media/~、~drafts/_assets/~ 的文件，列出来并以非零码退出。纯文本路径一律放行。该脚本同时供 CI 与本地钩子调用，避免两套判断。
+
+** 守卫必须接到真正的提交入口
+本仓现有 ~githooks/post-commit~，但当前 Windows 检出既没有 ~core.hooksPath~，也没有安装任何非 sample 钩子，只提交一个 ~githooks/pre-commit~ 不会拦住任何东西。因此实施分两层：
+1. 仓外夜间脚本在 ~git add~ 时显式排除媒体路径（例如 ~git add -A -- ':!media' ':!drafts/assets' ':!src/assets/media' ':!drafts/_assets'~），或在 ~git commit~ 前调用 ~node scripts/check-media-writeback.js --staged~。
+2. 仓库内提供 ~githooks/pre-commit~ 作为同机兜底，并在文档里写清 ~git config core.hooksPath githooks~ 的安装方式。
+运行夜间任务的机器不在本仓版本控制内，第 1 层的确切脚本要在那台机器上改；本仓只能保证脚本与文档就位。
+
+** 每日历史任务改为"图在 images 仓，文本在博客仓"
+图片写入 images 仓中与旧路径一致的 ~src/assets/media/images/daily-history.jpg~（或按日期分目录，避免每天覆盖同一 blob），页面引用改为 ~https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/<路径>~。运行记录里的"本地路径"改成 images 仓路径与 jsDelivr 地址两个字段。沙盒不允许写外部仓时，任务应把图留在 ~~/Org/OH-媒体库/~ 并在记录里写明缺失，而不是把图写进本仓。
+
+** 越界媒体按"是否被引用"分流
+被页面引用的图（如 ~src/pages/dsl-fiqa-2024.html~ 若仍指向旧副本）搬到 images 仓并改写引用；未被引用的重复副本（~src/assets/media/images/dsl-fiqa-2024/*.webp~、~src/pages/src/assets/media/images/daily-history.jpg~、根目录两张截图）直接删除并留一条记录。~drafts/_assets/images/~ 属于草稿素材，按同一规则判断，不强行搬走仍在用的图。
+
+* Risks / Trade-offs
+- 守卫会拦住合法的媒体提交：如果确实需要往本仓放新图，必须改 images 仓；这是本 change 的目的，但要在报错信息里写清替代路径，避免实施者困惑。
+- 夜间脚本与仓内钩子可能重复检查：脚本以幂等方式实现，重复运行只多一次 ~git diff~，成本可接受。
+- 钩子未安装时只有仓外那层生效；只改仓内文件不会自动生效，验收必须包含"在运行夜间任务的机器上实际提交一次含图变更被拒绝"的证据。
+- jsDelivr 对 ~@main~ 有缓存，日更图片可能短时间读到旧版本；若要求当天可见，应改用带日期的文件路径而不是覆盖同名文件。
+- 清理 ~drafts/_assets/images/~ 可能影响仍在写的草稿；执行前先按引用扫描确认。
+
+* Open Questions
+- 运行 ~Nightly auto sync~ 的调度器具体是什么（cron、launchd、还是某个 agent 的定时任务），本仓没有配置文件，当前机器也搜不到同名调度；需在运行它的机器上确认。
+- 那台机器是否已有 ~core.hooksPath~ 指向仓库的 ~githooks/~，以及夜间任务用哪个用户提交（决定它能否推送 images 仓）。
+- ~src/pages/daily-history-*~ 的绝对路径引用是否要顺带修成 jsDelivr，还是只改每日历史任务今后的输出（前者会改动已发布页面）。
+- 根目录 ~daily-picks-activity-cards.png~ 与 ~heatmap-screenshot.png~ 是否仍有页面引用；未确认前不删。

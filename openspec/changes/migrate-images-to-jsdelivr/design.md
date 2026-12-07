@@ -33,7 +33,14 @@
 - filter-repo 重写会让所有已有克隆失效，需在完成后通知各机器重新 clone
 - GitHub `diskUsage` 字段是惰性统计，推送后不会立刻反映真实体积
 
+## Nightly 自动提交复查（2026-12-07）
+
+**结论：会写回。** 名为 `Nightly auto sync` 的提交不在本仓 `.github/workflows/` 里，由仓外调度器在 00:00–00:05 之间触发（83 次提交中 00:01 有 46 次）。它按整个工作区提交，不区分文本与二进制：83 次提交共带入 5037 处图片变更（5028 个不同路径），其中 `media/images` 4613、`drafts/assets` 401、`drafts/_assets` 11、`src/assets` 1、`src/pages` 1；单次最多带入 2275 张（`8e7c41f3`，2026-10-16）。
+
+推送端的图片由「每日历史小知识」定时任务抓取：它把 Wikimedia Commons 图片或 mmx 生图写进 `src/assets/media/images/daily-history.jpg`，沙盒限制时还会在 `src/pages/src/assets/media/images/` 留副本；抓图来源与限制见 `src/assets/media/images/.daily-history-log.md`、`src/assets/media/images/daily-history.txt`、`src/assets/media/daily-history/run-log.md`。当前 HEAD 上不属于本次迁移范围的媒体还有 `src/assets/` 7 个（2.67MB）、`src/pages/src/` 1 个（1.41MB）、`drafts/_assets/` 11 个（7.11MB）、根目录 2 张截图（0.35MB）。
+
+因此迁移完成后，夜间提交仍会把新图写回本仓；调整方案另开 `openspec/changes/guard-nightly-image-writeback/`（暂存阶段拦截媒体、每日历史配图落 images 仓、清理越界媒体）。
+
 ## Open Questions
 
 - 超过 20MB 的单文件（21.1MB 的 m4v、10.4MB 的 pdf）是否改用 GitHub Release 资产分发，需要实测 jsDelivr 行为后决定
-- 每日 `Nightly auto sync` 自动提交是否会把图片重新写回本仓，需要在迁移后检查该工作流的抓取范围
