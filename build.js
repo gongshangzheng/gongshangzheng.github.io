@@ -10,7 +10,8 @@ const { buildSlides } = require('./lib/slides');
 const { CONFIG, RECENT_COUNT, PATHS } = require('./lib/config');
 const { parseFrontmatter, parseListField } = require('./lib/parser');
   const { copyDir, walkDir, walkFiles, writePublic, writtenPaths } = require('./lib/utils');
-const { collectFileSignatures, createBuildCache, sha1 } = require('./lib/build-cache');
+const { createBuildCache, sha1 } = require('./lib/build-cache');
+const { buildGlobalsFingerprint } = require('./lib/build-fingerprint');
 const {
   scanReferencedMedia,
   readImageDimensions,
@@ -238,28 +239,6 @@ function buildRuntimeBundle() {
 
 function computePageSourceHash(filePath) {
   return sha1(fs.readFileSync(filePath, 'utf8'));
-}
-
-function buildGlobalsFingerprint() {
-  const templatesSig = collectFileSignatures(PATHS.templates);
-  const libSig = collectFileSignatures(path.join(PATHS.root, 'lib'), (filePath) => filePath.endsWith('.js'));
-  const configHash = fs.existsSync(path.join(PATHS.root, 'config.json'))
-    ? sha1(fs.readFileSync(path.join(PATHS.root, 'config.json'), 'utf8'))
-    : '';
-  const taxonomyRegistryHash = fs.existsSync(path.join(PATHS.root, 'data', 'taxonomy-slugs.json'))
-    ? sha1(fs.readFileSync(path.join(PATHS.root, 'data', 'taxonomy-slugs.json'), 'utf8'))
-    : '';
-  const articleRegistryHash = fs.existsSync(path.join(PATHS.root, 'data', 'article-slugs.json'))
-    ? sha1(fs.readFileSync(path.join(PATHS.root, 'data', 'article-slugs.json'), 'utf8'))
-    : '';
-  return {
-    templatesHash: templatesSig.hash,
-    libHash: libSig.hash,
-    configHash,
-    taxonomyRegistryHash,
-    articleRegistryHash,
-    combined: sha1([templatesSig.hash, libSig.hash, configHash, taxonomyRegistryHash, articleRegistryHash].join('|')),
-  };
 }
 
 function postsFingerprint(allPosts) {
