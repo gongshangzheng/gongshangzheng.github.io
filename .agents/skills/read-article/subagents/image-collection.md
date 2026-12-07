@@ -15,10 +15,10 @@ trigger: read-article 多图筛选时按需启用；可被 historical-narrative 
 | S | 用户截图/笔记图 | 最高优先级 |
 | A | arXiv source tarball 原图 | 首选，PDF/EPS/PNG 原始素材 |
 | B | arXiv / 官方 HTML 原图 | 核实 HTTP 200 真实图像 |
-| C | 官方仓库 / 项目页 | 浅克隆本地提取，严禁 hotlink |
+| C | 官方仓库 / 项目页 | 浅克隆本地提取，严禁 hotlink 第三方 URL；入库后只引用自有 CDN |
 | D | PDF 高 DPI bbox 裁图 | `doc_intake.py mineru-layout` + `crop-figures --dpi 300` |
 | E | 公开搜图 / 矢量重绘 | 见 `blog-rules/references/image-priority.md` 与 `report-figures` |
-| 禁止 | AI 生图 / 144 DPI 整页预览 / hotlink | 绝不采纳（清理 `*_artifacts`） |
+| 禁止 | AI 生图 / 144 DPI 整页预览 / 第三方外链 hotlink | 绝不采纳（清理 `*_artifacts`）；自有 CDN `cdn.jsdelivr.net/gh/gongshangzheng/images@...` 属允许引用方式 |
 
 ## 执行步骤
 
