@@ -2,7 +2,7 @@
 
 | Module | Tests |
 |--------|-------|
-| build-fingerprint | 6 |
+| build-fingerprint | 11 |
 | cdn-variants | 12 |
 | generator | 88 |
 | lint-html | 28 |
@@ -18,4 +18,4 @@
 | toc | 35 |
 | transform-safety | 5 |
 
-**Total:** 282 tests across 15 modules.
+**Total:** 287 tests across 15 modules.

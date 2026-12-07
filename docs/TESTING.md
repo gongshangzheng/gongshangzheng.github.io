@@ -37,7 +37,7 @@ module.exports = { tests, name: 'mymodule' };
 
 | File | Tests |
 |------|-------|
-| build-fingerprint | 6 |
+| build-fingerprint | 11 |
 | cdn-variants | 12 |
 | generator | 88 |
 | lint-html | 28 |
@@ -55,6 +55,6 @@ module.exports = { tests, name: 'mymodule' };
 
 ## Coverage
 
-**Total:** 282 tests across 15 modules.
+**Total:** 287 tests across 15 modules.
 
 See `docs/coverage.md` for per-module breakdown.
