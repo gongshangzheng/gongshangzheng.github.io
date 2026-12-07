@@ -41,7 +41,7 @@ published_file:
 
 ## 模型结构
 
-![不同风格肖像的 SVG 重建与动画结果](assets/vectortalker-2024/vectortalker-teaser.webp)
+![不同风格肖像的 SVG 重建与动画结果](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/vectortalker-2024/vectortalker-teaser.webp)
 
 整个流程两阶段：**先矢量化，后动画**。动画端不需要训练——运动表征直接复用 landmark。
 
@@ -70,11 +70,11 @@ L = λ1·L_back + λ2·L_fore + λ3·L_local + λ4·L_merged
 
 **语义分层的回报**：动画时只 warp 前景层和局部层，**背景层固定不动**；眼睛和嘴单独重选 landmark 三角化——眨眼时眼睛被上前景层自然遮盖而不是被挤变形，张嘴时牙齿不会拉伸糊满整个嘴。
 
-![眨眼与头倾控制](assets/vectortalker-2024/vectortalker-blink-tilt.webp)
+![眨眼与头倾控制](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/vectortalker-2024/vectortalker-blink-tilt.webp)
 
 额外可控维度：**唇动、眨眼、头倾**（比 MakeItTalk 多了显式眨眼和头姿控制）。
 
-![曲线分割原理与效果](assets/vectortalker-2024/vectortalker-curve-seg.webp)
+![曲线分割原理与效果](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/vectortalker-2024/vectortalker-curve-seg.webp)
 
 ## 训练流程
 

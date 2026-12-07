@@ -41,7 +41,7 @@ published_file: src/pages/makeittalk-2020.html
 
 ## 模型结构
 
-![架构图](assets/makeittalk-2020/makeittalk-arch.webp)
+![架构图](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/makeittalk-2020/makeittalk-arch.webp)
 
 四个模块串联：
 
@@ -52,7 +52,7 @@ published_file: src/pages/makeittalk-2020.html
    - 卡通：68 landmark 做 Delaunay 三角剖分，像素绑成纹理，逐帧只动顶点（类比 vertex shader），GLSL C++ 实现，实时；
    - 真人：landmark 画成线段图与肖像拼成 6 通道 256×256，送 UNet 式生成器（30.7M 参数）逐帧翻译。
 
-![卡通 Delaunay warp](assets/makeittalk-2020/makeittalk-delaunay-warp.webp)
+![卡通 Delaunay warp](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/makeittalk-2020/makeittalk-delaunay-warp.webp)
 
 ### Landmark 专题：手动还是自动？多少个点？
 
@@ -65,7 +65,7 @@ published_file: src/pages/makeittalk-2020.html
   3. 估计闭嘴态 landmark 作为网络输入基准；
   4. Delaunay 三角剖分，产出 5 个模板文件：`_open_mouth.txt` / `_close_mouth.txt` / `_open_mouth_norm.txt` / `_scale_shift.txt` / `_delauney.txt`。
 
-![landmark 微调工具](assets/makeittalk-2020/makeittalk-landmark-adjust.png)
+![landmark 微调工具](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/makeittalk-2020/makeittalk-landmark-adjust.png)
 
 仓库自带 wilk / smiling_person / sketch / color / cartoonM / danbooru1 / bluehead / cuphead 等现成 puppet 模板，免绑定直接用。绑定一次之后，推理阶段完全自动（音频进、动画出）。
 

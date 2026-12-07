@@ -41,7 +41,7 @@ published_file:
 
 ## 模型结构
 
-![整体框架：运动表征学习 + 运动生成](assets/anitalker-2024/anitalker-overview.webp)
+![整体框架：运动表征学习 + 运动生成](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/anitalker-2024/anitalker-overview.webp)
 
 两阶段：**先学运动表征，再做运动生成**。
 

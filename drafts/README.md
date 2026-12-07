@@ -12,7 +12,7 @@ drafts/
 ├── model-training.md
 ├── assets/
 │   └── model-training/
-│       └── standard-flow.webp   # ![alt](assets/model-training/standard-flow.webp)
+│       └── standard-flow.webp   # ![alt](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/model-training/standard-flow.webp)
 ```
 
 - 草稿正文用相对路径引用：.md 用 `![描述](assets/<slug>/<file>.webp)`；.org 用 `[[file:assets/<slug>/<file>.webp]]`。

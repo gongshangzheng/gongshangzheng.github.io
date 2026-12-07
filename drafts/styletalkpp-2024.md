@@ -40,7 +40,7 @@ published_file:
 
 ## 模型结构
 
-![架构图](assets/styletalkpp-2024/pipeline.webp)
+![架构图](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/styletalkpp-2024/pipeline.webp)
 
 全流程在 **3DMM 系数空间**（64 维表情 α + 头动 h={R,T} 6 维）生成，再渲染：
 
@@ -65,7 +65,7 @@ published_file:
 - **关键消融**：头动支路换成标准 transformer + teacher forcing 掉最狠（SSIM 0.786→0.566）——**递归是动态性的来源**；去掉空间状态转移（$e_{i-1}$）头动不稳；表情支路去掉风格码 query → 与参考一致性大掉，去掉动态 FFN → 动画不稳，去掉 D_sync → Sync_conf 3.474→2.305。
 - **风格空间**：t-SNE 显示**同一说话人的表情/头动风格码各自聚类**（个人动态身份在风格空间可分！）；同情绪按强度分层；anger≈disgust、surprise≈fear 相邻；风格码线性插值平滑过渡。
 
-![风格空间 t-SNE](assets/styletalkpp-2024/tsne.webp)
+![风格空间 t-SNE](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/styletalkpp-2024/tsne.webp)
 
 ## 总结
 
