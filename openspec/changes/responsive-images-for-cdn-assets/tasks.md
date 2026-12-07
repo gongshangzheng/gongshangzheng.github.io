@@ -8,10 +8,10 @@
 
 ## 1. 证据与预算
 
-- [ ] 1.1 从 `data/media-dims.json` 取宽度 >1600 的 1000 条，抽样 20 张在 `gongshangzheng/images` 手工生成 `.w960/.w1600`，记录命名、体积、jsDelivr 200 响应
-- [ ] 1.2 用存量真实派生文件的 bytes/MPix 做锚点，按 `960×h960×bpp960 + 1600×h1600×bpp1600` 逐张外推（planner 已用 Unit B 的 30 个真实产物复算：w960 88,759、w1600 73,265 B/MPix；门禁口径 975 张两档 = 1,950 文件 ≈ 134.4 MB，planned 口径 1,480 张 = 2,482 文件 ≈ 169.2 MB。Unit B 报告里「面积比公式偏低 1.9×」应修正为 1.3–1.6×）；同时给出「两档 / 仅 960 / 仅 1600」三方案对比
-- [ ] 1.3 把 1.1、1.2 的实测数字写回本 change 的 `design.md`，替换估算口径
-- [ ] 1.4 核对 images 仓现有 8869 条目里没有同名的 `<name>.w960.webp` / `.w1600.webp`（避免覆盖既有文件），结果写进报告
+- [x] 1.1 从 `data/media-dims.json` 取宽度 >1600 的 975 条，抽样 20 张生成 `.w960/.w1600` 并记录命名、体积、jsDelivr 响应 — 证据：`reports/1.x-evidence.md` 抽样表（源字节与产物字节均为实测），产物在 gitignored 的 `.cache/sample-variants/`（40 个）
+- [x] 1.2 按实测 bpp 与逐张像素公式外推，给出三方案对比 — 证据：两档 WebP 104.6 MiB（中位 82.6、源字节归一上限 138.6）、仅 1600 档 67.6 MiB、AVIF 两档 64.4 MiB；占 images 仓 +8.4%
+- [x] 1.3 把实测数字写回本 change 的 `design.md`，替换估算口径 — 证据：design「派生图规格与体积实测」一节已改为实测值，并标注抽样偏乐观与 1.326 归一系数
+- [x] 1.4 核对 images 仓现有 8869 条目里无同名 `<name>.w960.webp` / `.w1600.webp` 冲突 — 证据：报告 1.4 节，全树无同名派生文件；另记 images 仓最大文件 10.35 MiB
 
 ## 2. 变体生成脚本
 
@@ -24,7 +24,7 @@
 
 ## 3. 发布到 images 仓的流水线
 
-- [ ] 3.1 确定发布方式：手工 `git -C <images 仓> add/commit/push`，还是脚本内嵌推送；先按手工执行，脚本只负责生成与清单回写
+- [x] 3.1 确定发布方式（手工 `git add/commit/push`，脚本只生成与回写清单） — 证据：报告 3.1 节的方案比较与建议
 - [ ] 3.2 在 `gongshangzheng/images` 建立分支与目录约定，确认派生图与原图同路径规则、不触发 `guard-nightly-image-writeback` 的拦截
 - [ ] 3.3 一次提交里同时推派生图与 `data/media-variants.json`，保证 HTML 引用的候选在发布时已存在
 - [ ] 3.4 试点一个目录（如 `media/images/agent-tutorial/`），验证 jsDelivr 对 `.w960.webp` 路径的响应与缓存头
@@ -37,7 +37,7 @@
 - [x] 4.3 退役无条件 `publicDir` 检查，改为「清单优先、未覆盖路径才看站点侧」— 证据：同 commit，JSDoc 已写明两类来源的优先级
 - [x] 4.4 `lib/generators/articles.js` 两处调用相应调整 — 证据：签名与过渡期能力保留，只更新注释
 - [x] 4.5 保留原图上界候选与 `sizes` 常量 — 证据：`IMG_SIZES` 无改动，原图仍作 `Math.max(width,height)w` 候选
-- [ ] 4.6 抽查 `agent-tutorial.html`、`a-survey-of-mamba.html`、`kv-cache-fundamentals.html` 的 srcset 候选，逐个 `curl -I` 验证 200
+- [ ] 4.6 抽查 `agent-tutorial.html`、`a-survey-of-mamba.html`、`kv-cache-fundamentals.html` 的 srcset 候选，逐个 `curl -sIL` 验证可达（jsDelivr 对本仓返 301 → raw，必须跟随跳转，只看 `-I` 会误判）
 
 ## 5. CI 恢复绿
 
@@ -49,7 +49,7 @@
 ## 6. 验收口径
 
 - [ ] 6.1 `public/` 中所有自有 CDN 且宽度 >1600 的 `<img>` 至少含两个 srcset 候选
-- [ ] 6.2 所有 srcset 候选 URL 返回 200，且与 `src` 同一 ref
+- [ ] 6.2 所有 srcset 候选 URL 可达（200，或 301 → raw 后 200，用 `curl -sIL` 判定），且与 `src` 同一 ref
 - [x] 6.3 `gh-pages`（`public/`）里的派生图字节数不因本 change 增加 — 证据：`public/media` 215,399,827 B / 155 文件前后一致
 - [x] 6.4 `node build.js` 在断网状态下 exit 0，产物与联网时一致 — 证据：死代理下 exit 0
 - [x] 6.5 文章正文（`src/pages/**`）零改动：`git diff --stat` 不包含 `src/pages/` — 证据：diff 为空

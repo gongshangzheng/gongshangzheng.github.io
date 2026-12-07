@@ -52,27 +52,28 @@
 
 命名固定为 `<原仓库路径去掉 .webp 扩展名>.w960.webp` / `.w1600.webp`，即 `media/images/<slug>/<name>.w960.webp`，URL 为 `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/media/images/<slug>/<name>.w960.webp`，ref 与 `src` 同为 `@main`。这条规则就是 `variantRelPath` 的现有实现，Unit B 必须复用，不得新造 `@宽` 之类命名。
 
-体积估算用存量 32 个真实派生文件做锚点（19 个 w960、13 个 w1600，参数与将来一致），不靠猜：
+体积用 Unit A 的 20 张分层抽样实测（`reports/1.x-evidence.md`），口径是 975 张 `width>1600` 的图：
 
-| 档位 | bytes/MPix 中位 | p25 | p75 |
-|---|---|---|---|
-| w960 | 65,647 | 50,137 | 78,430 |
-| w1600 | 43,498 | 32,824 | 49,515 |
+| 方案 | 全量估算（均值） | 中位口径 | 源字节归一上限 | 占 images 仓 |
+|---|---|---|---|---|
+| 两档 WebP（`.w960` + `.w1600`，q82 effort 2） | **104.6 MiB** | 82.6 MiB | 138.6 MiB | +8.4% |
+| 仅 `.w1600` | 67.6 MiB | — | — | +5.5% |
+| 两档 AVIF（q50） | 64.4 MiB | — | — | +5.2% |
 
-975 张图的派生像素为 w960 482.3 MPix、w1600 1339.7 MPix，总量公式：
+公式仍为 `total = Σ_i [960×h960×bpp960 + 1600×h1600×bpp1600]`，bpp 取自 20 张实测。抽样源图均值 129.5 KiB 小于总体的 171.7 KiB，所以均值口径偏乐观，乘 1.326 归一到 138.6 MiB 作为上限。最大单档产物 0.15 MiB（`lia-x-2025/editing_new.webp` 的 `.w1600`）。
 
-```
-total = Σ_i [ 960 × round(H_i × 960 / W_i) × bpp960 + 1600 × round(H_i × 1600 / W_i) × bpp1600 ]
-```
+另一个口径要注意：`plannedVariantWidths` 按**长边**判定，还会带上 478 张「长边 >960 但宽度 ≤1600」的图，合计 1,480 张 / 2,482 档。这部分对 `>1600px` 门禁没有贡献，只按门禁口径生成（975 张 / 1,950 档）即可，两者的体积差约 +35 MiB。
 
-代入中位 bpp 得 **85.8 MB**（p25 65.0 MB / p75 99.3 MB）。单张最大约 0.29 MB（`media/images/vfhq-2022/statistic-1.webp`，2267×4000），最小 13 KB。对照：原图 163.5 MB / 4096.8 MPix（41,836 B/MPix），派生图约为原图的一半。
+**可达性判定必须跟随跳转**：本机网络下 jsDelivr 对本仓返回 `301 → raw.githubusercontent.com`（公开仓小文件同样如此），`curl -sI` 只能看到 301。验收与 4.6 要用 `curl -sIL` 或直接打 raw URL，否则会把可达当成不可达。
 
-落到 images 仓后，该仓从 **1.27 GB 涨到约 1.36 GB**（+86 MB，+6.8%）。gh-pages 侧不增加：站点已有 32 个派生文件、合计 1.8 MB，本 change 不新增站点侧派生图。
+**jsDelivr 的 20 MiB 单文件上限确实存在**（公开仓 34.57 MiB 与 20,971,616 B 的文件都返回 `403 File size exceeded the configured limit of 20 MB.`），但 images 仓最大文件只有 10.35 MiB，`media/` 里唯一的 21.08 MiB 文件（`lip-sync-safari.m4v`）根本不在该仓，所以它不构成约束；2.3 的体积告警只为将来防护。
+
+落到 images 仓后：**1240.6 MiB（GitHub API `size`）→ 约 1.32 GiB**（均值口径 +104.6 MiB / +8.4%，上限 +138.6 MiB）。gh-pages 侧不增加：站点侧仍是已有 32 个派生文件、合计 1.8 MB。
 
 ## Risks / Trade-offs
 
 - [images 仓体积增长] → 先用 20 张代表性大图估算两档增量，超过预算就只保留 1600 一档，或导出 AVIF 代替 WebP。
-- [images 仓 clone 变慢] → 现有 8869 条目 1.27 GB，追加约 86 MB 派生图后 clone 与首次 fetch 同比变慢；缓解：只追加新路径，不重排既有路径、不改该仓历史。
+- [images 仓 clone 变慢] → 现有 8869 条目 1.24 GiB，追加约 105 MiB 派生图（上限 139 MiB）后 clone 与首次 fetch 同比变慢；缓解：只追加新路径，不重排既有路径、不改该仓历史。
 - [派生图与原图脱节] → 原图更新后旧派生图仍会被声明；缓解：清单记录源图尺寸，`--check` 发现尺寸变化即失败。
 - [构建时间变长] → 变体生成不进 `build.js` 主路径，构建只读清单；生成脚本单独运行。
 - [清单与 images 仓漂移] → 生成脚本提供 `--check`，CI 比对清单与实际发布文件，漂移即失败。
