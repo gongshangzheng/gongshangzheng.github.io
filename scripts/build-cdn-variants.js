@@ -18,8 +18,13 @@
  *   node scripts/build-cdn-variants.js --apply                  # 生成到 .cache/cdn-variants/
  *   node scripts/build-cdn-variants.js --apply --manifest       # 同时回写 data/media-variants.json
  *   node scripts/build-cdn-variants.js --apply --limit 20 --manifest   # 试跑前 20 条
+ *   node scripts/build-cdn-variants.js --apply --widths 1600 --min-source-width 1601 --manifest
+ *                                                              # 只发 1600 单档，且只要撑得满它的源图
  *   node scripts/build-cdn-variants.js --check                  # 清单 vs 本地产物，漂移 exit 1
  *   node scripts/build-cdn-variants.js --check --remote         # 清单 vs jsDelivr HEAD（发布后校验）
+ *
+ * --check --remote 对非 404 的失败重试（jsDelivr 在批量 HEAD 下会短暂返回 403）：
+ * 不重试的话，975 次 HEAD 里会有几十个「假缺失」，把网络毛刺误报成漂移。
  *
  * 默认 dry-run：不写任何文件。--out 默认 .cache/cdn-variants/（gitignored），
  * 派生图不进 images 仓之前先落在本地，由发布步骤（tasks 3.x）搬走。
@@ -70,6 +75,7 @@ function usage() {
 用法：
   node scripts/build-cdn-variants.js [--apply] [--out <dir>] [--manifest <path>]
                                      [--limit <n>] [--concurrency <n>] [--max-bytes <n>]
+                                     [--widths <csv>] [--min-source-width <n>]
   node scripts/build-cdn-variants.js --check [--out <dir>] [--manifest <path>] [--remote]
 
 选项：
@@ -81,6 +87,10 @@ function usage() {
   --limit <n>       只处理前 n 条图片，便于试跑
   --concurrency <n> 并发编码上限，默认 ${DEFAULT_CONCURRENCY}
   --max-bytes <n>   单文件体积上限（字节），默认 ${MAX_REMOTE_BYTES}（jsDelivr 20MB）
+  --widths <csv>    只规划这些档位，逗号分隔，默认 ${VARIANT_WIDTHS.join(',')}（如 --widths 1600）
+  --min-source-width <n>
+                    源图宽度不足 n 的整条跳过：withoutEnlargement 下撑不满的档位
+                    会产出比档位名更窄的文件，声明出去就是谎报宽度
 `);
 }
 
@@ -96,6 +106,8 @@ function parseArgs(argv) {
     limit: 0,
     concurrency: DEFAULT_CONCURRENCY,
     maxBytes: MAX_REMOTE_BYTES,
+    widths: VARIANT_WIDTHS,
+    minSourceWidth: 0,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -117,6 +129,20 @@ function parseArgs(argv) {
       if (!Number.isFinite(value) || value < min) throw new Error(`${flag} 需要一个 ≥${min} 的数字`);
       return value;
     };
+    const takeWidths = () => {
+      const widths = [];
+      for (const part of String(takeValue()).split(',')) {
+        const token = part.trim();
+        if (!token) continue;
+        const width = Number(token);
+        if (!Number.isInteger(width) || width <= 0) {
+          throw new Error(`${flag} 只收正整数，收到 ${JSON.stringify(token)}`);
+        }
+        if (!widths.includes(width)) widths.push(width);
+      }
+      if (!widths.length) throw new Error(`${flag} 至少要有一个正整数`);
+      return widths.sort((a, b) => a - b);
+    };
 
     switch (flag) {
       case '--apply': opts.apply = true; break;
@@ -129,6 +155,8 @@ function parseArgs(argv) {
       case '--limit': opts.limit = takeNumber(0); break;
       case '--concurrency': opts.concurrency = Math.max(1, takeNumber(1)); break;
       case '--max-bytes': opts.maxBytes = takeNumber(1); break;
+      case '--widths': opts.widths = takeWidths(); break;
+      case '--min-source-width': opts.minSourceWidth = takeNumber(1); break;
       default: throw new Error(`未知参数：${raw}（--help 查看用法）`);
     }
     inline = null;
@@ -153,12 +181,16 @@ function estimateVariantBytes(sourceBytes, sourceLongEdge, width) {
  *   dims      Map<relPath, {width, height}>，来自 data/media-dims.json
  *   sizeOf    (rel) => 字节数|null，默认读 media/ 下的原图；测试可注入
  *   maxBytes  单文件上限，源图超过则整条跳过（产物全都会更大）
+ *   widths     需要的档位（默认 VARIANT_WIDTHS），只决定规划，不改编码参数
+ *   minSourceWidth  源图宽度下限，0 表示不限。派生图按宽度缩放且 withoutEnlargement，
+ *                   源图比档位窄时产出的文件比档位名更窄，不能声明成那个宽度
  *   limit     只处理前 n 条候选图片，0 表示不限
  */
 function planVariants({
   dims,
   mediaDir = MEDIA_DIR,
   widths = VARIANT_WIDTHS,
+  minSourceWidth = 0,
   maxBytes = MAX_REMOTE_BYTES,
   limit = 0,
   sizeOf = null,
@@ -183,6 +215,11 @@ function planVariants({
     const dim = dims.get(rel);
     const targets = plannedVariantWidths(dim, widths);
     if (!targets.length) continue;
+
+    if (minSourceWidth > 0 && dim.width < minSourceWidth) {
+      skipped.push({ rel, reason: `源图宽 ${dim.width} < 最小源宽 ${minSourceWidth}` });
+      continue;
+    }
 
     const sourceBytes = statSize(rel);
     if (sourceBytes == null) {
@@ -305,13 +342,21 @@ async function runGenerate(opts) {
   if (!dims.size) throw new Error(`data/media-dims.json 为空或缺失：${path.join(ROOT, 'data/media-dims.json')}`);
 
   const outDir = path.resolve(ROOT, opts.out);
-  const plan = planVariants({ dims, maxBytes: opts.maxBytes, limit: opts.limit });
+  const plan = planVariants({
+    dims,
+    widths: opts.widths,
+    minSourceWidth: opts.minSourceWidth,
+    maxBytes: opts.maxBytes,
+    limit: opts.limit,
+  });
   const twoBand = plan.images.filter((image) => image.widths.length > 1).length;
   const oneBand = plan.images.length - twoBand;
 
   console.log(`CDN 变体生成${opts.apply ? '' : '（dry-run，加 --apply 才写文件）'}`);
   console.log(`  输入图片清单    data/media-dims.json：${dims.size} 条`);
   if (opts.limit > 0) console.log(`  限制            --limit ${opts.limit}（只处理前 ${opts.limit} 条）`);
+  console.log(`  目标档位        ${opts.widths.join(', ')}px${opts.widths.join(',') === VARIANT_WIDTHS.join(',') ? '' : '（非默认）'}`);
+  if (opts.minSourceWidth > 0) console.log(`  最小源宽        ${opts.minSourceWidth}px`);
   console.log(`  候选图片        ${plan.images.length} 条（两档 ${twoBand} / 单档 ${oneBand}）`);
   console.log(`  档位文件        ${plan.files.length} 个`);
   console.log(`  档位分布        ${Object.entries(plan.distribution).map(([w, n]) => `${w}px：${n}`).join(' · ')}`);
@@ -390,15 +435,25 @@ async function runGenerate(opts) {
   return stats.failed > 0 ? 1 : 0;
 }
 
-/** HEAD 探测一个远端派生图；返回 ok/状态码。 */
-async function probeRemote(file) {
+/** HEAD 探测一个远端派生图；返回 ok/状态码。
+ *
+ * 404 是确定的结论，不重试；超时、网络 error、403 这类批量请求下的毛刺
+ * 重试几次（1s/2s 退避），否则一次抖动手就把真发布报成漂移。
+ */
+async function probeRemote(file, attempts = 3) {
   const url = CDN_VARIANT_BASE + file;
-  try {
-    const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(20000) });
-    return { file, ok: res.ok, status: res.status };
-  } catch (err) {
-    return { file, ok: false, status: err.name === 'TimeoutError' ? 'timeout' : 'error' };
+  let last = null;
+  for (let attempt = 1; attempt <= attempts; attempt += 1) {
+    try {
+      const res = await fetch(url, { method: 'HEAD', signal: AbortSignal.timeout(20000) });
+      if (res.ok || res.status === 404) return { file, ok: res.ok, status: res.status, attempts: attempt };
+      last = res.status;
+    } catch (err) {
+      last = err.name === 'TimeoutError' ? 'timeout' : 'error';
+    }
+    if (attempt < attempts) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
   }
+  return { file, ok: false, status: last, attempts };
 }
 
 async function listRemoteVariants(files, concurrency) {

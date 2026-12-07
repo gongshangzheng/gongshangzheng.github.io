@@ -18,6 +18,7 @@ const {
   diffVariants,
   mergeManifest,
   formatSkipLine,
+  parseArgs,
 } = require('../scripts/build-cdn-variants');
 
 const ROOT = path.join(__dirname, '..');
@@ -201,6 +202,55 @@ const tests = {
       'media/images/new.webp': [960, 1600],
     });
     assert.deepEqual(Object.keys(merged), Object.keys(merged).slice().sort(), '清单 key 必须有序');
+  },
+
+  'planVariants: --widths 只规划指定档位，--min-source-width 挡掉撑不满的源图': () => {
+    const dims = syntheticDims({ wide: 975, medium: 10, svg: 0 });
+    // 合成宽图一半是 2400×1200（宽 2400），一半是 1600×2400（宽 1600）：
+    // 长边都过 1600，但按宽度缩放且 withoutEnlargement，后者撑不满 1600。
+    const full = planVariants({ dims, widths: [1600], sizeOf: () => 1024, maxBytes: Infinity });
+    assert.deepEqual(full.distribution, { 1600: 975 });
+    assert.equal(full.files.length, 975);
+
+    // 偶数下标是 1600×2400（宽 1600，挡掉），奇数下标是 2400×1200（宽 2400，保留）。
+    const bounded = planVariants({ dims, widths: [1600], minSourceWidth: 1601, sizeOf: () => 1024, maxBytes: Infinity });
+    assert.deepEqual(bounded.distribution, { 1600: 487 });
+    assert.equal(bounded.images.length, 487);
+    assert.ok(bounded.images.every((image) => image.dim.width >= 1601));
+    assert.ok(bounded.files.every((file) => /^.+\.w1600\.webp$/.test(file.relOut)));
+    assert.equal(bounded.skipped.length, 488);
+    assert.ok(bounded.skipped.every((skip) => /最小源宽 1601/.test(skip.reason)));
+
+    // 默认档位不变：不带 --widths 时仍然按 VARIANT_WIDTHS 两档规划。
+    const twoBand = planVariants({ dims, sizeOf: () => 1024, maxBytes: Infinity });
+    assert.deepEqual(twoBand.distribution, { 960: 985, 1600: 975 });
+  },
+
+  'parseArgs: --widths 收逗号分隔且去重升序，非法值报错；--min-source-width 不设时默认 0': () => {
+    const opts = parseArgs(['--widths', '1600,960,1600', '--min-source-width', '1601']);
+    assert.deepEqual(opts.widths, [960, 1600]);
+    assert.equal(opts.minSourceWidth, 1601);
+
+    const defaults = parseArgs([]);
+    assert.deepEqual(defaults.widths, VARIANT_WIDTHS);
+    assert.equal(defaults.minSourceWidth, 0);
+
+    assert.throws(() => parseArgs(['--widths', '1600,wide']), /只收正整数/);
+    assert.throws(() => parseArgs(['--widths', '']), /至少要有一个正整数|需要一个值/);
+  },
+
+  'dry-run: --widths 1600 时只报告 1600 档，不悄悄带上 960': () => {
+    const root = tmpRoot('widths');
+    try {
+      const res = runScript(['--widths', '1600', '--min-source-width', '1601', '--out', path.join(root, 'variants')]);
+      assert.equal(res.status, 0, res.stderr);
+      assert.match(res.stdout, /目标档位\s+1600px/);
+      assert.match(res.stdout, /档位分布\s+1600px：\d+/);
+      assert.doesNotMatch(res.stdout, /960px/);
+      assert.ok(!fs.existsSync(path.join(root, 'variants')), 'dry-run 不应创建 --out 目录');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   },
 
   'parseArgs/--check: 参数互斥时报错而不是静默跑': () => {
