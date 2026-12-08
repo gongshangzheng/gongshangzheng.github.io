@@ -29,14 +29,11 @@ const { builtOwnCdnImages, skipIfNotBuilt, withPageFixture } = require('./media-
  * forbids). The map is keyed by repo path; every entry must still occur in the
  * build, so a fixed image forces its entry to be deleted instead of lingering.
  *
- * The only case today is the nightly "daily history" task writing to
- * src/assets/media/, outside the media/ key space of data/media-dims.json. The
- * tracked fix is openspec/changes/guard-nightly-image-writeback.
+ * No exceptions remain after the daily-history pages moved to the media/ key
+ * space. The empty map stays so every own-CDN image must still come from a
+ * committed dimension entry, and a future exception must be added explicitly.
  */
-const KNOWN_UNMEASURED = new Map([
-  ['src/assets/media/images/daily-history.jpg',
-    'src/pages/daily-history-2026-12-02.md 指向 src/assets/media/，不在 data/media-dims.json 的键空间；见 openspec/changes/guard-nightly-image-writeback'],
-]);
+const KNOWN_UNMEASURED = new Map();
 
 const isPositiveInt = (value) => typeof value === 'string' && /^\d+$/.test(value) && Number(value) > 0;
 
