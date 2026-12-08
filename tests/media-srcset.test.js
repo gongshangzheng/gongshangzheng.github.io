@@ -44,6 +44,51 @@ function srcsetOf(tag) {
   return match ? match[1].split(',').map((part) => part.trim()) : [];
 }
 
+/** Width tier an img's candidate carries: wide.webp → wide.w960.webp. */
+const WIDTH_TIER = /\.w\d+(?=\.[a-z0-9]+$)/i;
+
+/** The file a candidate actually names, with the width tier stripped. */
+function withoutWidthTier(url) {
+  return String(url).replace(WIDTH_TIER, '');
+}
+
+/** "scheme://host" of an absolute URL, or null for the site-side relative form. */
+function originOf(url) {
+  const match = /^[a-z][a-z0-9+.-]*:\/\/([^/]+)/i.exec(String(url));
+  return match ? `${/^([a-z][a-z0-9+.-]*:)/i.exec(url)[1]}//${match[1]}`.toLowerCase() : null;
+}
+
+/** "owner/repo@ref" identity behind a jsDelivr path, or null for any other URL. */
+function repoRefOf(url) {
+  const match = /\/gh\/([^/]+)\/([^/@]+?)(@[^/]+)?\//i.exec(String(url));
+  return match ? `${match[1]}/${match[2]}${match[3] || ''}`.toLowerCase() : null;
+}
+
+/** The path a URL names inside the asset repo; a site-side path is already that. */
+function repoKeyOf(url) {
+  return cdnToRepoPath(url) || String(url).replace(/^\.\//, '');
+}
+
+/**
+ * The candidate sets one image is allowed to spread across elements: its own
+ * srcset, plus the `<source>` srcsets of the `<picture>` it sits in. Inside a
+ * picture the img carries nothing and the candidates are still the same image's.
+ */
+function candidateGroups(image) {
+  const groups = [];
+  if (image.srcset) {
+    groups.push({ from: 'img', srcset: image.srcset, sizes: image.sizes, candidates: image.candidates });
+  }
+  for (const source of image.pictureSources || []) {
+    groups.push({ from: 'source', srcset: source.srcset, sizes: source.sizes, candidates: source.candidates });
+  }
+  return groups;
+}
+
+function allCandidates(image) {
+  return candidateGroups(image).flatMap((group) => group.candidates);
+}
+
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 /**
  * Every own-CDN <img> carries this marker in src or srcset. Searched in the raw
@@ -78,12 +123,41 @@ function parseCandidate(part) {
 }
 
 /**
+ * `<picture>` blocks with the candidate sets their `<source>` elements carry.
+ *
+ * Regex-based on purpose: the suite forbids dependencies, and `<picture>` has a
+ * fixed content model (only `<source>`, then one `<img>`), so a block scan is
+ * enough to know which elements belong together.
+ */
+function pictureBlocks(html) {
+  const blocks = [];
+  for (const match of html.matchAll(/<picture\b[^>]*>([\s\S]*?)<\/picture>/gi)) {
+    const sources = [];
+    for (const source of match[1].matchAll(/<source\b[^>]*>/gi)) {
+      const srcset = attrOf(source[0], 'srcset');
+      if (!srcset) continue;
+      sources.push({
+        srcset,
+        sizes: attrOf(source[0], 'sizes'),
+        candidates: srcset.split(',').map(parseCandidate),
+      });
+    }
+    blocks.push({ start: match.index, end: match.index + match[0].length, sources });
+  }
+  return blocks;
+}
+
+/**
  * Every own-CDN <img> in the build output, one record per tag.
  *
  * Own-CDN is decided from src (or the first candidate when a tag has no src), so
  * the record set is exactly the images whose bytes and sizes this repo controls.
  * Third-party embeds (Bilibili, YouTube, arXiv) are out of scope: their intrinsic
  * size is not ours to declare.
+ *
+ * An img inside `<picture>` keeps `pictureSources` for its `<source>` siblings;
+ * that is where its width-tier candidates legitimately live, so the img itself
+ * may carry no srcset without anything being wrong.
  */
 function scanPublic(publicDir) {
   const scan = { publicDir, publicExists: fs.existsSync(publicDir), pages: 0, images: [] };
@@ -95,6 +169,7 @@ function scanPublic(publicDir) {
     scan.pages += 1; // pages that actually embed an own-CDN image
     const page = path.relative(publicDir, file).replace(/\\/g, '/');
     const html = raw.toString('utf8');
+    const pictures = pictureBlocks(html);
     for (const match of html.matchAll(/<img\b[^>]*>/gi)) {
       const tag = match[0];
       const src = attrOf(tag, 'src');
@@ -102,6 +177,7 @@ function scanPublic(publicDir) {
       const candidates = srcset ? srcset.split(',').map(parseCandidate) : [];
       const repoPath = cdnToRepoPath(src) || candidates.map((c) => cdnToRepoPath(c.url)).find(Boolean) || null;
       if (!repoPath) continue; // third-party or unparseable
+      const picture = pictures.find((block) => match.index > block.start && match.index < block.end) || null;
       scan.images.push({
         page,
         tag,
@@ -112,6 +188,8 @@ function scanPublic(publicDir) {
         srcset,
         candidates,
         sizes: attrOf(tag, 'sizes'),
+        // null: not inside a <picture>; []: inside one, but no <source> offers candidates.
+        pictureSources: picture ? picture.sources : null,
       });
     }
   }
@@ -155,9 +233,8 @@ function skipIfNotBuilt(scan) {
 function undeclaredCandidates(images, variants) {
   const bad = [];
   for (const image of images) {
-    if (!image.srcset) continue;
     const declared = variants.get(image.repoPath) || [];
-    for (const candidate of image.candidates) {
+    for (const candidate of allCandidates(image)) {
       if (candidate.repoPath === image.repoPath) continue;
       const width = candidate.width;
       const expected = width === null ? null : variantRelPath(image.repoPath, width);
@@ -169,11 +246,84 @@ function undeclaredCandidates(images, variants) {
   return bad;
 }
 
-/** srcset-bearing images whose sizes is not the one layout width IMG_SIZES declares. */
+/**
+ * Candidates that do not point at the src's own image.
+ *
+ * The manifest check above only proves a candidate is listed under the right
+ * key; it never proves the candidate is the same picture. Stripping the width
+ * tier must land back on exactly the file src names: same host, same jsDelivr
+ * ref, same repo path. A candidate rewritten to another host, another branch,
+ * or a neighbouring directory is a wrong image (or a 404) that no manifest
+ * lookup can see, so it fails here.
+ */
+function candidateSrcMismatches(images) {
+  const bad = [];
+  for (const image of images) {
+    const srcOrigin = originOf(image.src);
+    const srcRef = repoRefOf(image.src);
+    const srcKey = repoKeyOf(image.src);
+    for (const candidate of allCandidates(image)) {
+      const base = withoutWidthTier(candidate.url);
+      const candidateOrigin = originOf(base);
+      const candidateRef = repoRefOf(base);
+      const candidateKey = repoKeyOf(base);
+      const reasons = [];
+      // A site-side candidate has no host of its own; the repo path is then the
+      // only thing that can disagree, and it does when the directory moves.
+      if (candidateOrigin && srcOrigin && candidateOrigin !== srcOrigin) {
+        reasons.push(`host ${candidateOrigin} ≠ src ${srcOrigin}`);
+      }
+      if (candidateRef && srcRef && candidateRef !== srcRef) {
+        reasons.push(`ref ${candidateRef} ≠ src ${srcRef}`);
+      }
+      if (candidateKey !== srcKey) {
+        reasons.push(`path ${candidateKey} ≠ src ${srcKey}`);
+      }
+      if (reasons.length) {
+        bad.push({ page: image.page, src: image.src, candidate: candidate.raw, base, reasons });
+      }
+    }
+  }
+  return bad;
+}
+
+/**
+ * Images the variant manifest grants derivative widths, whose candidates no
+ * element on the page carries.
+ *
+ * A `<picture>` is the one legitimate shape where the img itself carries nothing:
+ * its width tiers sit on the `<source>` siblings, and candidateGroups already
+ * merges those in. Only an image with no candidate set anywhere is a failure.
+ */
+function missingSrcset(images, variants) {
+  const bad = [];
+  for (const image of images) {
+    const declared = variants.get(image.repoPath) || [];
+    if (!declared.length) continue; // nothing was promised, so nothing is missing
+    if (candidateGroups(image).length) continue;
+    bad.push({
+      page: image.page,
+      src: image.src,
+      repoPath: image.repoPath,
+      declared,
+      // true: candidates were expected on a <source> and are absent there too.
+      inPicture: image.pictureSources !== null,
+    });
+  }
+  return bad;
+}
+
+/** Candidate groups whose sizes is not the one layout width IMG_SIZES declares. */
 function sizeMismatches(images) {
-  return images
-    .filter((image) => image.srcset && image.sizes !== IMG_SIZES)
-    .map((image) => ({ page: image.page, src: image.src, sizes: image.sizes }));
+  const bad = [];
+  for (const image of images) {
+    for (const group of candidateGroups(image)) {
+      if (group.sizes !== IMG_SIZES) {
+        bad.push({ page: image.page, src: image.src, from: group.from, sizes: group.sizes });
+      }
+    }
+  }
+  return bad;
 }
 
 /** Run `fn(publicDir)` with a temp directory that looks like one built page. */
@@ -260,6 +410,40 @@ const tests = {
     );
   },
 
+  'built pages: every srcset candidate points at the same host, ref and path as its src': () => {
+    const scan = builtOwnCdnImages();
+    if (skipIfNotBuilt(scan)) return;
+    assert.ok(scan.images.length > 100, `只扫到 ${scan.images.length} 张自有 CDN 图片，扫描可能失效`);
+    const candidates = scan.images.flatMap((image) => allCandidates(image));
+    // 只扫到几个候选说明扫描坏了（srcset 正则漂移），空转通过没有意义。
+    assert.ok(candidates.length > 100, `只扫到 ${candidates.length} 个 srcset 候选，扫描可能失效`);
+
+    const bad = candidateSrcMismatches(scan.images);
+    assert.deepEqual(
+      bad.slice(0, 5),
+      [],
+      `${bad.length} 个候选去掉档位后缀后不再指向 src 的同一张图，例：` +
+        bad.slice(0, 3).map((b) => `${b.page} → ${b.candidate}（${b.reasons.join('；')}）`).join('; ')
+    );
+  },
+
+  'built pages: a manifest-declared width always reaches a srcset (img or picture source)': () => {
+    const scan = builtOwnCdnImages();
+    if (skipIfNotBuilt(scan)) return;
+    const variants = loadVariantManifest();
+    const declared = scan.images.filter((image) => (variants.get(image.repoPath) || []).length);
+    // 没有一张图被清单声明档位时这条规则无事可做，同样是扫描失效。
+    assert.ok(declared.length > 100, `只扫到 ${declared.length} 张清单声明了档位的图，扫描可能失效`);
+
+    const bad = missingSrcset(scan.images, variants);
+    assert.deepEqual(
+      bad.slice(0, 5),
+      [],
+      `${bad.length} 张图清单声明了档位却没有任何 srcset，例：` +
+        bad.slice(0, 3).map((b) => `${b.page} → ${b.repoPath}（清单 ${JSON.stringify(b.declared)}，picture=${b.inPicture}）`).join('; ')
+    );
+  },
+
   'built pages: every srcset carries the shared IMG_SIZES': () => {
     const scan = builtOwnCdnImages();
     if (skipIfNotBuilt(scan)) return;
@@ -303,6 +487,68 @@ const tests = {
     });
   },
 
+  'built pages: a candidate moved to another host, ref or path is reported (fixture)': () => {
+    // Same generated tag, then one candidate rewritten at a time. The real public/
+    // is never touched; the point is that the full-scan assertion above has teeth.
+    withManifest(JSON.stringify({ [REPO_PATH]: [960, 1600] }), () => {
+      const tag = enhanceImgTags(`<img src="${SRC}" alt="">`, { dims: dimsFor(WIDE) });
+      assert.equal(withPageFixture(tag, (dir) => candidateSrcMismatches(scanPublic(dir).images)).length, 0,
+        'a generated tag must pass');
+
+      const cases = [
+        // another origin: the bytes would come from somewhere else
+        [`${CDN}media/images/demo/wide.w960.webp`,
+          'https://cdn.example.com/gh/gongshangzheng/assets@main/media/images/demo/wide.w960.webp', 'host '],
+        // same host, another branch of the assets repo
+        [`${CDN}media/images/demo/wide.w1600.webp`,
+          'https://cdn.jsdelivr.net/gh/gongshangzheng/assets@dev/media/images/demo/wide.w1600.webp', 'ref '],
+        // same host and ref, a different file
+        [`${CDN}media/images/demo/wide.w960.webp`,
+          `${CDN}media/images/other/wide.w960.webp`, 'path '],
+      ];
+      for (const [from, to, reason] of cases) {
+        assert.ok(tag.includes(from), `${from} 应出现在生成的 srcset 里`);
+        const broken = withPageFixture(tag.replace(from, to), (dir) => scanPublic(dir));
+        const bad = candidateSrcMismatches(broken.images);
+        assert.equal(bad.length, 1, `把候选改成 ${to} 必须恰好报 1 个`);
+        assert.ok(bad[0].reasons.some((r) => r.startsWith(reason)),
+          `期望 ${reason}…，实际 ${JSON.stringify(bad[0].reasons)}`);
+      }
+    });
+  },
+
+  'built pages: an img inside <picture> is not asked for its own srcset (fixture)': () => {
+    withManifest(JSON.stringify({ [REPO_PATH]: [960, 1600] }), () => {
+      const variants = loadVariantManifest();
+      const img = enhanceImgTags(`<img src="${SRC}" alt="">`, { dims: dimsFor(WIDE) });
+      // Move the candidates onto a <source>, the way a <picture> delivers them.
+      const source = `<source srcset="${srcsetOf(img).join(', ')}" sizes="${IMG_SIZES}" type="image/webp">`;
+      const bare = img.replace(/ srcset="[^"]*"| sizes="[^"]*"/g, '');
+      const picture = `<picture>${source}${bare}</picture>`;
+
+      const scan = withPageFixture(picture, (dir) => scanPublic(dir));
+      assert.equal(scan.images.length, 1, 'picture 里应扫到 1 张自有 CDN 图');
+      assert.equal(scan.images[0].srcset, null, 'img 自己不带 srcset');
+      assert.equal(scan.images[0].pictureSources.length, 1, 'source 的候选应归到这张图名下');
+
+      // 旧逻辑（要求 img 自带 srcset）在 picture 上必然误判，fixture 必须先把这件事显式化。
+      const oldRule = scan.images.filter((image) => !image.srcset && (variants.get(image.repoPath) || []).length);
+      assert.equal(oldRule.length, 1, '旧逻辑必须在这里报错，否则这条 fixture 证明不了误判');
+
+      // 新逻辑把 source 的候选并入同一组：不再缺 srcset，而且照样过清单/一致性/尺寸校验。
+      assert.deepEqual(missingSrcset(scan.images, variants), []);
+      assert.deepEqual(undeclaredCandidates(scan.images, variants), [], 'source 的候选也要过清单校验');
+      assert.equal(candidateSrcMismatches(scan.images).length, 0);
+      assert.deepEqual(sizeMismatches(scan.images), []);
+
+      // 把 source 整个删掉，新规则仍然咬得住缺失本身，并指出缺在 picture 里。
+      const stripped = withPageFixture(picture.replace(/<source[^>]*>/, ''), (dir) => scanPublic(dir));
+      const bad = missingSrcset(stripped.images, variants);
+      assert.equal(bad.length, 1);
+      assert.equal(bad[0].inPicture, true);
+    });
+  },
+
   'enhanceImgTags: a manifest hit does not turn a local src into a CDN candidate': () => {
     withManifest(JSON.stringify({ [REPO_PATH]: [960, 1600] }), (root) => {
       const publicDir = path.join(root, 'public');
@@ -318,10 +564,13 @@ const tests = {
 module.exports = {
   tests,
   name: 'media-srcset',
-  // Shared with tests/perf-budget.test.js: one scan of public/, three assertions.
+  // Shared with tests/perf-budget.test.js: one scan of public/, several assertions.
   builtOwnCdnImages,
   undeclaredCandidates,
+  candidateSrcMismatches,
+  missingSrcset,
   sizeMismatches,
+  allCandidates,
   skipIfNotBuilt,
   withPageFixture,
 };
