@@ -29,7 +29,7 @@ None。这是仓库形态与部署来源的切换，不新增对外能力契约�
 
 ## Impact
 
-- 站点侧：媒体缺失告警从 123 降到 89，剩余全部是 `media/pdf/` 与 `media/screw-algebra/` 的死链（旧仓、新仓、媒体仓都没有这些文件，是上游一直存在的坏链）。
+- 站点侧：媒体缺失告警从 123 降到 0（2026-12-08 追加修正：先前判定的 89 处「PDF 死链」是比对脚本被 git 的路径转义误导——`git ls-tree` 会把含中文的路径加引号转义，用文件名匹配就漏了。这 130 个课件 PDF 一直在媒体仓里，`mediaUrl()` 改走 CDN 后它们全部可达）。
 - 工具链：任何直接在 `media/` 上跑的脚本（`optimize-images.js`、`convert-videos-to-av1.js`、`media-cleanup` 系列）失去输入，需改为在媒体仓的 clone 上运行。
 - 文档欠账：`.agents/skills/blog-rules`、`blog-syntax`、`read-article`、`site-dev` 里仍写着「新图放 `media/images/<slug>/`」，按它操作会把媒体写回主仓，当晚被 nightly 的 `git add -A` 提交。此项由 `rename-media-repo-to-assets` 的 3.3 收口。
 - 回滚：`~/archive/pre-rewrite-2026-12-08/pre-rewrite-main.bundle` 可完整重建旧血缘。
