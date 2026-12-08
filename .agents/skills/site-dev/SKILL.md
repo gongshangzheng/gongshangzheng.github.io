@@ -74,6 +74,7 @@ public/                   # 构建输出（git deploy 目标，CI 自动生成�
 tests/
   run.js                  # 测试运行器（自动发现 tests/*.test.js）
   *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / slides / taxonomy-alias-redirect / toc / build-fingerprint
+  repo-invariants.test.js # 仓库级不变量：相对 media 引用为 0、旧仓名不回流、Mac 路径只减不增（债单在 data/known-*.txt）
 ```
 
 ---
@@ -184,8 +185,8 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 | `bilibili` | `{{< bilibili BV1xx411c7 >}}` | B 站视频嵌入 |
 | `youtube` | `{{< youtube dQw4w9WgXcQ "标题" >}}` | YouTube 视频嵌入 |
 | `video` | `{{< video "url.mp4" >}}` | 本地视频播放器 |
-| `docref` | `{{< docref "path.pdf" page=12 title="标题" >}}` | 轻量课件引用卡片 |
-| `docpage` | `{{< docpage "path.pdf" page=12 title="标题" >}}` | 沉浸式 PDF 页面渲染 |
+| `docref` | `{{< docref "path.pdf" page=12 title="标题" >}}` | 轻量课件引用卡片（同上，走 CDN） |
+| `docpage` | `{{< docpage "path.pdf" page=12 title="标题" >}}` | 沉浸式 PDF 页面渲染（`mediaUrl()` 把相对路径与 `/media/…` 一并展开成自有 CDN 绝对 URL） |
 | `docpages` | `{{< docpages "path.pdf" pages="2,4-6" title="标题" >}}` | 多页 PDF 渲染 |
 | `mermaid` | `{{< mermaid >}}graph TD...{{< /mermaid >}}` | Mermaid 流程图 |
 | `functionplot` | `{{< functionplot title="..." height="300" >}}JS{{< /functionplot >}}` | 数学函数图 |

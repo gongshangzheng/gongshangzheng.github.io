@@ -5,7 +5,7 @@ const path = require('node:path');
 const { scanReferencedMedia } = require('../lib/media-images');
 
 const tests = {
-  'scanReferencedMedia: keeps local documents used only by shortcodes': () => {
+  'scanReferencedMedia: 短代码已展开为 CDN，不再产生本地引用': () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'blog-media-refs-'));
     try {
       const pages = path.join(root, 'src', 'pages');
@@ -22,13 +22,9 @@ const tests = {
 <img src="media/images/diagram.webp" alt="">
 `);
       fs.writeFileSync(path.join(pages, 'review.md'), '{{< docpages "media/pdf/线性代数/1.2.pdf" pages="2,4-6" >}}');
-      assert.deepEqual([...scanReferencedMedia(root)].sort(), [
-        'media/images/diagram.webp',
-        'media/pdf/线性代数/1.1.pdf',
-        'media/pdf/线性代数/1.2.pdf',
-        'media/pdf/线性代数/2.1.pdf',
-        'media/pdf/课件目录/第 一 讲.pptx',
-      ].sort());
+      // 文档短代码一律展开成自有 CDN 绝对 URL（见 lib/replace.js mediaUrl），
+      // 因此只有属性里的本地引用会被收集。
+      assert.deepEqual([...scanReferencedMedia(root)].sort(), ['media/images/diagram.webp']);
     } finally {
       fs.rmSync(root, { recursive: true, force: true });
     }

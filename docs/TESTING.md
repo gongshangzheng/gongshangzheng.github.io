@@ -48,6 +48,7 @@ module.exports = { tests, name: 'mymodule' };
 | post-graph-db | 7 |
 | preview | 1 |
 | replace | 52 |
+| repo-invariants | 4 |
 | Slides | 1 |
 | taxonomy-alias-redirect | 2 |
 | toc | 35 |
@@ -55,6 +56,6 @@ module.exports = { tests, name: 'mymodule' };
 
 ## Coverage
 
-**Total:** 287 tests across 15 modules.
+**Total:** 291 tests across 16 modules.
 
 See `docs/coverage.md` for per-module breakdown.
