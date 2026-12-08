@@ -102,17 +102,16 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 **build.js 流程**：
 1. `runTests()` — 全部回归测试门禁
 2. `rm public/` — 清理旧构建
-3. `convertMediaImagesToWebP()` — 使用 `execFileSync('cwebp', ...)` 安全转换 `media/images/` 中的 PNG/JPG/PDF 为 WebP，删除原件，并更新文章中的图片引用（本仓已无 `media/`，该步为空转，仅保留兼容）
-4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`
-5. `copyDir(media)` — 复制 WebP/SVG/PDF/PPT/音频/视频到 `public/media/`（同上，本仓已无 `media/`）
-6. `copyDir(media → audio/)` — 兼容旧路径 `/audio/*.mp3`
-7. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
-8. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body（含 `.ch fade-in` 归一化）→ TOC → meta → footer → sidebar；shortcode 依赖由 `lib/config.js` 的 `SHORTCODE_DEPS` 驱动，无 `lib/shortcode-deps.js`）
-9. `buildPostsPage()` — 生成 `posts.html` 列表页
-10. `buildTaxonomyPages()` — 生成 `tags/` 与多层 `categories/` 索引页
-11. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
-12. `buildIndex()` — 生成 `post-index.json`（slug → title 映射）
-13. Post-build lint：`node lib/lint-html.js src/pages/*.html` 批量校验（单页模式可输出元素构成统计）
+3. `convertMediaImagesToWebP()` — 把 `media/images/` 里的 PNG/JPG/PDF 用 `cwebp` 转成 WebP 并改文章引用；`media/` 目录不存在时整步空转（媒体已外置到 `gongshangzheng/assets` 仓）
+4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`，跳过 `css/hugo-theme.css`、`css/css-manifest.json` 与 `css/modules/`
+5. `copyDir(PATHS.media → public/media)` — 只复制页面实际引用的媒体（`scanReferencedMedia()` 加 `readMediaKeepList()` 的白名单）；`media/` 不存在时空转。旧版本按目录全量复制，7696 个文件里 5956 个没有任何页面指向
+6. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
+7. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body（含 `.ch fade-in` 归一化）→ TOC → meta → footer → sidebar；shortcode 依赖由 `lib/config.js` 的 `SHORTCODE_DEPS` 驱动，无 `lib/shortcode-deps.js`）
+8. `buildPostsPage()` — 生成 `posts.html` 列表页
+9. `buildTaxonomyPages()` — 生成 `tags/` 与多层 `categories/` 索引页
+10. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
+11. `buildIndex()` — 生成 `post-index.json`（slug → title 映射）
+12. Post-build lint：`node lib/lint-html.js src/pages/*.html` 批量校验（单页模式可输出元素构成统计）
 
 ---
 
