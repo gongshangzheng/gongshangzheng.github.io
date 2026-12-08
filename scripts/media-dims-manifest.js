@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Write data/media-dims.json — committed dimensions for every image an article
- * reaches through the own media CDN (gongshangzheng/images via jsDelivr).
+ * reaches through the own media CDN (gongshangzheng/assets via jsDelivr).
  *
  * Why a committed list: the planned history rewrite drops media/ originals, and
  * after that the build has nothing to measure. enhanceImgTags needs width/height
@@ -36,7 +36,7 @@ const CHECK = args.includes('--check');
 /** Repo paths for images referenced by own-CDN URLs in src/pages. */
 function cdnRefs() {
   const refs = new Set();
-  const attrRe = /\b(?:src|href)="(https:\/\/cdn\.jsdelivr\.net\/gh\/gongshangzheng\/images@[^"]+)"/g;
+  const attrRe = /\b(?:src|href)="(https:\/\/cdn\.jsdelivr\.net\/gh\/gongshangzheng\/assets@[^"]+)"/g;
   const srcsetRe = /\bsrcset="([^"]+)"/g;
   const pagesDir = path.join(ROOT, 'src', 'pages');
   for (const file of walk(pagesDir, (f) => f.endsWith('.html') || f.endsWith('.md'))) {
@@ -69,7 +69,7 @@ async function measureLocal(sharp, rel) {
 }
 
 async function measureRemote(sharp, rel) {
-  const url = `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/${rel}`;
+  const url = `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/${rel}`;
   const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
   if (!res.ok) throw new Error(`${res.status} ${url}`);
   const buf = Buffer.from(await res.arrayBuffer());

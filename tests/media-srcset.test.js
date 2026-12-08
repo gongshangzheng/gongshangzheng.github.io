@@ -10,7 +10,7 @@ const { enhanceImgTags, readVariantManifest } = require('../lib/media-images');
  * points the reader at it; the real data/media-variants.json is never touched.
  */
 
-const CDN = 'https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/';
+const CDN = 'https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/';
 const REPO_PATH = 'media/images/demo/wide.webp';
 const SRC = `${CDN}${REPO_PATH}`;
 

@@ -42,7 +42,7 @@ published_file:
 
 ## 模型结构
 
-![检测与几何风格迁移结果](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/face-of-art-2019/foa-teaser.webp)
+![检测与几何风格迁移结果](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/face-of-art-2019/foa-teaser.webp)
 
 ### 检测网络：deep heatmaps fusion（基于 ECT 改造，TensorFlow 1.x）
 

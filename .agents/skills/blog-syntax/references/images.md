@@ -9,7 +9,7 @@
 
 - **唯一允许格式**：位图统一使用 `.webp`（存入 `media/images/<slug>/`），矢量图使用 `.svg`（作为 `<img>` 引用或直接内联 `<svg>`）。禁止保留 `.png` / `.jpg` / `.pdf` 作为网页 `<img>` 源（`build.js` 会在构建时自动转换遗漏的 PNG/JPG，但写稿时应先转换并核验）。
 - **容器标记**：图片必须包裹在 `<div class="photo">` + `<div class="cap">` 中，禁止使用 `<figure>` / `<figcaption>`。
-- **路径写法**：自有图片资产托管在 `gongshangzheng/images` 仓库，正文用自有 CDN 绝对 URL 引用：`https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/media/images/<slug>/<filename>.webp`（`@main` 可换成 tag 或 commit 锁定版本）；同一资产的相对形式 `media/images/<slug>/<filename>.webp`（或 `.svg`）**不带前导 `/`**。**禁止第三方外链 hotlink**（论文站点、图床、官方项目页直链），外部图片先下载进 `gongshangzheng/images`，再用上述自有 CDN URL 引用。
+- **路径写法**：自有图片资产托管在 `gongshangzheng/assets` 仓库，正文用自有 CDN 绝对 URL 引用：`https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<filename>.webp`（`@main` 可换成 tag 或 commit 锁定版本）；同一资产的相对形式 `media/images/<slug>/<filename>.webp`（或 `.svg`）**不带前导 `/`**。**禁止第三方外链 hotlink**（论文站点、图床、官方项目页直链），外部图片先下载进 `gongshangzheng/assets`，再用上述自有 CDN URL 引用。
 - **图注规范**：`.cap` 只写图中内容、读图要点或示意图说明，不写来源 URL、论文图号或格式转换过程；引用归属统一放进文章底部 `.sources`。
 
 ```html

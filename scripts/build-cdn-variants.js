@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * 变体生成器：为自有 CDN 图片（gongshangzheng/images via jsDelivr）生成 .w960/.w1600
+ * 变体生成器：为自有 CDN 图片（gongshangzheng/assets via jsDelivr）生成 .w960/.w1600
  * 派生图，并回写 data/media-variants.json。
  *
  * 与 build.js 的关系：build.js 只读清单决定 srcset 候选，绝不探测网络；本脚本单独
@@ -54,9 +54,9 @@ const DEFAULT_CONCURRENCY = 4;
 /** 派生图文件名（与 VARIANT_SUFFIX 一致），用于从目录反推已存在的档位。 */
 const VARIANT_FILE_RE = /\.w(\d+)\.webp$/i;
 /** 清单里的档位与 srcset 里的候选指向同一个 ref；与 enhanceImgTags 保持一致。 */
-const CDN_VARIANT_BASE = 'https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/';
+const CDN_VARIANT_BASE = 'https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/';
 /** 同一个文件的 GitHub 原始地址。只用作 jsDelivr 毛刺时的兜底证据，不改把 CDN 当分发路径的事实。 */
-const RAW_VARIANT_BASE = 'https://raw.githubusercontent.com/gongshangzheng/images/main/';
+const RAW_VARIANT_BASE = 'https://raw.githubusercontent.com/gongshangzheng/assets/main/';
 
 const KB = 1024;
 

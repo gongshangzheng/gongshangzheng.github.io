@@ -68,7 +68,7 @@
 - ❌ `<figure>` / `<figcaption>` → 用 `<div class="photo">` / `<div class="cap">`
 - ❌ `.png` / `.jpg` → 位图必须 `.webp`（矢量可用 `.svg` 或内联 `<svg>`）
 - ❌ `src="/media/..."` → 路径不带前导 `/`
-- ❌ `src="https://<第三方站点>/..."` → 禁止第三方外链 hotlink，外部图先下载进 `gongshangzheng/images`；自有资产用 `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/media/images/<slug>/<file>.webp` 引用
+- ❌ `src="https://<第三方站点>/..."` → 禁止第三方外链 hotlink，外部图先下载进 `gongshangzheng/assets`；自有资产用 `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<file>.webp` 引用
 
 ### 数据对比
 
@@ -141,7 +141,7 @@
 | `<figure>` / `<figcaption>` | `<div class="photo">` / `<div class="cap">` | lint error |
 | `.png` / `.jpg` 图片 | `.webp` | lint error |
 | `src="/media/..."` | `src="media/..."` | lint warning |
-| `src="https://<第三方站点>/..."` 第三方 hotlink | 下载进 `gongshangzheng/images`，用自有 CDN URL 引用 | lint error（自有 CDN 前缀除外） |
+| `src="https://<第三方站点>/..."` 第三方 hotlink | 下载进 `gongshangzheng/assets`，用自有 CDN URL 引用 | lint error（自有 CDN 前缀除外） |
 | frontmatter `hub:` | 移除 | lint error |
 | frontmatter `categories:` | 用 `aliases` 中 `categories/` 路径 | lint error |
 | 裸文本行末尾 `</p>` | 删掉（构建系统自动补 `<p>`） | lint error |

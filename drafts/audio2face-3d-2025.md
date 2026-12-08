@@ -23,7 +23,7 @@
 
 音频 + 情绪标签 → Audio2Face-3D 网络（输出四部件运动增量）→ 后处理（皮肤/下颌/舌头/眼睛的强度、平滑、偏移控制）→ Blendshape Solve（转 ARKit 权重）→ 任意目标角色。Audio2Emotion 可选地并联在入口处，从语音自动出情绪向量。
 
-![系统总览](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/audio2face-3d-2025/overview_a2f3d_v4.webp)
+![系统总览](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/audio2face-3d-2025/overview_a2f3d_v4.webp)
 
 ### v2.3：回归网络（每人一个：Mark / Claire / James）
 
@@ -32,7 +32,7 @@
 - 辅助音素预测头：从音频特征卷积预测 50fps 音素概率，训练时用交叉熵联合训练，训练完丢弃——纯粹为了把音素信息通过梯度压进音频编码器，改善双唇音（/M/ /B/ /P/）口型。
 - 输出 169 维全脸系数：140 维皮肤 PCA（Mark 是 272 维）+ 10 维舌头 PCA + 15 维下颌（5 个顶点 × XYZ）+ 4 维眼球旋转。
 
-![v2.3 回归网络](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/audio2face-3d-2025/regression_network_v4.webp)
+![v2.3 回归网络](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/audio2face-3d-2025/regression_network_v4.webp)
 
 ### v3.0：扩散网络（单模型多身份）
 
@@ -40,13 +40,13 @@
 - 各条件过独立投影层 → 拼接 → GRU 层（建模时序）→ 解码出 N 帧全脸动画。
 - 输出是 **30 帧原生顶点格式**（非 PCA 压缩），所以质量更高、更耗显存。
 
-![v3.0 扩散网络](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/audio2face-3d-2025/diffusion_network_v4.webp)
+![v3.0 扩散网络](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/audio2face-3d-2025/diffusion_network_v4.webp)
 
 ### 数据表示
 
 用 di4d 商业多相机 4D 捕捉，专业演员 50-70 句话 × 11 种情绪（中性/惊讶/愤怒/顽皮/厌恶/恐惧/悲伤/喜悦/喘息/痛苦/哀伤）。舌头摄像头看不见，由动画师手工 K 一套，再训临时网络合成其他人的舌头数据。皮肤 140 维 PCA、舌头 10 维 PCA、下颌 15 维刚体位移、眼球 4 维欧拉角。
 
-![数据四部件](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/audio2face-3d-2025/data_full_elements.webp)
+![数据四部件](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/audio2face-3d-2025/data_full_elements.webp)
 
 ## 训练流程（GPU 与资源）
 
@@ -82,7 +82,7 @@
 - 后接的 blendshape 求解每帧只花 **0.3 ms**，随并发数线性增长。
 - Audio2Emotion 推理：双重滑动窗（1.9s 窗 / 0.5s 步长，窗内再切 0.625s 子窗平均），离线用线性插值、流式用指数平滑出连续情绪轨。
 
-![v3.0 流式推理](https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/drafts/assets/audio2face-3d-2025/streaming_inference_v4.webp)
+![v3.0 流式推理](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/audio2face-3d-2025/streaming_inference_v4.webp)
 
 ## 实验结果
 

@@ -32,7 +32,7 @@
 
 - 可以借鉴解释路径、例题类型、图示思路和易错点。
 - 不要复制网页原文大段文字。
-- 不要使用第三方网络图片热链；需要图时本地重绘、从课程材料提取，或明确获得可用资源后复制进自有图片仓库 `gongshangzheng/images`，页面用 `https://cdn.jsdelivr.net/gh/gongshangzheng/images@main/media/images/<slug>/<filename>.webp` 引用。
+- 不要使用第三方网络图片热链；需要图时本地重绘、从课程材料提取，或明确获得可用资源后复制进自有图片仓库 `gongshangzheng/assets`，页面用 `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<filename>.webp` 引用。
 - 与课程材料冲突时，以课程材料为主；如果网页解释更清楚，可以写“另一种理解方式”。
 - 引用网页时写清 URL 和用途。
 
