@@ -12,6 +12,7 @@ const fs = require('fs');
 
 const {
   BUDGETS,
+  BAND,
   collectMetrics,
   runChecks,
   hasMathMarkup,
@@ -57,10 +58,91 @@ function metrics() {
   return cached;
 }
 
+/**
+ * 构造一个「已构建」的 metrics，只填 runChecks 会读的字段。体积断言的输入完全
+ * 由调用方给定，所以验迟滞带不需要真实 public/，也不受真实页面体积影响。
+ */
+function syntheticMetrics(pagePath, gzipBytes) {
+  return {
+    publicExists: true,
+    totalBytes: 0,
+    pages: [
+      {
+        path: pagePath,
+        tier: 'page',
+        bytes: gzipBytes * 4,
+        gzipBytes,
+        externalDomains: [],
+        hasDataTree: false,
+        hasCategoryTreeJson: false,
+        hasMathJax: false,
+        hasMathMarkup: false,
+        hasPrism: false,
+        hasCodeBlock: false,
+        hasCategoryBrowser: false,
+        contentGzipBytes: Math.max(0, gzipBytes - 1024),
+        // 远小于 chrome 预算：走「可切分模板」的正常分支，不被兜底断言接走
+        chromeGzipBytes: 1024,
+        imgs: { count: 0, withLazy: 0, withWidthHeight: 0, withSrcset: 0, missingDims: [], unmeasurable: [], largeWithoutSrcset: [] },
+      },
+    ],
+    images: [],
+    categoryTree: null,
+    thirdParty: {},
+    imagesByExt: {},
+  };
+}
+
+/** 按预算的倍数构造一页，并声明它是否在豁免清单里。 */
+function ratchetAt(factor, { exempt }) {
+  const pagePath = exempt ? 'ratchet-exempt.html' : 'ratchet-normal.html';
+  const gzipBytes = Math.round(BUDGETS.pageGzipBytes * factor);
+  const result = runChecks(syntheticMetrics(pagePath, gzipBytes), BUDGETS, {
+    heavyPages: exempt ? [pagePath] : [],
+  });
+  return { ...result, pagePath, gzipBytes };
+}
+
 const tests = {
   'perf: public/ 存在时才断言（否则显式跳过）': () => {
     const m = metrics();
     assert.ok(typeof m.publicExists === 'boolean');
+  },
+
+  'perf: 预算按运行时自带的 zlib 计量，迟滞带固定为 2%': () => {
+    // 同一份产物在不同 Node 下量出的 gzip 字节数不同（实测 v22 40772 B vs
+    // v24 41524 B，差 1.8%，见 scripts/check-perf-budget.js 的 BAND 注释）。
+    // 这条断言把「带就是 2%」钉住，避免有人为零漂移把它改回 0。
+    assert.equal(BAND, 0.02);
+  },
+
+  'perf: 迟滞带——豁免页 0.97× 报「已达标，请删除」': () => {
+    const { errors, pagePath } = ratchetAt(0.97, { exempt: true });
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], /已达标/, errors[0]);
+    assert.match(errors[0], new RegExp(pagePath), errors[0]);
+  },
+
+  'perf: 迟滞带——豁免页 0.995× 落在带内，不报': () => {
+    const { errors } = ratchetAt(0.995, { exempt: true });
+    assert.deepEqual(errors, [], errors.join('\n'));
+  },
+
+  'perf: 迟滞带——豁免页略超预算也不报（抖动另一侧）': () => {
+    const { errors } = ratchetAt(1.014, { exempt: true });
+    assert.deepEqual(errors, [], errors.join('\n'));
+  },
+
+  'perf: 非豁免页 0.999× 不报超预算': () => {
+    const { errors } = ratchetAt(0.999, { exempt: false });
+    assert.deepEqual(errors, [], errors.join('\n'));
+  },
+
+  'perf: 非豁免页 1.02× 报超预算': () => {
+    const { errors, pagePath } = ratchetAt(1.02, { exempt: false });
+    assert.equal(errors.length, 1, errors.join('\n'));
+    assert.match(errors[0], /超预算/, errors[0]);
+    assert.match(errors[0], new RegExp(pagePath), errors[0]);
   },
 
   'perf: 门禁无错误项': () => {

@@ -9,6 +9,11 @@
  * Reads only build output (public/). Never touches sources.
  *
  * Budget constants live in BUDGETS so tests and docs share one source of truth.
+ *
+ * The gzip figures this script compares against those budgets come from the zlib
+ * bundled with whichever Node runs it (`zlib.gzipSync(buf, { level: 6 })`), not
+ * from a pinned compressor. CI pins node 20 and local shells can be v22 or v24;
+ * see BAND for what that costs and why the ratchet carries a dead band.
  */
 
 const fs = require('fs');
@@ -44,6 +49,25 @@ const BUDGETS = {
     'fonts.gstatic.com',
   ],
 };
+
+/**
+ * 迟滞带宽度。棘轮（data/perf-heavy-pages.txt 的删除判决）只在这条带之外翻动。
+ *
+ * 为什么不能取 0：门禁比的是运行时自带 zlib 的输出，每个 Node 大版本带一份
+ * 不同的 zlib 实现，所以同一个文件、同一份产物量出来的字节数并不相同。实测
+ * 同一个 dsp-dft-and-fft.html（sha1=b75532b17164，原始 170097 B，level 6）：
+ *
+ *   Node v22.23.2（/opt/homebrew/bin/node）→ 40772 B，在 40960 B 预算之下
+ *   Node v24.19.0（pi 工具链）              → 41524 B，在预算之上
+ *
+ * 两者相差 1.8%，也就是 752 B。BAND=0 时这个页面在 v22 下被判为「已达标，请
+ * 删除」，在 v24 下被判为「超预算但已登记」，判决只取决于谁跑了脚本。取 0.02
+ * 后带内（预算 ±2%）两种判决都不下，跨运行时的差异不再翻转棘轮；代价是页面的
+ * 真实体积要越过 2% 才影响判决，对 40KB 预算是 819 B。
+ *
+ * 这个差异与构建缓存、并发或测量时机无关，纯粹是 zlib 版本不同。
+ */
+const BAND = 0.02;
 
 const MATHJAX_MARKER = 'mathjax@3/es5/tex-svg';
 const HEAVY_PAGES_FILE = path.join(ROOT, 'data', 'perf-heavy-pages.txt');
@@ -324,8 +348,12 @@ function median(nums) {
   return s[Math.floor(s.length / 2)];
 }
 
-/** Returns { errors: [], warnings: [], skipped: [] } */
-function runChecks(metrics, budgets = BUDGETS) {
+/**
+ * Returns { errors: [], warnings: [], skipped: [] }.
+ * `options.heavyPages` 覆盖豁免清单，供单元测试用构造的 metrics 验收棘轮；
+ * 不传时读 data/perf-heavy-pages.txt。
+ */
+function runChecks(metrics, budgets = BUDGETS, options = {}) {
   const errors = [];
   const warnings = [];
   const skipped = [];
@@ -357,20 +385,26 @@ function runChecks(metrics, budgets = BUDGETS) {
   }
 
   // 1b. 单页总体积：正文特重的页面走豁免清单
-  const heavyPages = readHeavyPages();
+  const heavyPages = options.heavyPages ? [...options.heavyPages] : readHeavyPages();
   const heavySet = new Set(heavyPages);
   if (heavyPages.length > budgets.maxHeavyPages) {
     errors.push(`正文特重页面豁免清单过长：${heavyPages.length} 条 > ${budgets.maxHeavyPages}`);
   }
+  // 两个判决之间留一条 BAND 宽的迟滞带：非豁免页越过预算才报超，豁免页落到
+  // 预算 × (1 - BAND) 之下才报「已达标」。带内的页面两种判决都不下，于是不同
+  // zlib 实现带来的 ~2% 漂移不会让同一份产物在两个运行时之间来回翻（见 BAND）。
+  const ratchetFloor = budgets.pageGzipBytes * (1 - BAND);
   for (const p of metrics.pages) {
     const budget = p.tier === 'index' ? budgets.indexGzipBytes : budgets.pageGzipBytes;
-    const overBudget = p.gzipBytes > budget;
     const exempt = heavySet.has(p.path);
-    if (overBudget && !exempt) {
+    if (!exempt && p.gzipBytes > budget) {
       errors.push(`页面 gzip 超预算：${p.path} ${fmtBytes(p.gzipBytes)} > ${fmtBytes(budget)}（如属正文特重页，登记到 data/perf-heavy-pages.txt）`);
     }
-    if (!overBudget && exempt && p.tier !== 'index') {
-      errors.push(`豁免清单里有已达标页面，请删除：${p.path} ${fmtBytes(p.gzipBytes)}`);
+    if (exempt && p.tier !== 'index' && p.gzipBytes < ratchetFloor) {
+      errors.push(
+        `豁免清单里有已达标页面，请删除：${p.path} ${fmtBytes(p.gzipBytes)} < ${fmtBytes(ratchetFloor)}` +
+          `（已低于预算 ${fmtBytes(budgets.pageGzipBytes)} 的 ${BAND * 100}% 迟滞带，见 BAND 注释）`
+      );
     }
   }
   for (const listed of heavyPages) {
@@ -482,4 +516,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { BUDGETS, collectMetrics, runChecks, reportMarkdown, fmtBytes, hasMathMarkup, hasCodeBlock };
+module.exports = { BUDGETS, BAND, collectMetrics, runChecks, reportMarkdown, fmtBytes, hasMathMarkup, hasCodeBlock };
