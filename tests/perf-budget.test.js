@@ -17,6 +17,39 @@ const {
   hasMathMarkup,
   hasCodeBlock,
 } = require('../scripts/check-perf-budget');
+const { readDimsManifest } = require('../lib/media-images');
+// The build-output scan lives with the media manifest tests; both files assert on
+// the same records, so public/ is read once per run.
+const { builtOwnCdnImages, skipIfNotBuilt, withPageFixture } = require('./media-srcset.test.js');
+
+/**
+ * Own-CDN images whose intrinsic size no committed manifest can supply, so the
+ * build cannot write width/height without probing the network (which the suite
+ * forbids). The map is keyed by repo path; every entry must still occur in the
+ * build, so a fixed image forces its entry to be deleted instead of lingering.
+ *
+ * The only case today is the nightly "daily history" task writing to
+ * src/assets/media/, outside the media/ key space of data/media-dims.json. The
+ * tracked fix is openspec/changes/guard-nightly-image-writeback.
+ */
+const KNOWN_UNMEASURED = new Map([
+  ['src/assets/media/images/daily-history.jpg',
+    'src/pages/daily-history-2026-12-02.md 指向 src/assets/media/，不在 data/media-dims.json 的键空间；见 openspec/changes/guard-nightly-image-writeback'],
+]);
+
+const isPositiveInt = (value) => typeof value === 'string' && /^\d+$/.test(value) && Number(value) > 0;
+
+/** Own-CDN images missing a positive integer width or height. */
+function missingDimensions(images) {
+  const bad = [];
+  for (const image of images) {
+    const missing = [];
+    if (!isPositiveInt(image.width)) missing.push(`width="${image.width}"`);
+    if (!isPositiveInt(image.height)) missing.push(`height="${image.height}"`);
+    if (missing.length) bad.push({ page: image.page, repoPath: image.repoPath, missing });
+  }
+  return bad;
+}
 
 let cached = null;
 function metrics() {
@@ -75,6 +108,45 @@ const tests = {
     assert.deepEqual(missing.slice(0, 5), [], `${missing.length} 个 img 缺尺寸，例：${missing.slice(0, 3).join('; ')}`);
   },
 
+  'perf: 构建产物里每个自有 CDN <img> 都有正整数 width/height（全量）': () => {
+    const scan = builtOwnCdnImages();
+    if (skipIfNotBuilt(scan)) return;
+    // 只扫到几张图说明扫描本身坏了（正则或 CDN 前缀漂移），不能算通过。
+    assert.ok(scan.pages > 0, '没有一页含自有 CDN 图片，扫描可能失效');
+    assert.ok(scan.images.length > 100, `只扫到 ${scan.images.length} 张自有 CDN 图片，扫描可能失效`);
+
+    const dims = readDimsManifest();
+    const missing = missingDimensions(scan.images);
+    const unexpected = missing.filter((entry) => !KNOWN_UNMEASURED.has(entry.repoPath));
+    assert.deepEqual(
+      unexpected.slice(0, 5),
+      [],
+      `${unexpected.length} 个自有 CDN 图片缺尺寸，例：` +
+        unexpected.slice(0, 3).map((e) => `${e.page} → ${e.repoPath}（缺 ${e.missing.join(', ')}）`).join('; ')
+    );
+
+    // 未登记为已知缺尺寸的图片，尺寸必须来自已提交的清单，而不是凭空出现或凭空缺失。
+    const unmeasured = [...new Set(scan.images.filter((image) => !dims.has(image.repoPath)).map((image) => image.repoPath))];
+    assert.deepEqual(
+      unmeasured.slice().sort(),
+      [...KNOWN_UNMEASURED.keys()].sort(),
+      '自有 CDN 图片的尺寸来源必须与 KNOWN_UNMEASURED 一致：多出的路径说明清单漏收，缺少的登记说明问题已修、应删条目'
+    );
+  },
+
+  'perf: width 被去掉时全量尺寸断言会失败（fixture，不改真产物）': () => {
+    const tag = '<img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/demo/a.webp" width="960" height="540" alt="">';
+    const clean = withPageFixture(tag, (dir) => builtOwnCdnImages(dir));
+    assert.equal(clean.images.length, 1, 'fixture 里应扫到 1 张自有 CDN 图片');
+    assert.deepEqual(missingDimensions(clean.images), []);
+
+    // Same page with one attribute removed: the full-scan predicate must bite.
+    const broken = withPageFixture(tag.replace(/ width="\d+"/, ''), (dir) => builtOwnCdnImages(dir));
+    const bad = missingDimensions(broken.images);
+    assert.equal(bad.length, 1, '删掉 width 必须被判为缺尺寸');
+    assert.deepEqual(bad[0].missing, ['width="null"']);
+  },
+
   'perf: 共享分类树 JSON 存在且可解析': () => {
     const m = metrics();
     if (!m.publicExists) return;
@@ -110,4 +182,4 @@ const tests = {
   },
 };
 
-module.exports = { tests, name: 'perf-budget' };
+module.exports = { tests, name: 'perf-budget', missingDimensions, KNOWN_UNMEASURED };
