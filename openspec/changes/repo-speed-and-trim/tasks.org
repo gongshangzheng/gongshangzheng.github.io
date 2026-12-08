@@ -450,3 +450,35 @@ Uncovered：门禁抖动与本叶无关但会影响任何 worker 的验收——
 泄漏审计列出每个文本文件是否被实际打开；结论按预注册规则写入 `reports/ablation-*.md`。
 *** Evidence
 待填。
+* TODO M6 性能门禁的运行时稳定性
+:PROPERTIES:
+:ID: 35493439-d855-4f0d-b85e-8f0d2eafad93
+:END:
+门禁阈值与 gzip 实现绑定，导致同一产物在不同 Node 上判决相反。
+** TODO 6.1 棘轮加迟滞带并锁定计量运行时
+:PROPERTIES:
+:ID: ba0f0ae3-4b1e-44eb-a991-ef933a32c243
+:FILES: scripts/check-perf-budget.js, tests/perf-budget.test.js
+:END:
+同一份构建产物，在不同 Node 运行时下 gzip 出来的字节数不同，而性能门禁拿固定阈值（页面 40960 B）跟它比，于是门禁的判决取决于跑的是哪个 `node`。
+
+实测（同一个文件，`sha1=b75532b17164`，170097 B 原始字节）：
+
+- `/opt/homebrew/bin/node` v22.23.2 → gzip(level 6) **40772 B**
+- pi 工具链 `/Users/zhengxinyu/.local/lib/pi-runtime/bin/node` v24.19.0 → **41524 B**
+- CI 固定 `node-version: '20'`，是第三种实现
+
+相差约 1.8%。`dsp-dft-and-fft.html` 正好落在这条线两侧，于是 `data/perf-heavy-pages.txt` 的棘轮翻转：v22 下它「已达标，请删除」，v24 下它「超预算但已登记」。结果是**同一份代码、同一份产物，换个 node 就红**——本轮两次 worker 验收被打断就是这个原因（job 的登录 shell 拿到 v22，交互 shell 拿到 v24）。
+
+这不是某个页面的问题：只要有人把某页改到预算线附近，门禁就会在两种运行时之间来回翻。修法要做两件事，缺一不可：
+
+1. **给棘轮加迟滞带**，让判决不再依赖 1~2% 的测量差异；
+2. **把「预算按哪种 zlib 计量」写进代码注释与测试**，避免下次有人以为这是缓存或并发问题（本轮就误判了两次）。
+*** Acceptance Criteria
+迟滞带：豁免页只有明显低于预算（`gzip < budget × (1 - BAND)`）才报「已达标，请删除」；非豁免页只有超过预算（`gzip > budget`）才报超预算。落在带内两种判决都不出——这正是本次抖动的那 1.8%。
+
+`BAND` 取 0.02，并在注释里记录实测的 v22/v24 差值与 `dsp-dft-and-fft.html` 的 sha1，说明为什么不能取 0。
+
+单元测试不依赖真实页面体积：用构造的 metrics 直接调 `runChecks`，断言四条边界——豁免页 0.97× 报删除；豁免页 0.995× 不报；非豁免页 0.999× 不报；非豁免页 1.02× 报超预算。
+
+原有 308 条测试保持全绿；`data/perf-heavy-pages.txt` 不改（`dsp-dft-and-fft.html` 留在带内）。
