@@ -311,11 +311,11 @@ Hub 页（`image-compression-hub.html`）使用 `sub_id: 0`。
 - 原 2000-2999 区间的文章 → 迁移到 3 级路径（如 `数字人工程解读`），sub_id 重新从 10 开始编号
 - 原 3000-3999 区间的文章 → 迁移到对应 3 级路径，sub_id 重新编号
 - 主系列（10-999）保持不变，不添加更深层路径
-- 迁移脚本：`scripts/migrate-to-deep-paths.py`
+- 迁移已完成，一次性脚本 `migrate-to-deep-paths.py` 已从仓库删除（见 git 历史 `395689b` 之前的提交）
 
 ### 从 frontmatter categories/subcategory 字段迁移（已完成）
 
-已完成的批量迁移（`scripts/migrate-to-alias-paths.py`）：
+已完成的批量迁移（一次性脚本 `migrate-to-alias-paths.py` 已删除，逻辑见 git 历史）：
 - 从 `categories` + `subcategory` + `subsubcategory` frontmatter 字段
 - 拼接为 `categories/{cat}/{sub}/{subsub}` alias 路径
 - 合并到 `aliases` 数组

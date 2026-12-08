@@ -1,0 +1,110 @@
+#+TITLE: Tasks
+#+STARTUP: num
+#+OPENSPEC_TASK_MODEL: leaf-v1
+#+TODO: TODO DOING WAITING | DONE CANCELLED ABORTED
+
+* DONE M1 部署提速
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000100
+:END:
+让每次 push 的时间与实际改动成比例，而不是全额支付 975 次远端校验。
+
+** DONE 1.1 CDN 派生图校验只跑改动的图
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000101
+:FILES: scripts/build-cdn-variants.js, .github/workflows/deploy.yml
+:END:
+新增 `--only-changed <ref>`：按 `git diff <ref>..HEAD` 过滤清单键，无改动时立即退出；清单或尺寸清单自身改动时退回全量。
+*** Acceptance Criteria
+无图改动时该步骤耗时近 0；有图改动时仍逐条校验，且清单改动触发全量。
+*** Evidence
+本地 `--check --remote --only-changed HEAD` 0.33s 退出。CI 实测 run `48009376206`：该步骤 0s（改动未涉及图片）。
+
+** DONE 1.2 装依赖走离线缓存、缓存不再带 public/media
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000102
+:FILES: .github/workflows/deploy.yml
+:END:
+`npm ci --prefer-offline --no-audit --no-fund`；Actions 缓存路径去掉 `public/media`，key 改为两份媒体清单。
+*** Acceptance Criteria
+部署总时长显著下降；缓存里不再出现站点侧媒体副本。
+*** Evidence
+装依赖 1s（改前约 40s）；部署总时长 42s（改前 1m46s ~ 3m）。去掉 `public/media` 缓存同时消除了「站点有文件、仓里没有」的假象——664 处 PDF 嵌入失效就是被它掩盖的。
+
+* DONE M2 死代码盘点与首批删除
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000200
+:END:
+先用阳性对照验证盘点方法，再删；没有死模块这个结论本身就是结论。
+
+** DONE 2.1 模块图盘点（含方法纠错）
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000201
+:FILES: reports/dead-code-verified-2026-12-08.md
+:END:
+按 require/import 建图，先拿 `lib/config.js`（被 build.js 首行 require）做阳性对照。第一版盘点把依赖解析成绝对路径却与相对键比较，误报 27 个孤儿 5,677 行。
+*** Acceptance Criteria
+阳性对照模块必须被判为「活」；否则盘点结论无效。
+*** Evidence
+修正后：70 个 JS 文件、14,476 行，孤儿仅 `lib/lint-html.js`，而它是 `npm run lint` 的入口 → **无死模块**。
+
+** DONE 2.2 删除一次性迁移脚本
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000202
+:FILES: scripts/migrate-to-alias-paths.py, scripts/migrate-to-deep-paths.py, .agents/skills/blog-categories/references/subcategory-organization.md
+:END:
+两个脚本各自完成一次性迁移（frontmatter → aliases、2 级 → 3 级分类路径），全仓无引用；删除并同步文档里的指向。
+*** Acceptance Criteria
+删除后 `node build.js` 与 `node tests/run.js` 全绿；文档不再指向不存在的脚本。
+*** Evidence
+删除 530 行；构建退出码 0；298/298 测试通过。
+
+* TODO M3 删除死 CSS
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000300
+:END:
+候选 36 个类（已排除 mermaid 运行时生成的 `nodeLabel`/`edgeLabel`）。属视觉变更，必须构建后用 impeccable 检测器复核代表页面。
+
+** TODO 3.1 分模块删除并做视觉复核
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000301
+:FILES: assets/css/modules/hero.css, assets/css/modules/embeds.css, assets/css/modules/plots.css, assets/css/modules/hub.css, assets/css/modules/toc.css
+:END:
+按模块分批删（`douban_*` 7、`imp-*`/`impulse-svg*` 11、hero 卡 8、其余 10），每批构建后跑 impeccable 检测器复核 3 个代表页面。
+*** Acceptance Criteria
+每批删除后构建通过、检测器无新增问题、代表页面人工确认样式未变。
+*** Evidence
+待填。
+
+* TODO M4 剩余可机械化规则
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000400
+:END:
+来自 agent-text-audit 的候选清单，仍有两条未落地。
+
+** TODO 4.1 srcset 档位全量校验与图片尺寸属性检查
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000401
+:FILES: tests/media-srcset.test.js, tests/perf-budget.test.js
+:END:
+现有覆盖是抽样；改成遍历构建产物里的每个 `<img>`，断言有 width/height 且 srcset 档位来自清单。
+*** Acceptance Criteria
+新增断言在现有产物上全绿；人为删掉一个 width 属性会失败。
+*** Evidence
+待填。
+
+* WAITING M5 文本消融实验
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000500
+:END:
+预注册规则见 `agent-text-audit/design.md`。阻塞原因：需要 9 个互相隔离的会话（当前会话无子 agent 派发工具）。可行路径：`orch` + Herdr 终端派单（`hc ls` 显示有 pi / antigravity 执行器），或人工在干净 checkout 上跑。
+
+** TODO 5.1 用 orch 派发 3 条件 × 3 重复
+:PROPERTIES:
+:ID: a3f8c2d1-0000-4000-8000-000000000501
+:END:
+九个会话从同一 commit 出发，只差被测文本；产物去标识后由独立判定模型按评分卡打分。
+*** Acceptance Criteria
+泄漏审计列出每个文本文件是否被实际打开；结论按预注册规则写入 `reports/ablation-*.md`。
+*** Evidence
+待填。
