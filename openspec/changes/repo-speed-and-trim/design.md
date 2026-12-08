@@ -43,3 +43,10 @@
 3. 多余导出：纯机械，删完跑测试即可。
 
 每批都必须 `node build.js` 与 `node tests/run.js` 全绿才提交。不做「先删再修」。
+
+## 工具备注：本阶段 orch 的可用边界（2026-12-08 实测）
+
+派单前踩了两个坑，已上报 orch 侧架构会话（`t1x3`），结论记录在此以便后续会话不再重踩：
+
+1. **`orch wave` 在本机不可用**：`orch init --tools pi` 写入的 `wave-guard.sh` 调用 `orch wave --check-plan` / `--check-merge`，而当前 CLI 的 `orch wave` 不支持这两个选项，preflight 直接 `exit 2` 且不打印 violation 记录。orch 侧已确认为真 bug 并立项（根因在其 `src/integrations/pi/sync.ts` 的受管模板写死了 `check_flag`）。在此之前用 `orch run --task id:<org-id> --driver herdr` 逐任务派单。
+2. **worker 首次启动会停在 `Trust project folder?`**：无人应答时 ledger 变 `needs-human`，而 `orch run` 仍以 `exit 0` 返回。当前绕行是 dispatch 后立刻 `hc keys <term> enter`。orch 侧有意不自动信任（避免把安全决策变成默认），正在改为「派发前 fail-closed 并给出显式确认命令」。

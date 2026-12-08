@@ -42,9 +42,9 @@ module.exports = { tests, name: 'mymodule' };
 | generator | 88 |
 | lint-html | 28 |
 | media-images | 1 |
-| media-srcset | 5 |
+| media-srcset | 9 |
 | parser | 28 |
-| perf-budget | 11 |
+| perf-budget | 13 |
 | post-graph-db | 7 |
 | preview | 1 |
 | properties | 7 |
@@ -57,6 +57,6 @@ module.exports = { tests, name: 'mymodule' };
 
 ## Coverage
 
-**Total:** 298 tests across 17 modules.
+**Total:** 304 tests across 17 modules.
 
 See `docs/coverage.md` for per-module breakdown.
