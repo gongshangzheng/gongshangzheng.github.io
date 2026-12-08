@@ -32,6 +32,13 @@
 - To inspect a paper's LaTeX source, fetch it on demand with `doc_intake.py arxiv-tmp <arxiv-id>` (writes to `/tmp`, cleared on reboot) and discard it afterwards.
 - Search both knowledge stores before answering from memory: WeKnora for long text (`weknora.py search`, chunk-level results with scores) and Refto for saved webpages (`refto__search_items`, item-level). Neither replaces the other: a 2026-12-05 check found a paper in Refto that the paper KB did not hold.
 
+## Media assets
+
+- Every image, PDF, audio and video file lives in the separate `gongshangzheng/assets` repository (local clone `~/code/assets`), never inside this repo. `src/assets/media/` holds only a handful of legacy files; do not add to it.
+- Reference an asset by the jsDelivr URL template `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/<repo-path>` (for example `...@main/media/images/about/hero.webp`). Relative `media/...` paths no longer resolve: this repo has no `media/` directory.
+- Adding a new figure: commit it to `~/code/assets` under `media/images/<topic>/`, push, then reference the CDN URL. Regenerate the derivative tiers with `node scripts/build-cdn-variants.js`, which writes `data/media-variants.json`; that manifest is what makes `srcset` candidates resolvable and is part of the build fingerprint.
+- `data/media-dims.json` holds intrinsic pixel sizes. `lib/media-images.js` turns those plus the variant manifest into `srcset`/`sizes`; a missing entry means the `<img>` gets no `width`/`height` and the perf gate fails, so add the dimensions when you add the image.
+
 ## Writing requirements
 
 1. Make connections between sentences explicit. When two statements appear consecutively and the second does not directly continue the first, insert a sentence explaining their relationship. Readers should not have to infer whether the relationship is contrast, cause and effect, or additional information. Apply the same rule to questions and answers: after posing a question, include at least one intervening sentence before developing the answer.
