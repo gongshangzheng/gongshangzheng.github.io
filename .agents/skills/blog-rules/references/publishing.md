@@ -26,7 +26,7 @@ node lib/lint-html.js src/pages/<slug>.html
 | 2 | 单页语法校验与统计通过 | `node lib/lint-html.js src/pages/<slug>.html` 退出码 0，并核对自动汇报的元素统计 |
 | 3 | 引用使用 `#key#` 语法 | `grep -c '#[^#\n]\+#' src/pages/<slug>.html` > 0（且已去掉 `<pre>/<code>` 误计，可对照第 2 项 stats 输出） |
 | 4 | `.sources` 列表每条有 `data-cite-key` | `grep 'data-cite-key'` 数量与正文引用来源对应（参考第 2 项 stats 输出） |
-| 5 | 视觉元素已本地化并完成自查 | 位图位于 `media/images/<slug>/` 且为 `.webp`；`.svg`/内联 SVG/Mermaid/JSXGraph 渲染无遮挡或越界 |
+| 5 | 视觉元素已本地化并完成自查 | 位图位于 assets 仓的 `media/images/<slug>/` 且为 `.webp`；`.svg`/内联 SVG/Mermaid/JSXGraph 渲染无遮挡或越界 |
 | 6 | 字数与内容密度达标 | 结合文章类型核对正文深度与覆盖范围 |
 | 7 | MathJax 语法正确 | 无裸 `λ`、`_`、`->` 等被 mark 误识别，无 `<p>$$...$$</p>` |
 | 8 | frontmatter 完整且无废弃字段 | `updated_at` 已更新；无 `categories`/`subcategory`/`subsubcategory`/`hub` |

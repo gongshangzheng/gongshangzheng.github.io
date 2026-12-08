@@ -23,7 +23,7 @@
 
 ```text
 ~/gongshangzheng.github.io/src/pages/<slug>.html
-~/gongshangzheng.github.io/media/images/<slug>/
+~/code/assets/media/images/<slug>/
 ```
 
 ### 多页面模式（blog-multi）
@@ -33,7 +33,7 @@
 ~/gongshangzheng.github.io/src/pages/<slug>-ch01.html          ← 章节 1
 ~/gongshangzheng.github.io/src/pages/<slug>-ch02.html          ← 章节 2
 ...
-~/gongshangzheng.github.io/media/images/<slug>/     ← 共享图片
+~/code/assets/media/images/<slug>/     ← 共享图片
 ```
 
 ## 8.3 写作模型模板
@@ -116,8 +116,8 @@ SLUG="<slug>"
   "/tmp/doc-intake-repo/${SLUG}/figures" -o "/tmp/doc-intake-repo/${SLUG}/images"
 
 # 仅复制文章实际引用的图片到站点 media/images/${SLUG}/
-mkdir -p ~/gongshangzheng.github.io/media/images/${SLUG}/
-cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" ~/gongshangzheng.github.io/media/images/${SLUG}/
+mkdir -p ~/code/assets/media/images/${SLUG}/
+cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" ~/code/assets/media/images/${SLUG}/
 ```
 
 ### 禁止事项
@@ -135,7 +135,7 @@ cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" ~/gongshangzheng.gi
 | 只写 frontmatter + 正文 | 不写 `<html>`, `<head>`, `<body>`, `<script>` |
 | `.ch fade-in` | 大章节容器 |
 | `<h3 class="section-title">` | 二级章节标题；禁止用裸 `<h3>` 或 Markdown `###` |
-| `.photo` | 插图；内部必须包含 `<img src="media/images/<slug>/<file>" ...>` 和 `.cap` |
+| `.photo` | 插图；内部必须包含 `<img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<file>" ...>` 和 `.cap` |
 | `.table-wrap` | 包裹所有表格 |
 | `.sources` | 参考来源 |
 | 代码块 | `<pre><code class="language-xxx">...</code></pre>` |
@@ -183,7 +183,7 @@ cd "$HOME/gongshangzheng.github.io" && node lib/lint-html.js "src/pages/${SLUG}.
 
 | 问题 | 排查方向 |
 |------|----------|
-| 图片 404 | 检查 `media/images/<slug>/` 下文件是否存在，HTML 中使用 `media/images/<slug>/<file>` |
+| 图片 404 | 检查 assets 仓的 `media/images/<slug>/` 下文件是否存在，HTML 中使用 assets 仓的 `media/images/<slug>/<file>` |
 | 样式异常 | 检查是否用了未定义的 class |
 | 构建报错 | 检查 frontmatter 格式是否正确 |
 | 子页面链接失效 | 检查 href 路径是否正确 |

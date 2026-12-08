@@ -87,7 +87,7 @@ trigger: 课程笔记 Review · HTML 格式规范审查
 
 ```html
 <div class="photo">
-  <img src="media/images/<slug>/image_xxx.webp" alt="描述" loading="lazy">
+  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/image_xxx.webp" alt="描述" loading="lazy">
   <div class="cap">图 1：图片内容描述</div>
 </div>
 ```

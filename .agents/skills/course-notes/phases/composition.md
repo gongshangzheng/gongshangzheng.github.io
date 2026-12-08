@@ -61,7 +61,7 @@ cp "第一讲1.pdf" "$BLOG_MEDIA/dsp/"
 **当前工作机专属**：在 tangwen 当前工作机上，允许用 `~/.venv` + `PyMuPDF` 导出指定页。这是当前机器配置，不是通用环境假设。
 
 ```bash
-BLOG_IMG=~/gongshangzheng.github.io/media/images/course-topic
+BLOG_IMG=~/code/assets/media/images/course-topic
 mkdir -p "$BLOG_IMG"
 ~/.venv/bin/python - <<'PY'
 import fitz, pathlib
@@ -78,7 +78,7 @@ PY
 通用可选方案：如果机器有 `pdftoppm`，可使用：
 
 ```bash
-BLOG_IMG=~/gongshangzheng.github.io/media/images/course-topic
+BLOG_IMG=~/code/assets/media/images/course-topic
 mkdir -p "$BLOG_IMG"
 pdftoppm -png -r 300 -f 21 -l 21 "第一讲1.pdf" "$BLOG_IMG/convolution-def"
 # 输出: $BLOG_IMG/convolution-def-21.png
@@ -87,7 +87,7 @@ pdftoppm -png -r 300 -f 21 -l 21 "第一讲1.pdf" "$BLOG_IMG/convolution-def"
 
 ```html
 <div class="photo">
-  <img src="media/images/course-topic/convolution-def-21.png" alt="卷积和定义" loading="lazy">
+  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/course-topic/convolution-def-21.png" alt="卷积和定义" loading="lazy">
   <div class="cap">图：卷积和定义与四步法（课件第 21 页）</div>
 </div>
 ```
@@ -98,12 +98,12 @@ pdftoppm -png -r 300 -f 21 -l 21 "第一讲1.pdf" "$BLOG_IMG/convolution-def"
 
 ```html
 <div class="photo">
-  <img src="media/images/dsp-fft/fft-butterfly-radix2.png" alt="蝶形结构" loading="lazy">
+  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/dsp-fft/fft-butterfly-radix2.png" alt="蝶形结构" loading="lazy">
   <div class="cap">说明</div>
 </div>
 ```
 
-这些图片放在 `media/images/<slug>/`，不走 docpage。
+这些图片放在 assets 仓的 `media/images/<slug>/`，不走 docpage。
 
 使用 `docpage`/`docpages` 时必须搭配上下文叙述，采用“导读段 → 课件页 → 回扣段”的结构：页面前告诉读者看什么、为什么看，页面后说明这页如何支撑刚讲的概念、例题或下一步推导。禁止把课件页当作孤立截图插入。
 

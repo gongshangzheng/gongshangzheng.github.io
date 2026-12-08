@@ -292,7 +292,7 @@ Callout 和 admonition 都是"提示型"组件，但视觉重量和使用场景�
      {{< /mermaid >}}
      ```
 
-   - **非课件配图**：实验结果、手绘示意图、源码截图等，用 `<div class="photo"><img>` + `media/images/<slug>/`。示例见 `html-blog/templates/course-note-section-template.html`
+   - **非课件配图**：实验结果、手绘示意图、源码截图等，用 `<div class="photo"><img>` + assets 仓的 `media/images/<slug>/`。示例见 `html-blog/templates/course-note-section-template.html`
 10. 与后续章节的关系
 11. 复习速查表
 12. 参考来源

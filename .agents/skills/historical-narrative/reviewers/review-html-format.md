@@ -19,7 +19,7 @@ trigger: historical-narrative 历史叙事 Review · HTML 规范审查
 
 ### 2. 裸 markdown 语法检查
 - [ ] 无残留 `##` / `###` / `- 列表` 等裸 markdown
-- [ ] 图片路径为 `media/images/<slug>/<file>`
+- [ ] 图片路径为 assets 仓的 `media/images/<slug>/<file>`
 
 ### 3. html-blog 组件规范
 

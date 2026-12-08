@@ -19,7 +19,7 @@ cd ~/gongshangzheng.github.io && \
 - [ ] `node build.js` 与 `npm test` 全部通过
 - [ ] `sub_id` 经 `~/.venv/bin/python3 scripts/check-sub-id.py --category <关键词>` 核验无冲突，步长 10
 - [ ] Frontmatter `tags` 3–5 个（上限 5）、`papers`/`repos` 完整、含公式已设 `mathjax: true`
-- [ ] 所有本地引用图片存在于 `media/images/<slug>/` 且文件大小 > 1 KB（不含低清整页图或 AI 生图）
+- [ ] 所有本地引用图片存在于 assets 仓的 `media/images/<slug>/` 且文件大小 > 1 KB（不含低清整页图或 AI 生图）
 
 ---
 

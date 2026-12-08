@@ -41,7 +41,7 @@ description: |
 
 ## 统一资产与知识归属边界
 
-- **页面与草稿共用 `media/`**：`src/pages/` 与 `drafts/` 引用的 WebP 图片及可随文发布的小型 PDF（≤ 15 MB）统一存放在 `media/images/<slug>/` 与 `media/pdf/`。`build.js` 仅把 `src/pages/` 实际引用的媒体打包进 `public/media/`，`media-cleanup` 同时识别 `drafts/` 引用。
+- **媒体一律在媒体仓，本仓没有 `media/`**：`src/pages/` 与 `drafts/` 用到的位图、音频、视频与可随文发布的小型 PDF（≤ 15 MB）全部存放在 `gongshangzheng/assets` 仓（本地 clone `~/code/assets`），路径镜像原布局 assets 仓的 `media/images/<slug>/`、`media/audio/`、`media/pdf/`、`media/videos/`。本仓只留文本与代码，正文与草稿一律用 CDN 绝对 URL 引用；新增媒体要先推该仓再引用，尺寸与档位由 `data/media-dims.json`、`data/media-variants.json` 提供。往本仓写 `media/` 会被 nightly 的 `git add -A` 当普通文件提交，等于把外置的媒体搬回来。
 - **研究文本与大型参考文档入 WeKnora**：论文正文提取、分析笔记、`meta.md` 及 > 15 MB 参考 PDF 统一归档至本机 **WeKnora `研究素材`**；临时提取与源码包按需在 `/tmp/doc-intake-arxiv/<slug>/` 处理（`doc_intake.py arxiv` / `arxiv-tmp`）。
 
 ## skill 路径口径

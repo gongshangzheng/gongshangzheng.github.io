@@ -172,7 +172,7 @@ Slug：<slug>
 ```
 
 **Phase 2 交付物要求**：
-- 每个 subagent 输出暂存到 `/tmp/doc-intake-history/<slug>/subagents/`（完成后统一归档至 WeKnora `研究素材`；只有正文引用的图片复制进 `media/images/<slug>/`）
+- 每个 subagent 输出暂存到 `/tmp/doc-intake-history/<slug>/subagents/`（完成后统一归档至 WeKnora `研究素材`；只有正文引用的图片复制进 assets 仓的 `media/images/<slug>/`）
 - 时间线必须包含具体日期或年份，每个节点说明因果
 - 人物行动必须标注信息来源
 - 一手来源必须给出原始出处、现代译本/版本、可信度评估

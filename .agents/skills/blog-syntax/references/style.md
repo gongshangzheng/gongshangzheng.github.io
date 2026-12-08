@@ -53,7 +53,7 @@ CSS 已拆分为模块文件，存放在 `assets/css/modules/`。
 | `\([...]\)` | 错误嵌套，行内使用 `$...$` 或 `\(...\)`；独立公式使用 `$$...$$` 或 `\[...\]` |
 | 裸 `<li>` 无父容器 | 必须有 `<ul>` 或 `<ol>` 包裹 |
 | 表格无 `.table-wrap` | `<div class="table-wrap"><table>...` |
-| 图片路径不存在 | 先复制到 `media/images/<slug>/` |
+| 图片路径不存在 | 先复制到 assets 仓的 `media/images/<slug>/` |
 | 遗漏 `mathjax: true` | 含公式页面必须声明 |
 | `categories` 错误 | 从 §1.3 允许列表中选取 |
 

@@ -57,7 +57,7 @@
 
 ```html
 <div class="photo">
-  <img src="media/images/<slug>/<name>.webp" alt="描述" loading="lazy">
+  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<name>.webp" alt="描述" loading="lazy">
   <div class="cap">图 N：说明文字</div>
 </div>
 ```

@@ -49,9 +49,9 @@ metadata:
 
 | 模式 | 触发场景 | 执行范围 | 交付产物 |
 |------|---------|---------|---------|
-| `full`（默认） | 用户要求写博客解读 | Stage 1 → 2 → 3 → 4 | `/tmp/doc-intake-arxiv/<slug>/` + WeKnora `研究素材` + `media/images/<slug>/` + OpenSpec change + `src/pages/<slug>.html` |
+| `full`（默认） | 用户要求写博客解读 | Stage 1 → 2 → 3 → 4 | `/tmp/doc-intake-arxiv/<slug>/` + WeKnora `研究素材` + assets 仓的 `media/images/<slug>/` + OpenSpec change + `src/pages/<slug>.html` |
 | `collect` | `academic-survey` 并行深读或只需结构化拆解 | Stage 1 + 一次直读 | `/tmp/doc-intake-arxiv/<slug>/paper-brief.md` + WeKnora `研究素材` 归档（不建 change，不写 `src/pages/`） |
-| `draft` | "存到草稿/为草稿调研/填充草稿小节" | Stage 1 + 一次直读共写 | `drafts/<slug>.*` 实质草稿 + 仅草稿引用的 `media/images/<slug>/` + WeKnora `研究素材`（不产 HTML） |
+| `draft` | "存到草稿/为草稿调研/填充草稿小节" | Stage 1 + 一次直读共写 | `drafts/<slug>.*` 实质草稿 + 仅草稿引用的 assets 仓的 `media/images/<slug>/` + WeKnora `研究素材`（不产 HTML） |
 
 ---
 
@@ -85,7 +85,7 @@ metadata:
   6. **Survey 额外字段**（若目标为综述/review）：研究范围、taxonomy、数据集、指标、代表方法表、局限与 5–10 条可引用 claim。
   所有数值与论断须附可回源锚点（章节标题 / 图表编号 / 行号 / URL）。`collect` 到此结束。
 
-- **`draft` 模式出口**：先读全文建立「问题—动机—缺口」，参考 [深读模板](../blog-drafts/templates/paper-reading-deep.org) 与 [方法讲解共享规则](../blog-rules/references/method-explanation.md)，按六段结构共写草稿：**问题与任务 → 核心要点与方法（先流程后公式推导）→ 训练 → 推理 → 实验 → 总结**。将用户的提问编入对应技术章节并在写作记录中标明落点（除非只问局部问题，不用问答合集或资料卡替代完整理解）。按获准单元分段共写停审，保留必要原图原表；**仅将草稿实际引用的 WebP 图片**从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制到 `media/images/<slug>/`。不产 HTML、不发布。
+- **`draft` 模式出口**：先读全文建立「问题—动机—缺口」，参考 [深读模板](../blog-drafts/templates/paper-reading-deep.org) 与 [方法讲解共享规则](../blog-rules/references/method-explanation.md)，按六段结构共写草稿：**问题与任务 → 核心要点与方法（先流程后公式推导）→ 训练 → 推理 → 实验 → 总结**。将用户的提问编入对应技术章节并在写作记录中标明落点（除非只问局部问题，不用问答合集或资料卡替代完整理解）。按获准单元分段共写停审，保留必要原图原表；**仅将草稿实际引用的 WebP 图片**从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制到 assets 仓的 `media/images/<slug>/`。不产 HTML、不发布。
 
 ### Stage 2 · 直读、规划与写作（`full`）
 
@@ -99,7 +99,7 @@ metadata:
    - 运行 `node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> --notify` 生成 `src/pages/<slug>.html` 骨架。
    - **四合一写作依据**：`design.md` 已确认规划 + 链接的原始草稿（保留用户的直觉、例子、推导与教学顺序）+ `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`（及 WeKnora 原文）+ 可选 `paper-brief.md`/`code-analysis.md`。
    - 遵循 [`method-explanation.md`](../blog-rules/references/method-explanation.md) 与 **Motivation → Intuition → Mechanism** 教学递进（推荐 7-Part 骨架，可按论文实际合并章节并在 `design.md` 说明）；公式先讲意图再列 MathJax（`\(...\)` / `\[...\]`）并解释符号；表格必须指出关键数字说明什么。
-   - **两步配图入库**：仅将 HTML 实际引用的 `.webp` 从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制到 `media/images/<slug>/`；可与原生 SVG（`report-figures`）/ Mermaid / JSXGraph 并列使用。用 `read` 工具结合正文与图注理解关键图片再落笔。
+   - **两步配图入库**：仅将 HTML 实际引用的 `.webp` 从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制到 assets 仓的 `media/images/<slug>/`；可与原生 SVG（`report-figures`）/ Mermaid / JSXGraph 并列使用。用 `read` 工具结合正文与图注理解关键图片再落笔。
    - 正文重要事实句加 `#key#` 对应文末 `.sources li[data-cite-key]`，文末附 `.chapter-nav`。
 
 ### Stage 3 · 轻量审校（`full`，见 [`references/review-checklist.md`](references/review-checklist.md)）

@@ -41,7 +41,7 @@
 | 模板变量无残留 | 最终 `src/pages/*.html` 中无 `REPLACE_` 模板变量 | CRITICAL |
 | 章节结构符合 html-blog | `.ch` + `.ch-title`；二级标题 `<h3 class="section-title">`；三级标题 `<h4 class="ch-section">` | CRITICAL |
 | 无 Markdown 残留 | grep 无 `###`、裸 `- `、裸 `1. ` 等正文 Markdown 残留 | CRITICAL |
-| 图片路径真实存在 | HTML 使用 `media/images/<slug>/<file>`，文件在站点目录存在 | CRITICAL |
+| 图片路径真实存在 | HTML 使用 assets 仓的 `media/images/<slug>/<file>`，文件在站点目录存在 | CRITICAL |
 | `.photo` 结构完整 | 每个 `.photo` 内有 `<img>` 和 `.cap`，没有裸路径 | CRITICAL |
 | 无远程正文图片 | 正文图不直接引用远程 URL | P1 |
 | sources 引用闭合 | 正文 `#key#` 与 `.sources li data-cite-key` 一一对应 | CRITICAL |

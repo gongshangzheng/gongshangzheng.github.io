@@ -24,10 +24,10 @@ HTML 路径：
 ~/gongshangzheng.github.io/src/pages/<slug>.html
 ```
 
-图片路径使用：
+图片路径使用（assets 仓内路径，本地 clone 在 `~/code/assets`）：
 
 ```text
-media/images/<slug>/<file>
+~/code/assets/media/images/<slug>/<file>
 ```
 
 ## 写作风格

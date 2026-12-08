@@ -100,13 +100,13 @@ hero_tagline: "<核心贡献一句话>"
 从 `/tmp/doc-intake-arxiv/<slug>/images/` 筛选正文（或草稿）实际引用的 `.webp` 配图，**按需逐张复制**进仓库：
 
 ```bash
-mkdir -p ~/gongshangzheng.github.io/media/images/<slug>/
-cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp ~/gongshangzheng.github.io/media/images/<slug>/
+mkdir -p ~/code/assets/media/images/<slug>/
+cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp ~/code/assets/media/images/<slug>/
 ```
 
 ```html
 <div class="photo">
-  <img src="media/images/<slug>/<filename>" alt="描述" loading="lazy">
+  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<filename>" alt="描述" loading="lazy">
   <div class="cap">图 N：图片内容描述</div>
 </div>
 ```

@@ -72,7 +72,7 @@ Phase 3: 引用与参考来源配置（必做，不可跳过）
 4. ✅ 源码中没有 `<p>$$...$$</p>` 或 `<p>\[...\]</p>`；display math 必须独占一行、不被 `<p>` 包裹
 5. ✅ 正文小节标题使用 `<h3 class="section-title">` / `<h4 class="ch-section">`，禁止裸 `<h3>` / `<h4>`（info-box / def-box / theorem-box / example-box / sources 内部标题除外）
 6. ✅ 完成单页后**固定运行** `node lib/lint-html.js src/pages/<slug>.html`，确认 HTML/Frontmatter 无错误并向用户/审核流读取汇报页面元素统计（视觉元素：图片 / SVG / Mermaid / 绘图；结构组件：Admonition / Callout / 知识框 / 表格；引用 / 来源）
-7. ✅ 图片与矢量图遵循 `blog-rules/references/image-priority.md` 与 `blog-syntax/references/images.md`：位图使用 WebP 放在 `media/images/<slug>/` 并用 `<div class="photo">` 包裹；`.svg` 与内联 `<svg>` 同等可用且需完成视觉自查
+7. ✅ 图片与矢量图遵循 `blog-rules/references/image-priority.md` 与 `blog-syntax/references/images.md`：位图使用 WebP 放在 assets 仓的 `media/images/<slug>/` 并用 `<div class="photo">` 包裹；`.svg` 与内联 `<svg>` 同等可用且需完成视觉自查
 
 > ⚠️ **常见翻车点**：`cp-ch05-baseband.html` 曾因 `<p>$$...$$</p>`、裸 `h3/h4` 小节标题、`.sources li` 缺 `data-cite-key` 导致页面渲染异常与引用联动失效。以上 7 项闸门即为此类问题的强制防线。
 
@@ -441,7 +441,7 @@ slugifyKey 规则（来自 `citation.js`）：
 | 引用块 | `<div class="quote"><p>「...」</p><div class="who">出处</div></div>` | 课程/文献原话 |
 | 行内标签 | `<div class="tags"><span class="tag">标签</span></div>` | 人物身份、机构、技术栈、论文属性等短标签 |
 | 表格 | `<div class="table-wrap"><table>...</table></div>`；长文本总览表可用 `<div class="table-wrap wide"><table>...</table></div>` + 显式 `<br>`；参数表用 `<div class="table-wrap param-table"><table>...</table></div>` | 对比、参数列表；长文本总览表优先用 `wide + <br>` 做语义换行；参数名/路径/命令列不应压缩换行，应横向滚动 |
-| 图片 | `<div class="photo"><img src="media/images/<slug>/xxx.webp" loading="lazy"><div class="cap">说明</div></div>`（矢量亦可用 `.svg` 或内联 `<svg>`） | 配图。位图统一 WebP，矢量按全局 `report-figures` 绘制；图注只写内容，出处放 `.sources` |
+| 图片 | `<div class="photo"><img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/xxx.webp" loading="lazy"><div class="cap">说明</div></div>`（矢量亦可用 `.svg` 或内联 `<svg>`） | 配图。位图统一 WebP，矢量按全局 `report-figures` 绘制；图注只写内容，出处放 `.sources` |
 | 课件引用 | `{{< docref "pdf/课程名/xx.pdf" page=12 title="标题" >}}` | 轻量引用课件出处 |
 | 课件展示 | `{{< docpage "pdf/课程名/xx.pdf" page=12 title="标题" >}}` | 沉浸式展示课件整页 |
 | 多页课件 | `{{< docpages "pdf/课程名/xx.pdf" pages="2,4-6" title="标题" >}}` | 连续展示多页课件 |

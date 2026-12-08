@@ -9,7 +9,7 @@
 
 | 优先级 | 来源 | 说明 |
 |---|---|---|
-| 1（首选） | 用户截图 / 笔记附图 | 用户已在会话、`media/images/<slug>/` 或本地目录中提供的图 |
+| 1（首选） | 用户截图 / 笔记附图 | 用户已在会话、assets 仓的 `media/images/<slug>/` 或本地目录中提供的图 |
 | 2 | 论文官方原始图 | 通过全局 `~/.agents/skills/doc-intake/` 提取 arXiv source tarball 原图（`doc_intake.py arxiv <id> --slug <slug> --assets-only`）、arXiv HTML 原图或论文官方项目页图 |
 | 3 | 官方代码仓库配图 | 项目 GitHub README / `docs/` / `assets/` / `figures/` 中的官方架构图、效果对比图（必须下载到本地，禁止 hotlink）（引用阶段改用自有 CDN URL） |
 | 4 | PDF 高清 bbox 裁图 | `doc_intake.py crop-figures`：读取 `mineru-layout` 坐标并用 PyMuPDF 在源 PDF 上按 300–400 DPI 裁剪渲染（含矢量图）；仅在拿不到源包原图时使用 |
@@ -22,7 +22,7 @@
 - **禁止 AI 生图**：论文精读、学术综述等场景严禁使用 AI 生成图片，也不得以 AI 图冒充实验或事实证据。
 - **原图与矢量并行**：当论文已有架构图或实验图时优先提取原图（不要用低质预览或 AI 图顶替）；需要重新绘制结构图、机制图或信号流图时，原生 SVG 与 Mermaid、JSXGraph 同等可用。
 - **不设强制张数门禁**：配图服务于论证清晰度，不再以“至少 3 张图”或“零图片即失败”作为硬性报错门槛；写完单页后通过 `node lib/lint-html.js <page>` 查看视觉元素统计自查即可。
-- **禁用低清中间图**：禁止将临时低分辨率预览截图或 PDF `pdfimages` 碎片切片直接放进正文；所有位图最终本地化到 `media/images/<slug>/` 并转为 `.webp`（矢量图保留 `.svg` 或内联 `<svg>`）。
+- **禁用低清中间图**：禁止将临时低分辨率预览截图或 PDF `pdfimages` 碎片切片直接放进正文；所有位图最终落入 assets 仓的 `media/images/<slug>/` 并转为 `.webp`（矢量图保留 `.svg` 或内联 `<svg>`）。
 
 ### 非学术场景补充约束
 
@@ -56,7 +56,7 @@
 # 搜索并下载到本地，之后使用 cwebp / doc-intake 转为 WebP
 ~/.venv/bin/python ~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py "拿破仑 油画" \
   --size Wallpaper --type photo --max_results 5 \
-  --download ~/gongshangzheng.github.io/media/images/<slug>/
+  --download ~/code/assets/media/images/<slug>/
 ```
 
 常用参数：`--region`（`zh-cn` / `us-en`）、`--size`（`Small` / `Medium` / `Large` / `Wallpaper`）、`--type`（`photo` / `clipart` / `gif` / `transparent` / `line`）、`--layout`（`Square` / `Tall` / `Wide`）、`--license`（`any` / `Public` / `Share` / `Modify`）、`--download <dir>`、`--output <json>`。
@@ -68,6 +68,6 @@
 ## 五、非学术 AI 生图兜底链
 
 1. **优先真实搜图**：先执行 `image_search.py` 并核验来源质量。
-2. **当前会话内置 AI 生图能力（如可用）**：适合非学术概念插图、风格参考或局部重绘，生成后下载并转为 `.webp` 放入 `media/images/<slug>/`。
+2. **当前会话内置 AI 生图能力（如可用）**：适合非学术概念插图、风格参考或局部重绘，生成后下载并转为 `.webp` 放入 assets 仓的 `media/images/<slug>/`。
 3. **MiniMax CLI 备选**：`mmx image generate --prompt "画面描述" --aspect-ratio 16:9 --out output.png --quiet`（随后转 `.webp` 并删原 PNG）。
 4. **均不可用时停止**：如实告知缺少合适配图或改用文本/表格表达，不强行塞入低质无关图片。

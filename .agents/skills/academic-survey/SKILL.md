@@ -94,7 +94,7 @@ metadata:
 
 1. **草稿与 OpenSpec 门禁**：`paper-pool` / `deep-read` 豁免。写 HTML 前先核对 `drafts/` 是否已有用户实质草稿，再建 OpenSpec change（`blog-rules/templates/content-change/`），在 `design.md` 写明文章结构大纲、系列定位（若拆分）与图文来源计划，经用户确认后才写入 `src/pages/`。
 2. **直写 HTML**：读取 `html-blog/SKILL.md` 后用 `capture.js` 建骨架，主 agent 直接写入完整 HTML（≥ 6000 字，单个主子方向 ≥ 800 字，清晰使用 `h2`/`h3`/`h4` 层级）。
-3. **两步配图入库**：从各论文 `/tmp/doc-intake-arxiv/<slug>/images/` 选取重要架构/pipeline/实验对比原图，**仅将正文实际引用的 `.webp` 复制进 `media/images/<slug>/`**（重要论文优先配至少 1 张核心原图，不可取得时须配等效原生 SVG / Mermaid / JSXGraph 并说明替代理由）。遵循 `report-figures/SKILL.md`、`image-priority.md`；禁 AI 生图与低清预览图。
+3. **两步配图入库**：从各论文 `/tmp/doc-intake-arxiv/<slug>/images/` 选取重要架构/pipeline/实验对比原图，**仅将正文实际引用的 `.webp` 复制进 assets 仓的 `media/images/<slug>/`**（重要论文优先配至少 1 张核心原图，不可取得时须配等效原生 SVG / Mermaid / JSXGraph 并说明替代理由）。遵循 `report-figures/SKILL.md`、`image-priority.md`；禁 AI 生图与低清预览图。
 4. **引用与干净正文**：重要事实句用 `#key#` 对应 `.sources li[data-cite-key]`；公式使用标准 MathJax 命令（禁用 `\vp`/`\eps` 等非标准缩写）；`.cap` 只描述图片内容。**最终正文不得出现 `/tmp/` 路径、`file:line`、内部编号占位或写作过程元叙述**。
 
 ---

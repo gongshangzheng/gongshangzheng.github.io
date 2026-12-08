@@ -61,7 +61,7 @@ src/
     _base.html            # <base href>, Tailwind CDN, Prism.js, 字体, CSS
     _header.html          # 导航栏 + 移动端 TOC drawer + 搜索框 + back-to-top 浮标
     _footer.html          # 页脚（不含重复 #back-to-top）
-  assets/media/           # 少量静态迁移保留媒体（新建媒体统一放根目录 media/）
+  assets/media/           # 少量历史遗留媒体（不再新增；新建媒体进 gongshangzheng/assets 仓）
   pages/                  # 博客源页面（*.html / *.md）
   slides/                 # 独立幻灯片源码
 assets/
@@ -100,9 +100,9 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 **build.js 流程**：
 1. `runTests()` — 全部回归测试门禁
 2. `rm public/` — 清理旧构建
-3. `convertMediaImagesToWebP()` — 使用 `execFileSync('cwebp', ...)` 安全转换 `media/images/` 中的 PNG/JPG/PDF 为 WebP，删除原件，并更新文章中的图片引用
+3. `convertMediaImagesToWebP()` — 使用 `execFileSync('cwebp', ...)` 安全转换 `media/images/` 中的 PNG/JPG/PDF 为 WebP，删除原件，并更新文章中的图片引用（本仓已无 `media/`，该步为空转，仅保留兼容）
 4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`
-5. `copyDir(media)` — 复制 WebP/SVG/PDF/PPT/音频/视频到 `public/media/`
+5. `copyDir(media)` — 复制 WebP/SVG/PDF/PPT/音频/视频到 `public/media/`（同上，本仓已无 `media/`）
 6. `copyDir(media → audio/)` — 兼容旧路径 `/audio/*.mp3`
 7. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
 8. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body（含 `.ch fade-in` 归一化）→ TOC → meta → footer → sidebar；shortcode 依赖由 `lib/config.js` 的 `SHORTCODE_DEPS` 驱动，无 `lib/shortcode-deps.js`）

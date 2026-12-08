@@ -37,11 +37,11 @@
 - 读取并遵循 html-blog。
 - **课件轻量引用**：只有当课件页内容已经被正文完整转述、解释或推导，只需要标注来源、页码、前置知识去哪里补时，才用 `docref` shortcode；它应接近增强版链接，不应占据大块页面空间。每个 `docref` 前后必须说明它引用了什么内容，禁止孤立链接。
 - **课件整页展示**：正文依赖该页图、公式、框图、频谱或例题版面，或者正文没有完整复现该页内容、读者需要直接看到页面时，源 PDF 拷贝到 `media/`，用 `docpage`/`docpages` shortcode（可交互渲染、按需加载 PDF.js）。`docpage`/`docpages` 必须按“导读段 → 课件页 → 回扣段”放置，页面前说明读者要看什么知识点、为什么看，页面后把课件内容接回正文概念或下一步推导；禁止孤立插入。导读和回扣正文只讲知识点，严禁写“第 X 页说明/展示/给出……”“详细说明在第 X 页”这类页码叙述；页码只保留在 shortcode 参数或参考来源列表。
-- **课件局部/需要裁剪标注**：先将目标 PDF 页导出 PNG 到 `media/images/<slug>/`，再裁剪/标注后用 `<div class="photo"><img>`；**当前工作机专属**可用 `~/.venv` + `PyMuPDF` 导出指定页，其他环境可用 `pdftoppm -png -r 300` 等可用工具。解析器提取的图片质量足够好时也可直接用，但必须视觉检查清晰度。
+- **课件局部/需要裁剪标注**：先将目标 PDF 页导出 PNG 到 assets 仓的 `media/images/<slug>/`，再裁剪/标注后用 `<div class="photo"><img>`；**当前工作机专属**可用 `~/.venv` + `PyMuPDF` 导出指定页，其他环境可用 `pdftoppm -png -r 300` 等可用工具。解析器提取的图片质量足够好时也可直接用，但必须视觉检查清晰度。
 - **数学/信号函数图**：优先用 `jsxgraph`（首选），functionplot 为旧语法兼容。
 - **架构图/流程图/时序图**：优先用 `mermaid`。
 - **精确 SVG 图示 / SVG 动画**：当 Mermaid / JSXGraph 无法表达标准工程符号、复杂路径、渐变、遮罩、逐步显隐或动画说明时，遵循全局 `~/.agents/skills/report-figures/SKILL.md`（及其 `references/svg-layout-and-animation.md`），用内联 SVG / `.svg` 实现；提供可访问性标签，动画兼容 `prefers-reduced-motion` 并完成视觉自查。
-- **非课件配图**（实验结果截图、手绘示意图等）：复制到 `media/images/<slug>/`，用 `<div class="photo"><img>` 引用，每张图有说明画面内容的 `.cap`。
+- **非课件配图**（实验结果截图、手绘示意图等）：复制到 assets 仓的 `media/images/<slug>/`，用 `<div class="photo"><img>` 引用，每张图有说明画面内容的 `.cap`。
 - **配图优先级**：能用代码绘制的图（JSXGraph / Mermaid / `report-figures` 原生 SVG）与 `docpage`/高清裁剪图并列服务理解，不要用低清晰度整页截图替代矢量清晰图表。
 - 不使用 `<html>/<head>/<body>/<nav>/<footer>/<script>`。
 - 执行单页 `node lib/lint-html.js src/pages/<slug>.html`（检查错误与元素统计）和 `node build.js`，并修正错误。

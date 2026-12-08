@@ -35,7 +35,7 @@ deepxiv paper <arxiv-id> --raw > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 脚本输出：
 - `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md`：paper 正文 Markdown
 - `/tmp/doc-intake-arxiv/<slug>/figures/`：原始图片
-- `/tmp/doc-intake-arxiv/<slug>/images/`：候选 WebP 图片（按需筛选后再复制进 `media/images/<slug>/`）
+- `/tmp/doc-intake-arxiv/<slug>/images/`：候选 WebP 图片（按需筛选后再复制进 assets 仓的 `media/images/<slug>/`）
 - `/tmp/doc-intake-arxiv/<slug>/extraction-log.md`：提取日志
 
 ### Step 2：阅读论文正文
@@ -86,14 +86,14 @@ deepxiv paper <arxiv-id> --raw > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 
 ### Step 5：按需复制图片并归档文本（可选）
 
-仅挑选草稿正文实际要引用的 1–2 张候选 WebP，从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制进 `media/images/<slug>/`（未使用的候选图留在 `/tmp/` 即可）：
+仅挑选草稿正文实际要引用的 1–2 张候选 WebP，从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制进 assets 仓的 `media/images/<slug>/`（本地 clone `~/code/assets`；未使用的候选图留在 `/tmp/` 即可）：
 
 ```bash
-mkdir -p media/images/<slug>
-cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp media/images/<slug>/
+mkdir -p ~/code/assets/media/images/<slug>
+cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp ~/code/assets/media/images/<slug>/
 ```
 
-草稿正文用相对路径 `![描述](../media/images/<slug>/<selected-fig>.webp)` 引用，并将 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md` 按需归档至 WeKnora `研究素材`。
+草稿正文用 CDN 绝对 URL `![描述](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<selected-fig>.webp)` 引用，并将 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md` 按需归档至 WeKnora `研究素材`。
 
 ---
 
@@ -113,7 +113,7 @@ cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp media/images/<slug>/
 
 ## 强制要求
 
-- 草稿写入 `drafts/`，配图放入 `media/images/<slug>/`，临时原文保存在 `/tmp/doc-intake-arxiv/<slug>/`，不写入 `src/pages/`
+- 草稿写入 `drafts/`，配图放入 assets 仓的 `media/images/<slug>/`，临时原文保存在 `/tmp/doc-intake-arxiv/<slug>/`，不写入 `src/pages/`
 - 草稿正文写自己的理解，不要复制粘贴原文大段落
 - 图片最多 2 张（选最能说明问题的）
 - 不需要完整覆盖所有细节，以后精读时再补

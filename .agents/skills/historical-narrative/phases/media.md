@@ -30,14 +30,14 @@ historical-narrative 的配图特殊性：
 1. 用 `web_search` 搜索历史图片关键词
 2. 用 `web_fetch` 抓 Wikimedia Commons / Wikipedia 等可信来源
 3. 验证图片 URL 存在
-4. 下载到：`~/gongshangzheng.github.io/media/images/<slug>/`
+4. 下载到：`~/code/assets/media/images/<slug>/`
 5. 用本地文件替换 HTML 占位符
 
 ### 图片 HTML
 
 ```html
 <div class="photo">
-  <img src="media/images/<slug>/<name>.jpg" alt="描述" loading="lazy">
+  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<name>.jpg" alt="描述" loading="lazy">
   <div class="cap">图片说明</div>
 </div>
 ```
@@ -122,8 +122,8 @@ audio_src: "media/audio/<slug>-bgm.mp3"
 
 - [ ] 搜图完成（真实图片优先，最多 2 张 AI 图）
 - [ ] AI 图片已标注 `<em>（AI 生成图像）</em>`
-- [ ] 图片已下载到 `media/images/<slug>/`
-- [ ] HTML 中已用本地路径 `media/images/<slug>/<name>` 替换所有图片
+- [ ] 图片已下载到 assets 仓的 `media/images/<slug>/`
+- [ ] HTML 中已用本地路径 assets 仓的 `media/images/<slug>/<name>` 替换所有图片
 - [ ] 音乐生成完成（如用户需要）
 - [ ] mp3 文件已验证（大小正常、可播放）
 - [ ] frontmatter 已添加 `audio_src`（如有音乐）
