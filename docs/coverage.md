@@ -9,7 +9,7 @@
 | media-images | 1 |
 | media-srcset | 13 |
 | parser | 28 |
-| perf-budget | 13 |
+| perf-budget | 19 |
 | post-graph-db | 7 |
 | preview | 1 |
 | properties | 7 |
@@ -20,4 +20,4 @@
 | toc | 35 |
 | transform-safety | 5 |
 
-**Total:** 308 tests across 17 modules.
+**Total:** 314 tests across 17 modules.
