@@ -312,7 +312,7 @@ date = 2025-01-01
 
 ## 部署
 
-- GitHub Actions → `gh-pages` 分支自动部署
+- GitHub Actions → Pages artifact 直接部署（**不再维护 `gh-pages` 分支**）
 - 线上地址：https://gongshangzheng.github.io/
 - `config.json` 里 `base_url: "/"` 对应根路径 GitHub Pages
 - 站点标题："Thus Spoke Zachary"，作者 "Xinyu ZHENG"
@@ -320,7 +320,7 @@ date = 2025-01-01
 ### 自动编译上传流程
 
 ```
-修改文件 → git push origin main → GitHub Actions 触发 → build → deploy to gh-pages
+修改文件 → git push origin main → GitHub Actions 触发 → build → 上传 Pages artifact → deploy-pages 发布
 ```
 
 **触发条件**：`.github/workflows/deploy.yml`
@@ -328,11 +328,27 @@ date = 2025-01-01
 - `workflow_dispatch` —— 支持手动触发
 
 **工作流步骤**：
-1. Checkout 代码
-2. Setup Node.js 20
-3. `npm install`
-4. `npm run build`（含测试门禁）
-5. 将 `public/` 推送到 `gh-pages` 分支
+1. Checkout 代码（`fetch-depth: 1`）
+2. Setup Node.js 20 + npm 缓存
+3. `npm ci --prefer-offline`
+4. 只有本次 push 改了图片时才安装依赖并校验新图边距
+5. `npm run build`
+6. `build-cdn-variants.js --check --remote --only-changed <base>`（无图改动时 0s 退出）
+7. `npm test`
+8. `upload-pages-artifact` 上传 `public/`
+9. `deploy-pages` 发布
+
+**重跑失败的部署（坑）**：`gh run rerun --failed` 会让整个 job 重新执行一次，**包括上传**，于是同一个 run 里出现两个同名 `github-pages` 工件，`deploy-pages@v4` 会以 `Multiple artifacts named "github-pages" were unexpectedly found` 拒绝。正确做法是先删干净工件再全量重跑：
+
+```bash
+RID=<run-id>
+for id in $(gh api repos/gongshangzheng/gongshangzheng.github.io/actions/runs/$RID/artifacts --jq '.artifacts[].id'); do
+  gh api -X DELETE repos/gongshangzheng/gongshangzheng.github.io/actions/artifacts/$id >/dev/null
+done
+gh run rerun $RID          # 全量重跑，不要用 --failed
+```
+
+正常一次的耗时约 42s（2026-12-08 实测：`13:56:37 → 13:57:19`）。
 
 **本地验证**（push 前建议执行）：
 ```bash
