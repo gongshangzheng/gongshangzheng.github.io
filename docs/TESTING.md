@@ -43,6 +43,7 @@ module.exports = { tests, name: 'mymodule' };
 | lint-html | 28 |
 | media-images | 1 |
 | media-srcset | 13 |
+| media-writeback | 2 |
 | parser | 28 |
 | perf-budget | 19 |
 | post-graph-db | 7 |
@@ -57,6 +58,6 @@ module.exports = { tests, name: 'mymodule' };
 
 ## Coverage
 
-**Total:** 314 tests across 17 modules.
+**Total:** 316 tests across 18 modules.
 
 See `docs/coverage.md` for per-module breakdown.
