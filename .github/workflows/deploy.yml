@@ -35,7 +35,8 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install dependencies
-        run: npm ci
+        # --prefer-offline：命中 setup-node 的 npm cache 时不再回源，装依赖从 ~40s 降到几秒
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       # 只在本次 push 实际改动了图片素材时才安装依赖并检查；其余 push 直接跳过
       - name: Check new figure margins (only when figures changed)
@@ -64,11 +65,12 @@ jobs:
       - name: Cache image derivatives
         uses: actions/cache@v4
         with:
+          # 只缓存尺寸/变体的计算结果。public/media 不再缓存：媒体已全部走 CDN，
+          # 缓存它会产出「站点上有文件、仓里没有」的假象，曾经掩盖过 664 处 PDF 嵌入失效。
           path: |
             .cache/image-dims.json
             .cache/image-variants.json
-            public/media
-          key: media-derivatives-${{ hashFiles('media/**/*.webp', 'media/**/*.png', 'media/**/*.jpg', 'media/**/*.svg') }}
+          key: media-derivatives-${{ hashFiles('data/media-dims.json', 'data/media-variants.json') }}
           restore-keys: |
             media-derivatives-
 
@@ -78,12 +80,20 @@ jobs:
         run: npm run build
 
       # 校验派生图真的发布到了 gongshangzheng/assets，且与 data/media-variants.json 一致。
-      # 这一步与 images 仓的发布绑定：派生图没发（或清单改了却没重发），它就会红——
+      # 这一步与 assets 仓的发布绑定：派生图没发（或清单改了却没重发），它就会红——
       # 这正是它存在的意义，别为了让 CI 变绿而删掉它。
+      # 只校验本次 push 改动过的图：全量是 975 次 HEAD（约 260s），改动通常只涉及个位数。
+      # 清单或尺寸清单本身改动时自动退回全量，因为「改了清单却没发图」正是要抓的漂移。
       # 放在 build 之后、Test 之前：清单是渲染期读取的，产物已在 build 里生成。
-      # 975 次 HEAD 在 concurrency 8 下约 260 秒，这是这条链上最慢的一步。
       - name: Check CDN derivatives match manifest
-        run: node scripts/build-cdn-variants.js --check --remote --concurrency 8
+        env:
+          BASE_SHA: ${{ github.event.before }}
+        run: |
+          if [ -z "$BASE_SHA" ] || [ "$BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo "无基线提交（首次 push / 手动触发）→ 全量校验"
+            exec node scripts/build-cdn-variants.js --check --remote --concurrency 8
+          fi
+          node scripts/build-cdn-variants.js --check --remote --concurrency 8 --only-changed "$BASE_SHA"
 
       - name: Test
         run: npm test

@@ -31,6 +31,7 @@
  */
 
 const fs = require('fs');
+const { execFileSync } = require('child_process');
 const path = require('path');
 
 const {
@@ -86,6 +87,8 @@ function usage() {
   --manifest <path> 生成后回写清单，仅配合 --apply；--check 时指定要校验的清单
   --check           比对清单与产物，漂移 exit 1
   --remote          --check 时改用 jsDelivr HEAD 校验，不读本地目录
+  --only-changed <ref>
+                    --check --remote 时只校验 <ref>..HEAD 改动过的图（清单本身改动则全量）
   --limit <n>       只处理前 n 条图片，便于试跑
   --concurrency <n> 并发编码上限，默认 ${DEFAULT_CONCURRENCY}
   --max-bytes <n>   单文件体积上限（字节），默认 ${MAX_REMOTE_BYTES}（jsDelivr 20MB）
@@ -94,6 +97,26 @@ function usage() {
                     源图宽度不足 n 的整条跳过：withoutEnlargement 下撑不满的档位
                     会产出比档位名更窄的文件，声明出去就是谎报宽度
 `);
+}
+
+/** `<ref>..HEAD` 里改动过的文件（posix 相对路径）。 */
+function changedMediaPaths(ref) {
+  const out = execFileSync('git', ['diff', '--name-only', `${ref}..HEAD`], { cwd: ROOT, encoding: 'utf8' });
+  return new Set(out.split('\n').map((l) => l.trim()).filter(Boolean));
+}
+
+/**
+ * 改动的若是派生档文件，要回到它的原图键上再判一次——
+ * 清单的键是原图，`x.webp.w1600.webp` 这种是产物名。
+ */
+function manifestKeyOfChange(key, changed) {
+  for (const suffix of VARIANT_WIDTHS) {
+    const derived = `${key}.w${suffix}.webp`;
+    const base = derived.replace(/\.(webp|png|jpe?g)$/i, '');
+    if (changed.has(derived)) return key;
+    if (changed.has(base)) return key;
+  }
+  return key;
 }
 
 /** `--key value` 与 `--key=value` 两种写法都收。 */
@@ -110,6 +133,7 @@ function parseArgs(argv) {
     maxBytes: MAX_REMOTE_BYTES,
     widths: VARIANT_WIDTHS,
     minSourceWidth: 0,
+    onlyChanged: null,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -155,6 +179,7 @@ function parseArgs(argv) {
       case '--out': opts.out = takeValue(); break;
       case '--manifest': opts.manifest = takeValue(); break;
       case '--limit': opts.limit = takeNumber(0); break;
+      case '--only-changed': opts.onlyChanged = takeValue(); break;
       case '--concurrency': opts.concurrency = Math.max(1, takeNumber(1)); break;
       case '--max-bytes': opts.maxBytes = takeNumber(1); break;
       case '--widths': opts.widths = takeWidths(); break;
@@ -506,8 +531,21 @@ async function runCheck(opts) {
     return 1;
   }
 
-  const entries = Object.entries(manifest);
+  let entries = Object.entries(manifest);
   if (opts.limit > 0) entries.splice(opts.limit);
+  if (opts.onlyChanged && opts.remote) {
+    // 清单自身变了就全量校验：改了清单却没发派生图，正是这一步要抓的漂移。
+    const changed = changedMediaPaths(opts.onlyChanged);
+    const skipped = entries.length;
+    entries = entries.filter(([key]) => changed.has(manifestKeyOfChange(key, changed)) || changed.has(key));
+    console.log(changed.has(toPosix(path.relative(ROOT, manifestPath)))
+      ? `ℹ 清单改动 → 全量校验 ${entries.length} 条`
+      : `ℹ 只校验本次改动涉及的 ${entries.length}/${skipped} 条（基线 ${opts.onlyChanged}）`);
+    if (entries.length === 0) {
+      console.log('✓ 本次没有改动任何带派生图的图片，跳过远端校验');
+      return 0;
+    }
+  }
   const scoped = Object.fromEntries(entries);
   const { expected, schemaErrors } = diffVariants(scoped, []);
 
