@@ -75,6 +75,7 @@ tests/
   run.js                  # 测试运行器（自动发现 tests/*.test.js）
   *.test.js               # generator / lint-html / parser / perf-budget / post-graph-db / replace / slides / taxonomy-alias-redirect / toc / build-fingerprint
   repo-invariants.test.js # 仓库级不变量：相对 media 引用为 0、旧仓名不回流、Mac 路径只减不增（债单在 data/known-*.txt）
+  properties.test.js      # 性质测试：frontmatter 与行尾无关、slug 唯一、清单形状（对应历史复发过的坏法）
 ```
 
 ---

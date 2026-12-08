@@ -47,6 +47,7 @@ module.exports = { tests, name: 'mymodule' };
 | perf-budget | 11 |
 | post-graph-db | 7 |
 | preview | 1 |
+| properties | 7 |
 | replace | 52 |
 | repo-invariants | 4 |
 | Slides | 1 |
@@ -56,6 +57,6 @@ module.exports = { tests, name: 'mymodule' };
 
 ## Coverage
 
-**Total:** 291 tests across 16 modules.
+**Total:** 298 tests across 17 modules.
 
 See `docs/coverage.md` for per-module breakdown.
