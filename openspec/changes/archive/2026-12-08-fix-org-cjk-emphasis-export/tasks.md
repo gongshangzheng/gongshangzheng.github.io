@@ -7,5 +7,4 @@
 
 - [x] 2.1 Update local Emacs Org emphasis configuration and 3DGrowthNet markup as needed
 - [x] 2.3 Restore intended bold emphasis in the 3DGrowthNet draft and retain italics only where intended
-- [ ] 2.3 Restore intended bold emphasis in the 3DGrowthNet draft and retain italics only where intended
 - [x] 2.2 Regenerate PDF and verify intended bold and italic commands, punctuation adjacency, and absence of literal delimiters
