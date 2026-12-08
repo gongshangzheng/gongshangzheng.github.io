@@ -7,7 +7,7 @@
 | generator | 88 |
 | lint-html | 28 |
 | media-images | 1 |
-| media-srcset | 9 |
+| media-srcset | 13 |
 | parser | 28 |
 | perf-budget | 13 |
 | post-graph-db | 7 |
@@ -20,4 +20,4 @@
 | toc | 35 |
 | transform-safety | 5 |
 
-**Total:** 304 tests across 17 modules.
+**Total:** 308 tests across 17 modules.
