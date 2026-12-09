@@ -1,11 +1,19 @@
 /* jsoncanvas-runtime — render [data-json-canvas] elements from .canvas JSON.
-   The renderer itself lives in lib/canvas/jsoncanvas.js; the build inlines it
-   into this bundle, so the page needs no framework and no extra fetch.
-   Registry entry "json-canvas" (config.json shortcode_deps) injects this file
-   only into pages that contain data-json-canvas=. */
+   The renderer core (lib/canvas/jsoncanvas.js) is spliced in below between the
+   CORE_START / CORE_END markers; regenerate with:
+   node -e "splice lib/canvas/jsoncanvas.js into this file"
+
+   Layer rule: the build-time static pre-render (div.json-canvas-static inside
+   the container) is THE visible layer. This runtime never replaces a container
+   that already has one — it only adds interaction (pan/zoom, click file nodes
+   to open them). Containers without a static layer (added at runtime, or
+   pre-render failed) are rendered live from the fetched .canvas; fetch/parse
+   failure shows a download link. Registry entry "json-canvas" injects this
+   file only into pages that contain data-json-canvas=. */
 (() => {
   'use strict';
 
+  /*CORE_START*/
 
   
   const NODE_FILL = { '1': '#f0ece6', '2': '#e8ddd0', '3': '#e0c9a6', '4': '#cfe3d0', '5': '#d8dde8', '6': '#e6d5e0' };
@@ -50,15 +58,101 @@
   }
   
   function textNodeInner(node, marked) {
-    const pad = 12;
-    const w = node.width - pad * 2;
-    const h = node.height - pad * 2;
-    const html = marked
-      ? marked.parse(String(node.text || ''), { breaks: true, gfm: true })
-      : '<div style="white-space:pre-wrap">' + escapeXml(node.text || '') + '</div>';
-    return `<foreignObject x="${node.x + pad}" y="${node.y + pad}" width="${w}" height="${h}">
-      <div xmlns="http://www.w3.org/1999/xhtml" style="font-family:system-ui,sans-serif;font-size:13px;line-height:1.5;color:${TEXT_COLOR};overflow:hidden;max-height:100%">${html}</div>
-    </foreignObject>`;
+    const pad = 8;
+    const blockW = Math.max(1, node.width - pad * 2);
+    const blockH = Math.max(1, node.height - pad * 2);
+    const raw = String(node.text || '');
+    // Marked output (headings, paragraph margins, MathJax subscripts) runs much
+    // taller than the plain estimate, so reserve 35% of the height for it and
+    // budget a taller line height; the -webkit-line-clamp below is the second
+    // guard so the browser ellipsizes instead of clipping mid-glyph.
+    const layout = layoutText(raw, blockW, marked ? Math.floor(blockH * 0.65) : blockH, marked ? 1.8 : 1.5);
+    let html;
+    let extraStyle = '';
+    if (marked) {
+      // Truncate the Markdown source by the same proportion the plain-text
+      // layout allows, so the rendered HTML fits the box, then add an ellipsis.
+      let src = raw;
+      if (layout.truncated) {
+        const stripped = raw.replace(/[#*`>\[\]()_]/g, '');
+        const totalLines = Math.max(1, layout.totalLines);
+        const keepRatio = Math.max(0, (layout.lines.length - 1) / totalLines);
+        let cut = Math.floor(stripped.length * keepRatio);
+        const nl = raw.slice(0, cut).lastIndexOf('\n');
+        src = (nl > 0 ? raw.slice(0, nl) : raw.slice(0, cut)) + '\n\n…';
+      }
+      html = marked.parse(src, { breaks: true, gfm: true });
+      const maxLines = Math.max(1, Math.floor(blockH / (layout.fontSize * 1.5)) - 1);
+      extraStyle = `-webkit-line-clamp:${maxLines};display:-webkit-box;-webkit-box-orient:vertical;overflow:hidden;max-height:none`;
+    } else {
+      html = layout.lines.map(l => escapeXml(l)).join('<br>');
+    }
+    const resetCls = 'jcan-' + Math.abs([...raw].reduce((a, c) => (a * 31 + c.codePointAt(0)) | 0, 7)).toString(36);
+    const reset = marked
+      ? `<style>.${resetCls} h1,.${resetCls} h2,.${resetCls} h3{margin:0 0 .3em;line-height:1.25;font-size:1.15em;color:${TEXT_COLOR} !important}.${resetCls} p,.${resetCls} li,.${resetCls} ul,.${resetCls} ol{margin:0 0 .35em;color:${TEXT_COLOR} !important}.${resetCls} ul,.${resetCls} ol{padding-left:1.2em}.${resetCls} li{margin:0}</style>`
+      : '';
+    const inner = `${reset}<div class="${resetCls}" xmlns="http://www.w3.org/1999/xhtml" style="font-family:system-ui,sans-serif;font-size:${layout.fontSize}px;line-height:1.5;color:${TEXT_COLOR};overflow:hidden;max-height:100%;${extraStyle}">${html}</div>`;
+    return `<g><title>${escapeXml(raw)}</title><foreignObject x="${node.x + pad}" y="${node.y + pad}" width="${blockW}" height="${blockH}">${inner}</foreignObject></g>`;
+  }
+  
+  const WIDE_CHAR = /[\u1100-\u11FF\u2E80-\uA4CF\uAC00-\uD7A3\uF900-\uFAFF\uFE30-\uFE4F\uFF00-\uFF60\uFFE0-\uFFE6\u3000-\u303F]/;
+  function charWidth(ch, fontSize) {
+    return WIDE_CHAR.test(ch) ? fontSize : fontSize * 0.55;
+  }
+  function measure(str, fontSize) {
+    let w = 0;
+    for (const ch of str) w += charWidth(ch, fontSize);
+    return w;
+  }
+  /** Word-wrap (CJK per char), returning lines that fit maxWidth at fontSize. */
+  function wrapLines(text, maxWidth, fontSize) {
+    const lines = [];
+    for (const para of text.split('\n')) {
+      const tokens = para.match(/[\u3040-\u9fff\u3400-\u4dbf\uf900-\ufaff]|[^^\s]+|\s+/gu) || [];
+      let line = '';
+      let w = 0;
+      const flush = () => { lines.push(line.replace(/\s+$/, '')); line = ''; w = 0; };
+      for (const tok of tokens) {
+        if (/^\s+$/.test(tok)) {
+          if (w > 0) { line += ' '; w += fontSize * 0.55; }
+          continue;
+        }
+        const tw = measure(tok, fontSize);
+        if (w > 0 && w + tw > maxWidth) flush();
+        if (tw > maxWidth) {
+          for (const ch of tok) {
+            const cw = charWidth(ch, fontSize);
+            if (w > 0 && w + cw > maxWidth) flush();
+            line += ch; w += cw;
+          }
+        } else { line += tok; w += tw; }
+      }
+      flush();
+    }
+    return lines;
+  }
+  /** Pick font size (13 → 11) so wrapped text fits; truncate with … if still too tall. */
+  function layoutText(text, blockW, blockH, lineHeightRatio) {
+    const plain = text.replace(/[#*`>\[\]()_]/g, '');
+    let fontSize = 13;
+    let lines = wrapLines(plain, blockW, fontSize);
+    const lh = lineHeightRatio || 1.5;
+    const maxLinesAt = (fs) => Math.max(1, Math.floor(blockH / (fs * lh)));
+    if (lines.length > maxLinesAt(fontSize)) {
+      fontSize = Math.max(11, Math.min(fontSize, Math.floor(fontSize * maxLinesAt(fontSize) / lines.length)));
+      lines = wrapLines(plain, blockW, fontSize);
+    }
+    const maxLines = maxLinesAt(fontSize);
+    const totalLines = lines.length;
+    let truncated = false;
+    if (lines.length > maxLines) {
+      truncated = true;
+      lines = lines.slice(0, maxLines);
+      let last = lines[maxLines - 1];
+      while (last && measure(last + '…', fontSize) > blockW) last = last.slice(0, -1).replace(/\s+$/, '');
+      lines[maxLines - 1] = last + '…';
+    }
+    return { fontSize, lines, truncated, totalLines };
   }
   
   function fileNodeInner(node) {
@@ -168,9 +262,9 @@
   }
   
   
-  window.__renderJsonCanvas = renderCanvas;
+  /*CORE_END*/
 
-  function resolveUrl(ref, baseUri) {
+  function resolveUrl(ref) {
     const [path, hash] = String(ref).split('#');
     const abs = path.startsWith('media/') || path.startsWith('reports/') || path.startsWith('assets/')
       ? new URL(path, document.baseURI).href
@@ -179,7 +273,6 @@
   }
 
   function renderFailure(el, url) {
-    el.replaceChildren(document.createTextNode(''));
     const p = document.createElement('p');
     const a = document.createElement('a');
     a.href = resolveUrl(url);
@@ -189,15 +282,62 @@
     el.replaceChildren(p);
   }
 
+  /** Interaction overlay for a pre-rendered canvas: pan/zoom + open files. Never touches content. */
+  function enhanceStatic(el) {
+    const svg = el.querySelector('.json-canvas-static svg');
+    if (!svg) return;
+    for (const img of svg.querySelectorAll('image')) {
+      const href = img.getAttribute('href');
+      if (!href) continue;
+      img.style.cursor = 'pointer';
+      img.addEventListener('click', () => window.open(href, '_blank'));
+    }
+    const vb = svg.viewBox.baseVal;
+    const full = { x: vb.x, y: vb.y, width: vb.width, height: vb.height };
+    const apply = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.width} ${vb.height}`);
+    let drag = null;
+    svg.style.touchAction = 'none';
+    svg.addEventListener('pointerdown', e => {
+      drag = { x: e.clientX, y: e.clientY, vb: { ...vb } };
+      try { svg.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    svg.addEventListener('pointermove', e => {
+      if (!drag) return;
+      const rect = svg.getBoundingClientRect();
+      const scale = rect.width > 0 ? drag.vb.width / rect.width : 1;
+      vb.x = drag.vb.x - (e.clientX - drag.x) * scale;
+      vb.y = drag.vb.y - (e.clientY - drag.y) * scale;
+      apply();
+    });
+    svg.addEventListener('pointerup', () => { drag = null; });
+    svg.addEventListener('wheel', e => {
+      e.preventDefault();
+      const f = e.deltaY < 0 ? 0.9 : 1.1;
+      const nw = Math.max(50, vb.width * f);
+      const nh = vb.height * f;
+      vb.x += (vb.width - nw) / 2;
+      vb.y += (vb.height - nh) / 2;
+      vb.width = nw;
+      vb.height = nh;
+      apply();
+    }, { passive: false });
+    svg.addEventListener('dblclick', () => { Object.assign(vb, full); apply(); });
+  }
+
   for (const el of document.querySelectorAll('[data-json-canvas]')) {
+    // Build-time static pre-render is the visible layer: never replace it,
+    // only enhance. Live render is for containers without one.
+    if (el.querySelector('.json-canvas-static')) {
+      enhanceStatic(el);
+      continue;
+    }
     const url = el.dataset.jsonCanvas;
     fetch(resolveUrl(url))
       .then(r => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
       .then(canvas => {
-        // Live render replaces the container (including its <noscript> static
-        // pre-render, which is inert when JS runs).
-        el.innerHTML = window.__renderJsonCanvas(canvas, undefined);
+        el.innerHTML = '<div class="json-canvas-static">' + window.__renderJsonCanvas(canvas, undefined) + '</div>';
         el.classList.add('json-canvas-rendered');
+        enhanceStatic(el);
       })
       .catch(() => renderFailure(el, url));
   }

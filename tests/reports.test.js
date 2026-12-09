@@ -239,10 +239,12 @@ const tests = {
       assert.equal(stats.canvases, 1, JSON.stringify(stats));
       const page = fs.readFileSync(path.join(publicDir, 'reports', 'canvas-report', 'index.html'), 'utf8');
       assert(page.includes('jsoncanvas-runtime.js'), 'json-canvas runtime injected from the shared registry');
-      const inside = page.match(/<div[^>]*data-json-canvas=\"reports\/canvas-report\/assets\/board\.canvas\"[^>]*>(<noscript>[\s\S]*?<\/noscript>)/);
-      assert(inside, 'noscript static pre-render must be INSIDE the container');
-      assert(inside[1].includes('json-canvas-static'), 'static SVG in noscript');
-      assert(inside[1].includes('分组：流程'), 'readable outline in noscript');
+            const cStart = page.indexOf('data-json-canvas="reports/canvas-report/assets/board.canvas"');
+      const seg = page.slice(cStart, cStart + 6000);
+      const staticAt = seg.indexOf('json-canvas-static');
+      const noscriptAt = seg.indexOf('<noscript>');
+      assert(staticAt >= 0 && noscriptAt >= 0 && staticAt < noscriptAt, 'static layer is OUTSIDE noscript (visible with JS too)');
+      assert(seg.includes('分组：流程'), 'readable outline in noscript');
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   },
 
@@ -265,6 +267,80 @@ const tests = {
       edges: [],
     });
     assert(outline.includes('hello world'), 'outline carries node text');
+  },
+
+  // Layer rule: the static pre-render is the visible layer. The runtime must
+  // never replace a container that already has one — only enhance it. Live
+  // render is reserved for containers without a static layer.
+  'reports: runtime never replaces a pre-rendered container (vm behavioral test)'() {
+    const vm = require('vm');
+    const srcText = fs.readFileSync(path.join(__dirname, '..', 'assets/js/jsoncanvas-runtime.js'), 'utf8');
+
+    function fakeSvg() {
+      return {
+        viewBox: { baseVal: { x: 0, y: 0, width: 600, height: 300 } },
+        style: {},
+        querySelectorAll: () => [],
+        addEventListener: () => {},
+        setAttribute: () => {},
+        getBoundingClientRect: () => ({ width: 600, height: 300 }),
+      };
+    }
+    function fakeEl(hasStatic) {
+      const svg = fakeSvg();
+      return {
+        dataset: { jsonCanvas: 'reports/x/board.canvas' },
+        classList: { added: [], add(c) { this.added.push(c); } },
+        htmlWrites: 0,
+        innerHTMLValue: hasStatic ? '<div class="json-canvas-static"><svg>STATIC</svg></div>' : '',
+        get innerHTML() { return this.innerHTMLValue; },
+        set innerHTML(v) { this.htmlWrites++; this.innerHTMLValue = v; },
+        querySelector(sel) {
+          if (sel === '.json-canvas-static') return hasStatic ? { tagName: 'DIV' } : null;
+          if (sel === '.json-canvas-static svg') return hasStatic ? svg : null;
+          return null;
+        },
+        replaceChildren(...kids) { this.htmlWrites++; this.kids = kids; },
+      };
+    }
+    const staticEl = fakeEl(true);
+    const plainEl = fakeEl(false);
+    const fetched = [];
+    const sandbox = {
+      console,
+      window: { open: () => {} },
+      document: {
+        baseURI: 'http://localhost/',
+        querySelectorAll: (sel) => (sel === '[data-json-canvas]' ? [staticEl, plainEl] : []),
+        createElement: () => ({ append: () => {}, style: {}, setAttribute: () => {} }),
+        createTextNode: (t) => ({ text: t }),
+      },
+      fetch: (url) => { fetched.push(url); return Promise.resolve({ ok: true, json: async () => ({ nodes: [], edges: [] }) }); },
+      URL,
+    };
+    sandbox.window.document = sandbox.document;
+    const run = vm.runInNewContext(srcText, sandbox, { timeout: 5000 });
+    return Promise.resolve(run).then(() => new Promise(r => setImmediate(r))).then(() => {
+      assert.equal(staticEl.htmlWrites, 0, 'pre-rendered container innerHTML must be untouched');
+      assert(staticEl.innerHTML.includes('STATIC'), 'static svg preserved verbatim');
+      assert.equal(fetched.length, 1, 'fetch happens only for the unprerendered container');
+      assert(plainEl.htmlWrites >= 1 && plainEl.innerHTML.includes('json-canvas-static'), 'unprerendered container gets the live render');
+    });
+  },
+
+  'json-canvas renderer: text wraps by width, truncates with ellipsis, keeps full text in <title>'() {
+    const { renderCanvas } = require('../lib/canvas/jsoncanvas');
+    const longText = '很长的说明文字。'.repeat(20);
+    const svg = renderCanvas({
+      nodes: [{ id: 't1', type: 'text', x: 0, y: 0, width: 140, height: 80, text: longText }],
+      edges: [],
+    }, {});
+    assert(svg.includes('<title>' + '很长的说明文字。'.repeat(20) + '</title>'), 'full text in <title>');
+    assert(svg.includes('…'), 'ellipsis when truncated');
+    assert(svg.includes('font-size:11px'), 'font shrank to the 11px floor');
+    assert(svg.includes('x="8"'), '8px padding inside the border');
+    const foLines = (svg.match(/<br>/g) || []).length + 1;
+    assert(foLines <= 5, 'line count bound by height: ' + foLines);
   },
 
   // SVG baseline: the image pipeline must neither convert SVGs to WebP nor

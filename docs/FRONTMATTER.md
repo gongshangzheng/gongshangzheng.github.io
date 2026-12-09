@@ -70,16 +70,3 @@ Tags and categories are stored as raw strings and parsed at render time via `par
 // TOML: tags = [AI, History]       → parseListField → ['AI', 'History']
 // Raw:  tags: AI, History, Tech    → parseListField → ['AI', 'History', 'Tech']
 ```
-
-## Reports
-
-Reports live in `src/reports/<slug>/index.html` and build to `public/reports/<slug>/index.html`.
-They run the same article pipeline (frontmatter → hero → body → TOC → template →
-optional-mechanism injection) but are **never listed anywhere**: no home page, no posts list,
-no RSS, no taxonomy pages, no search index, no post graph. They are reachable only by direct
-link (`/reports/<slug>/`). See `docs/REPORTS.md`.
-
-Report frontmatter supports the article fields: `title`, `description`, `date`,
-`toc`, `mathjax`, `css_modules`, `hero_title`, `hero_sub`, `hero_tagline`, `page_style`.
-Do not use `tags` / `aliases` on reports — they have no taxonomy membership and would
-not generate any entry anyway.

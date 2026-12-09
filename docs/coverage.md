@@ -14,10 +14,10 @@
 | properties | 7 |
 | replace | 52 |
 | repo-invariants | 3 |
-| reports | 9 |
+| reports | 11 |
 | Slides | 1 |
 | taxonomy-alias-redirect | 2 |
 | toc | 35 |
 | transform-safety | 5 |
 
-**Total:** 310 tests across 17 modules.
+**Total:** 312 tests across 17 modules.
