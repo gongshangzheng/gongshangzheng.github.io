@@ -9,12 +9,12 @@
 
 - **唯一允许格式**：位图统一使用 `.webp`（存入 assets 仓的 `media/images/<slug>/`），矢量图使用 `.svg`（作为 `<img>` 引用或直接内联 `<svg>`）。禁止保留 `.png` / `.jpg` / `.pdf` 作为网页 `<img>` 源（`build.js` 会在构建时自动转换遗漏的 PNG/JPG，但写稿时应先转换并核验）。
 - **容器标记**：图片必须包裹在 `<div class="photo">` + `<div class="cap">` 中，禁止使用 `<figure>` / `<figcaption>`。
-- **路径写法**：自有图片资产托管在 `gongshangzheng/assets` 仓库，正文用自有 CDN 绝对 URL 引用：`https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<filename>.webp`（`@main` 可换成 tag 或 commit 锁定版本）。本仓没有 `media/`，相对形式 `media/images/...` 已不可用，`src` 一律写完整 CDN 绝对 URL。**禁止第三方外链 hotlink**（论文站点、图床、官方项目页直链），外部图片先下载进 `gongshangzheng/assets`，再用上述自有 CDN URL 引用。
+- **路径写法**：图片就在本仓 `media/`，正文用站内相对路径引用：`src="media/images/<slug>/<filename>.webp"`（2026-12-09 起媒体回到本仓，_不要_写 CDN 绝对 URL）。**禁止第三方外链 hotlink**（论文站点、图床、官方项目页直链），外部图片先下载进 `media/images/<slug>/`，再按上面的相对路径引用。
 - **图注规范**：`.cap` 只写图中内容、读图要点或示意图说明，不写来源 URL、论文图号或格式转换过程；引用归属统一放进文章底部 `.sources`。
 
 ```html
 <div class="photo">
-  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/architecture.webp" alt="系统总体数据流示意" loading="lazy">
+  <img src="media/images/<slug>/architecture.webp" alt="系统总体数据流示意" loading="lazy">
   <div class="cap">图 1：编码器到解码器的特征传递路径，上方支路传递全局语义，下方支路保留局部高频细节。</div>
 </div>
 ```
@@ -35,7 +35,7 @@
 ## 2. 放置位置与上传前核验
 
 - **紧跟相关段落**：图片插入所讲解段落之后，不要集中堆叠在文章末尾。
-- **文件核对**：插入前运行 `ls /Volumes/LEGION_PSSD/assets/media/images/<slug>/` 确认真实文件名与扩展名，禁止凭记忆猜测文件名；单页写完后运行 `node lib/lint-html.js src/pages/<slug>.html` 检查格式并查看图片/SVG 统计。
+- **文件核对**：插入前运行 `ls media/images/<slug>/` 确认真实文件名与扩展名，禁止凭记忆猜测文件名；单页写完后运行 `node lib/lint-html.js src/pages/<slug>.html` 检查格式并查看图片/SVG 统计。
 - **图片理解与核对**：引用图片说明方法或实验趋势时，需用内置视觉读取能力查看实际图像，确认坐标轴、图例与正文描述一致。
 
 ---
@@ -47,11 +47,11 @@
 ```html
 <div style="display:flex;gap:1rem;flex-wrap:wrap;">
   <div class="photo" style="flex:1;min-width:260px;">
-    <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/baseline.webp" alt="基线重建结果" loading="lazy">
+    <img src="media/images/<slug>/baseline.webp" alt="基线重建结果" loading="lazy">
     <div class="cap">图 3：基线方案在高频纹理区域的重建模糊。</div>
   </div>
   <div class="photo" style="flex:1;min-width:260px;">
-    <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/ours.webp" alt="改进方案重建结果" loading="lazy">
+    <img src="media/images/<slug>/ours.webp" alt="改进方案重建结果" loading="lazy">
     <div class="cap">图 4：加入高频残差支路后的边缘清晰度恢复。</div>
   </div>
 </div>

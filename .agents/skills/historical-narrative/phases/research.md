@@ -27,14 +27,14 @@
    ```bash
    ~/.venv/bin/python3 \
      ~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py "主题 历史照片" \
-     --size Large --type photo --download /Volumes/LEGION_PSSD/assets/media/images/<slug>/
+     --size Large --type photo --download media/images/<slug>/
    ```
 2. **搜索 Wikimedia Commons、Wikipedia、档案馆**等可用的历史照片；历史地图、战役形势图、时期演变图可用原生 SVG（按 `~/.agents/skills/report-figures/SKILL.md` 制作并视觉自查）
 3. 对带标注/说明的图片直接使用
 4. 对无标注的图片结合多模态读图能力理解内容后决定是否采用
 5. **必要时 AI 生成补充图**：当真实历史图片不足且仅作历史场景示意时，按 `blog-rules/references/image-priority.md` 规范处理
 6. 将可用的图片 URL 和来源记录在素材中（发布时进入文末 `.sources`，不写进 `<div class="cap">`）
-7. 所有图片必须下载或转换到本地 `/Volumes/LEGION_PSSD/assets/media/images/<slug>/`（推荐 `.webp`），禁止引用远程 URL
+7. 所有图片必须下载或转换到本地 `media/images/<slug>/`（推荐 `.webp`），禁止引用远程 URL
 
 > 本阶段搜图可以减少后期配图阶段的工作量，也避免写作完成后再回头找图的脱节。
 > 真实历史图片与精确矢量示意图优先，AI 生成图最多 2 张（见主 SKILL.md "硬规则"）。

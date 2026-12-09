@@ -8,7 +8,7 @@
 - [ ] 素材完整性检查通过。
 - [ ] 配图顺序：真实图片 > 参考文章图片 > AI 生成（AI 最多 2 张）。
 - [ ] 如用户提供参考文章，该文章已列入参考来源列表。
-- [ ] 图片保存到 `/Volumes/LEGION_PSSD/assets/media/images/<slug>/`。
+- [ ] 图片保存到 `media/images/<slug>/`。
 - [ ] 音频保存到 `~/gongshangzheng.github.io/media/audio/`，如有。
 - [ ] HTML 中无 `<!-- IMAGE_PLACEHOLDER -->`。
 - [ ] frontmatter 有 `notify: true`（邮件通知，必填项，不可省略）

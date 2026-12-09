@@ -35,9 +35,9 @@ tags: [blog, syntax, html, components, reference]
 
 - 永远用 `<div class="photo">` + `<div class="cap">`，**禁止** `<figure>` / `<figcaption>`
 - 位图必须是 `.webp` 格式（**禁止** `.png` / `.jpg`），矢量图可用 `.svg` 或内联 `<svg>`（遵循全局 `~/.agents/skills/report-figures/SKILL.md`）
-- 图片资产托管在自有仓库 `gongshangzheng/assets`，页面用 jsDelivr 引用，URL 模板：`https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<filename>.webp`（`@main` 可换成 tag 或 commit 锁定版本）
+- 图片资产就在本仓 `media/`，页面用站内相对路径引用：`media/images/<slug>/<filename>.webp`
 - 同一资产的相对形式是 assets 仓的 `media/images/...`，**不带前导 `/`**；正文引用优先写上面的自有 CDN 绝对 URL
-- **禁止**第三方外链 hotlink（论文站点、图床、官方项目页直链）；外部图片必须下载进 `gongshangzheng/assets`，再用自有 CDN URL 引用
+- **禁止**第三方外链 hotlink（论文站点、图床、官方项目页直链）；外部图片必须下载进本仓 `media/images/<slug>/`，再用站内相对路径引用
 - `.cap` 只描述图片内容，不写来源 URL、论文图号或格式转换过程（出处统一进 `.sources`）
 
 ### Frontmatter

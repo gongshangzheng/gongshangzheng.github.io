@@ -441,7 +441,7 @@ slugifyKey 规则（来自 `citation.js`）：
 | 引用块 | `<div class="quote"><p>「...」</p><div class="who">出处</div></div>` | 课程/文献原话 |
 | 行内标签 | `<div class="tags"><span class="tag">标签</span></div>` | 人物身份、机构、技术栈、论文属性等短标签 |
 | 表格 | `<div class="table-wrap"><table>...</table></div>`；长文本总览表可用 `<div class="table-wrap wide"><table>...</table></div>` + 显式 `<br>`；参数表用 `<div class="table-wrap param-table"><table>...</table></div>` | 对比、参数列表；长文本总览表优先用 `wide + <br>` 做语义换行；参数名/路径/命令列不应压缩换行，应横向滚动 |
-| 图片 | `<div class="photo"><img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/xxx.webp" loading="lazy"><div class="cap">说明</div></div>`（矢量亦可用 `.svg` 或内联 `<svg>`） | 配图。位图统一 WebP，矢量按全局 `report-figures` 绘制；图注只写内容，出处放 `.sources` |
+| 图片 | `<div class="photo"><img src="media/images/<slug>/xxx.webp" loading="lazy"><div class="cap">说明</div></div>`（矢量亦可用 `.svg` 或内联 `<svg>`） | 配图。位图统一 WebP，矢量按全局 `report-figures` 绘制；图注只写内容，出处放 `.sources` |
 | 课件引用 | `{{< docref "pdf/课程名/xx.pdf" page=12 title="标题" >}}` | 轻量引用课件出处 |
 | 课件展示 | `{{< docpage "pdf/课程名/xx.pdf" page=12 title="标题" >}}` | 沉浸式展示课件整页 |
 | 多页课件 | `{{< docpages "pdf/课程名/xx.pdf" pages="2,4-6" title="标题" >}}` | 连续展示多页课件 |

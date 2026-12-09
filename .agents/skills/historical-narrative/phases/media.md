@@ -30,14 +30,14 @@ historical-narrative 的配图特殊性：
 1. 用 `web_search` 搜索历史图片关键词
 2. 用 `web_fetch` 抓 Wikimedia Commons / Wikipedia 等可信来源
 3. 验证图片 URL 存在
-4. 下载到：`/Volumes/LEGION_PSSD/assets/media/images/<slug>/`
+4. 下载到：`media/images/<slug>/`
 5. 用本地文件替换 HTML 占位符
 
 ### 图片 HTML
 
 ```html
 <div class="photo">
-  <img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<name>.jpg" alt="描述" loading="lazy">
+  <img src="media/images/<slug>/<name>.jpg" alt="描述" loading="lazy">
   <div class="cap">图片说明</div>
 </div>
 ```

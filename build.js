@@ -288,7 +288,12 @@ function convertMediaImagesToWebP() {
   const CONVERTIBLE = /\.(png|jpe?g|pdf|gif)$/i;
 
   // Collect all convertible files
-  const files = walkFiles(imagesDir, (fullPath) => CONVERTIBLE.test(fullPath));
+  // `originals/` 下存原图（PNG/JPG/PDF），它们是转换的来源而不是待发布的成品：
+  // 转换后删原文件会让原图只剩在别处一份，这里必须显式排除。
+  const files = walkFiles(
+    imagesDir,
+    (fullPath) => CONVERTIBLE.test(fullPath) && !/[\\/]originals[\\/]/.test(fullPath),
+  );
 
   for (const srcFile of files) {
     const ext = path.extname(srcFile).toLowerCase();

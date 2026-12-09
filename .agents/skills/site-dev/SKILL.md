@@ -61,7 +61,7 @@ src/
     _base.html            # <base href>, Tailwind CDN, Prism.js, 字体, CSS
     _header.html          # 导航栏 + 移动端 TOC drawer + 搜索框 + back-to-top 浮标
     _footer.html          # 页脚（不含重复 #back-to-top）
-  assets/media/           # 少量历史遗留媒体（不再新增；新建媒体进 gongshangzheng/assets 仓）
+  media/                  # 媒体（新建媒体放这里，页面用 media/... 相对路径引用）
   pages/                  # 博客源页面（*.html / *.md）
   slides/                 # 独立幻灯片源码
 assets/
@@ -102,7 +102,7 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 **build.js 流程**：
 1. `runTests()` — 全部回归测试门禁
 2. `rm public/` — 清理旧构建
-3. `convertMediaImagesToWebP()` — 把 `media/images/` 里的 PNG/JPG/PDF 用 `cwebp` 转成 WebP 并改文章引用；`media/` 目录不存在时整步空转（媒体已外置到 `gongshangzheng/assets` 仓）
+3. `convertMediaImagesToWebP()` — 把 `media/images/` 里的 PNG/JPG/PDF 用 `cwebp` 转成 WebP 并改文章引用，转换成功后删掉原文件；`originals/` 子目录被显式跳过，用来留原图。
 4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`，跳过 `css/hugo-theme.css`、`css/css-manifest.json` 与 `css/modules/`
 5. `copyDir(PATHS.media → public/media)` — 只复制页面实际引用的媒体（`scanReferencedMedia()` 加 `readMediaKeepList()` 的白名单）；`media/` 不存在时空转。旧版本按目录全量复制，7696 个文件里 5956 个没有任何页面指向
 6. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
@@ -333,7 +333,7 @@ date = 2025-01-01
 3. `npm ci --prefer-offline`
 4. 只有本次 push 改了图片时才安装依赖并校验新图边距
 5. `npm run build`
-6. `build-cdn-variants.js --check --remote --only-changed <base>`（无图改动时 0s 退出）
+6. （已取消）曾经在部署里校验图床派生图与清单一致的那一步，随 2026-12-09 撤销 CDN 迁移一起移除，派生图改由 build 生成。
 7. `npm test`
 8. `upload-pages-artifact` 上传 `public/`
 9. `deploy-pages` 发布

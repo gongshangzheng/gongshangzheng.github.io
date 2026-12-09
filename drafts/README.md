@@ -80,3 +80,7 @@ drafts/
 草稿只管 brainstorming。写正文时按 `type` 交接给上游 skill：paper-reading→read-article，original/survey→html-blog，translation→book-to-blog，course-note→course-notes。发布后回填草稿 `published_at`/`published_file`，`status: published`。
 
 详见 `.agents/skills/blog-drafts/SKILL.md`。
+
+## 图片引用（2026-12-09 起）
+
+草稿里旧的 `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/...` 地址已经失效：媒体回到本仓 `media/`，那个图床仓已撤销。需要图时从 `media/images/<slug>/` 取，草稿里写站内相对路径 `media/images/<slug>/<file>.webp`。仓库里目前仍有 36 处旧 CDN 地址留在个别草稿与 `drafts/assets/` 下的笔记里，只影响这些未发布的草稿，发布前需要按上面的规则改掉。

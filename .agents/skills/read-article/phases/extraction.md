@@ -44,7 +44,7 @@ mkdir -p "${WORK_DIR}"/{sources,figures,images}
 
 ## 1.3 配图来源优先级与转换
 
-候选 WebP 全部暂存在 `/tmp/doc-intake-arxiv/<slug>/images/`；**只有草稿或正文实际引用的图片，才复制到 assets 仓的 `media/images/<slug>/`（本地 clone `/Volumes/LEGION_PSSD/assets`）**。
+候选 WebP 全部暂存在 `/tmp/doc-intake-arxiv/<slug>/images/`；**只有草稿或正文实际引用的图片，才复制到本仓的 `media/images/<slug>/`**。
 
 1. **优先级 S（用户截图/笔记附图）**：复制原图到 `figures/` 后运行 `doc_intake.py convert-figures`。
 2. **优先级 A（arXiv source tarball 原图，默认首选）**：上述 `arxiv --assets-only` 自动解压 `source-tar/`、提取 PDF/PNG/EPS 原图并输出候选 WebP 到 `images/`。

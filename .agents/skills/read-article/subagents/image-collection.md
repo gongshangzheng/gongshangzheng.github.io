@@ -18,7 +18,7 @@ trigger: read-article 多图筛选时按需启用；可被 historical-narrative 
 | C | 官方仓库 / 项目页 | 浅克隆本地提取，严禁 hotlink 第三方 URL；入库后只引用自有 CDN |
 | D | PDF 高 DPI bbox 裁图 | `doc_intake.py mineru-layout` + `crop-figures --dpi 300` |
 | E | 公开搜图 / 矢量重绘 | 见 `blog-rules/references/image-priority.md` 与 `report-figures` |
-| 禁止 | AI 生图 / 144 DPI 整页预览 / 第三方外链 hotlink | 绝不采纳（清理 `*_artifacts`）；自有 CDN `cdn.jsdelivr.net/gh/gongshangzheng/assets@...` 属允许引用方式 |
+| 禁止 | AI 生图 / 144 DPI 整页预览 / 第三方外链 hotlink | 绝不采纳（清理 `*_artifacts`）；引用一律用本仓 `media/...` 相对路径（2026-12-09 起不再用 CDN 绝对 URL） |
 
 ## 执行步骤
 
@@ -34,7 +34,7 @@ trigger: read-article 多图筛选时按需启用；可被 historical-narrative 
      /tmp/doc-intake-arxiv/<slug>/figures/ -o /tmp/doc-intake-arxiv/<slug>/images/
    ```
 2. **质量与视觉核查**：检查每个候选 `.webp` 文件大小 **> 1 KB**、关键图宽度建议 **≥ 1200 px**，并用 `read` 工具逐张视觉检查关键图确认非空白、无裁切截断、文字可读。
-3. **两步入库（不批量复制未使用图）**：列出每张图的用途与目标章节，仅将主稿/草稿确定引用的图片复制到 `/Volumes/LEGION_PSSD/assets/media/images/<slug>/`（如本轮只出清单，不写入该仓）。
+3. **两步入库（不批量复制未使用图）**：列出每张图的用途与目标章节，仅将主稿/草稿确定引用的图片复制到 `media/images/<slug>/`（如本轮只出清单，不写入该仓）。
 
 ## 输出（写 `/tmp/doc-intake-arxiv/<slug>/image-collection.md`）
 

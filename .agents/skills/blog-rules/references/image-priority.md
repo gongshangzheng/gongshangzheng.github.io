@@ -56,7 +56,7 @@
 # 搜索并下载到本地，之后使用 cwebp / doc-intake 转为 WebP
 ~/.venv/bin/python ~/gongshangzheng.github.io/.agents/skills/blog-rules/scripts/image_search.py "拿破仑 油画" \
   --size Wallpaper --type photo --max_results 5 \
-  --download /Volumes/LEGION_PSSD/assets/media/images/<slug>/
+  --download media/images/<slug>/
 ```
 
 常用参数：`--region`（`zh-cn` / `us-en`）、`--size`（`Small` / `Medium` / `Large` / `Wallpaper`）、`--type`（`photo` / `clipart` / `gif` / `transparent` / `line`）、`--layout`（`Square` / `Tall` / `Wide`）、`--license`（`any` / `Public` / `Share` / `Modify`）、`--download <dir>`、`--output <json>`。

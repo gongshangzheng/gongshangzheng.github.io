@@ -23,7 +23,7 @@
 
 ```text
 ~/gongshangzheng.github.io/src/pages/<slug>.html
-/Volumes/LEGION_PSSD/assets/media/images/<slug>/
+media/images/<slug>/
 ```
 
 ### 多页面模式（blog-multi）
@@ -33,7 +33,7 @@
 ~/gongshangzheng.github.io/src/pages/<slug>-ch01.html          ← 章节 1
 ~/gongshangzheng.github.io/src/pages/<slug>-ch02.html          ← 章节 2
 ...
-/Volumes/LEGION_PSSD/assets/media/images/<slug>/     ← 共享图片
+media/images/<slug>/     ← 共享图片
 ```
 
 ## 8.3 写作模型模板
@@ -116,8 +116,8 @@ SLUG="<slug>"
   "/tmp/doc-intake-repo/${SLUG}/figures" -o "/tmp/doc-intake-repo/${SLUG}/images"
 
 # 仅复制文章实际引用的图片到站点 media/images/${SLUG}/
-mkdir -p /Volumes/LEGION_PSSD/assets/media/images/${SLUG}/
-cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" /Volumes/LEGION_PSSD/assets/media/images/${SLUG}/
+mkdir -p media/images/${SLUG}/
+cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" media/images/${SLUG}/
 ```
 
 ### 禁止事项
@@ -135,7 +135,7 @@ cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" /Volumes/LEGION_PSS
 | 只写 frontmatter + 正文 | 不写 `<html>`, `<head>`, `<body>`, `<script>` |
 | `.ch fade-in` | 大章节容器 |
 | `<h3 class="section-title">` | 二级章节标题；禁止用裸 `<h3>` 或 Markdown `###` |
-| `.photo` | 插图；内部必须包含 `<img src="https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<file>" ...>` 和 `.cap` |
+| `.photo` | 插图；内部必须包含 `<img src="media/images/<slug>/<file>" ...>` 和 `.cap` |
 | `.table-wrap` | 包裹所有表格 |
 | `.sources` | 参考来源 |
 | 代码块 | `<pre><code class="language-xxx">...</code></pre>` |
