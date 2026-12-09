@@ -38,7 +38,6 @@
 - Reference an asset by the jsDelivr URL template `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/<repo-path>` (for example `...@main/media/images/about/hero.webp`). Relative `media/...` paths no longer resolve: this repo has no `media/` directory.
 - Adding a new figure: commit it to `~/code/assets` under `media/images/<topic>/`, push, then reference the CDN URL. Regenerate the derivative tiers with `node scripts/build-cdn-variants.js`, which writes `data/media-variants.json`; that manifest is what makes `srcset` candidates resolvable and is part of the build fingerprint.
 - `data/media-dims.json` holds intrinsic pixel sizes. `lib/media-images.js` turns those plus the variant manifest into `srcset`/`sizes`; a missing entry means the `<img>` gets no `width`/`height` and the perf gate fails, so add the dimensions when you add the image.
-- **A commit hook refuses media writes.** `githooks/pre-commit` runs `scripts/check-media-writeback.js` against the staged set and rejects any image, video or PDF under `media/`, `drafts/assets/`, `src/assets/media/` or `drafts/_assets/`. Enable it once per clone with `git config core.hooksPath githooks`; the nightly auto-commit runs from an external scheduler, so that machine needs the same setting, otherwise the guard only covers human commits.
 
 ## Writing requirements
 

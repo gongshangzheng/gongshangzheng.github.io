@@ -310,19 +310,6 @@ date = 2025-01-01
 
 ---
 
-## 提交守卫
-
-`githooks/pre-commit` 调 `scripts/check-media-writeback.js`：暂存区出现 `media/`、`drafts/assets/`、`src/assets/media/`、`drafts/_assets/` 下的图片、视频或 PDF 时拒绝提交，并提示改用 `~/code/assets` + jsDelivr 地址。纯文本提交不受影响；缺 `node` 时也会拒绝，避免守卫静默失效。
-
-```bash
-git config core.hooksPath githooks   # 每个 clone 装一次
-```
-
-实测（2026-12-08，临时仓库）：暂存 `note.md` 提交成功；暂存 `src/assets/media/images/x.webp` 被拒绝，stderr 打印
-`Staged media files are not allowed: src/assets/media/images/x.webp`。
-
-夜间自动提交来自仓外调度器，**那台机器也要设置 `core.hooksPath`**，否则守卫只覆盖人工提交。
-
 ## 部署
 
 - GitHub Actions → Pages artifact 直接部署（**不再维护 `gh-pages` 分支**）
