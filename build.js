@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { buildSlides } = require('./lib/slides');
+const { buildReports } = require('./lib/reports');
 const { CONFIG, RECENT_COUNT, PATHS } = require('./lib/config');
 const { parseFrontmatter, parseListField } = require('./lib/parser');
   const { copyDir, walkDir, walkFiles, writePublic, writtenPaths } = require('./lib/utils');
@@ -530,6 +531,13 @@ async function build() {
   });
 
   buildSlides(PATHS, buildContext);
+  // Link-only report pages under src/reports/<slug>/index.html — never listed,
+  // reachable only by direct link (see docs/REPORTS.md).
+  const reportStats = buildReports(PATHS, allPosts, buildContext, {
+    taxonomy,
+    categoryTreeSrc: categoryTree.src,
+    imageDims: imagePipeline.dims,
+  });
 
   const allPostsHash = postsFingerprint(allPosts);
   const derivedBaseHash = sha1([allPostsHash, globals.combined].join('|'));
@@ -631,6 +639,7 @@ async function build() {
   logSummary('posts', { total: allPosts.length });
   logSummary('category tree', `${categoryTree.count} top-level, ${(categoryTree.bytes / 1024).toFixed(0)}KB, v=${categoryTree.version}`);
   logSummary('articles', { built: articleStats.built, reused: articleStats.reused, total: articleStats.total });
+  logSummary('reports', reportStats);
   logSummary('posts listing', postsPageStats);
   logSummary('taxonomy', { built: taxonomyStats.built, reused: taxonomyStats.reused, total: taxonomyStats.total });
   logSummary('search index', searchStats);

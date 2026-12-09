@@ -52,11 +52,14 @@ lib/
   plot-assets.js          # buildPlotAssets, injectPlotAssets — functionplot/jsxgraph 资产注入
   shortcodes/plots.js     # functionplot / jsxgraph shortcode 处理
   slides.js               # 独立横向幻灯片构建
+  reports.js              # link-only 报告页构建（src/reports/<slug>/index.html，见 docs/REPORTS.md）
+  canvas/jsoncanvas.js    # JSON Canvas 渲染核心（浏览器 runtime 内嵌 + Node 预渲染共用，见 docs/REPORTS.md）
   media-images.js         # media/images 资源收集与转换；srcset 候选来源（清单 vs public/）
   build-cache.js          # sha1/statSignature、目录签名、build-manifest.json 读写
   build-fingerprint.js    # 全局指纹：模板/lib/config/三张 data 注册表 → combined，决定整站是否重建
   utils.js                # copyDir, walkDir, writePublic（临时文件 + renameSync 原子写入）
 src/
+  reports/                # link-only 报告页源码（<slug>/index.html + 可选 assets/；_template/ 与 ./_ 开头目录跳过；不进任何列表）
   templates/
     _base.html            # <base href>, Tailwind CDN, Prism.js, 字体, CSS
     _header.html          # 导航栏 + 移动端 TOC drawer + 搜索框 + back-to-top 浮标
@@ -107,11 +110,12 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 5. `copyDir(PATHS.media → public/media)` — 只复制页面实际引用的媒体（`scanReferencedMedia()` 加 `readMediaKeepList()` 的白名单）；`media/` 不存在时空转。旧版本按目录全量复制，7696 个文件里 5956 个没有任何页面指向
 6. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
 7. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body（含 `.ch fade-in` 归一化）→ TOC → meta → footer → sidebar；shortcode 依赖由 `lib/config.js` 的 `SHORTCODE_DEPS` 驱动，无 `lib/shortcode-deps.js`）
-8. `buildPostsPage()` — 生成 `posts.html` 列表页
-9. `buildTaxonomyPages()` — 生成 `tags/` 与多层 `categories/` 索引页
-10. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
-11. `buildIndex()` — 生成 `post-index.json`（slug → title 映射）
-12. Post-build lint：`node lib/lint-html.js src/pages/*.html` 批量校验（单页模式可输出元素构成统计）
+8. `buildReports()` — 构建 `src/reports/<slug>/index.html` → `public/reports/<slug>/index.html`，并把报告本目录 assets 原样复制；报告复用 buildArticles 管线（`onlyFiles` + `forceArticle` + `onOutputPath` 三个选项），但永不进入首页/posts/RSS/taxonomy/search/post-graph
+9. `buildPostsPage()` — 生成 `posts.html` 列表页
+10. `buildTaxonomyPages()` — 生成 `tags/` 与多层 `categories/` 索引页
+11. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
+12. `buildIndex()` — 生成 `post-index.json`（slug → title 映射）
+13. Post-build lint：`node lib/lint-html.js src/pages/*.html` 批量校验（单页模式可输出元素构成统计）
 
 ---
 
