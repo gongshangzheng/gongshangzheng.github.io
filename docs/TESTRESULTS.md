@@ -1,6 +1,6 @@
 # Test Results
 
-**Run:** 2026-12-09T08:56:39.669Z
+**Run:** 2026-12-09T09:04:49.838Z
 
 ## Summary
 
@@ -9,7 +9,7 @@
 | Total | 314 |
 | Passed | 314 |
 | Failed | 0 |
-| Duration | 7.79s |
+| Duration | 26.30s |
 
 ## Per-Module Results
 

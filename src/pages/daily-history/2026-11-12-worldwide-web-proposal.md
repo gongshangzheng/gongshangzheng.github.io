@@ -6,5 +6,5 @@
 
 ## 来源
 
-- [CERN：万维网的诞生](https://home.cern/science/computing/birth-web)
-- [CERN：WorldWideWeb 项目提案](https://www.w3.org/Proposal.html)
+- [CERN：万维网简史](https://home.cern/science/computing/the-birth-of-the-web/short-history-web/)
+- [CERN：WorldWideWeb 项目提案，1990 年 11 月 12 日](http://info.cern.ch/hypertext/WWW/Proposal.html)
