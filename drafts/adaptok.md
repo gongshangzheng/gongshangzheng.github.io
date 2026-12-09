@@ -44,7 +44,7 @@ published_file:
 
 ## 模型结构
 
-![AdapTok 整体框架：块因果编码器 + block-mask sampler + 块因果解码器，以及 adaptive scorer 与 IPAL 分配](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/adaptok/framework.png)
+![AdapTok 整体框架：块因果编码器 + block-mask sampler + 块因果解码器，以及 adaptive scorer 与 IPAL 分配](drafts/assets/adaptok/framework.png)
 
 三个关键模块：
 
@@ -65,7 +65,7 @@ published_file:
 
 **关键设计直觉**：块尾丢弃迫使**靠前的 token 学习全局结构、靠后的 token 负责局部细节**（注意力图可视化验证了这一点），重建呈 coarse-to-fine —— 这也是它能“用更少 token 拿到更低 FVD”的原因。
 
-![内容自适应分配的可视化：动态/场景切换处 token 数升高，静态帧降低](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/adaptok/vis.png)
+![内容自适应分配的可视化：动态/场景切换处 token 数升高，静态帧降低](drafts/assets/adaptok/vis.png)
 
 ## 训练流程
 

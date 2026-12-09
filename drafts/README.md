@@ -12,7 +12,7 @@ drafts/
 ├── model-training.md
 ├── assets/
 │   └── model-training/
-│       └── standard-flow.webp   # ![alt](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/drafts/assets/model-training/standard-flow.webp)
+│       └── standard-flow.webp   # ![alt](drafts/assets/model-training/standard-flow.webp)
 ```
 
 - 草稿正文用相对路径引用：.md 用 `![描述](assets/<slug>/<file>.webp)`；.org 用 `[[file:assets/<slug>/<file>.webp]]`。
@@ -83,4 +83,6 @@ drafts/
 
 ## 图片引用（2026-12-09 起）
 
-草稿里旧的 `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/...` 地址已经失效：媒体回到本仓 `media/`，那个图床仓已撤销。需要图时从 `media/images/<slug>/` 取，草稿里写站内相对路径 `media/images/<slug>/<file>.webp`。仓库里目前仍有 36 处旧 CDN 地址留在个别草稿与 `drafts/assets/` 下的笔记里，只影响这些未发布的草稿，发布前需要按上面的规则改掉。
+草稿里的图片引用都是仓内相对路径，不再有 CDN 绝对地址。原先指向 jsDelivr 图床仓的 37 处链接已按同样的目录结构迁到本地：草稿素材图在 `drafts/assets/<slug>/`（本地目录，`drafts/assets/` 只忽略图片，笔记与脚本仍入库），成稿图在 `media/images/<slug>/`；其中 11 处指向 `.png` 的引用已改指同名 `.webp`（原图留在 `media/images/<slug>/originals/`）。
+
+需要新图时从 `media/images/<slug>/` 取，正文与草稿都写 `media/images/<slug>/<file>.webp`。
