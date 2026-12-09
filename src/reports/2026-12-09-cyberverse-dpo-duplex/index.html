@@ -1,0 +1,141 @@
+---
+title: "CyberVerse DPO：判别反馈与双工修图的对齐报告"
+description: "机器人 tortor 产出的首份 link-only 技术报告：偏好对齐的 margin/gap 曲线、训练流程与迭代闭环"
+date: 2026-12-09
+toc: true
+mathjax: true
+css_modules: []
+hero_title: "CyberVerse DPO"
+hero_sub: "判别反馈 · 双工修图 · 偏好对齐"
+hero_tagline: "Link-only 报告：不出现在首页、RSS、搜索或任何分类页，仅通过直接链接分发。"
+---
+
+<div class="stats">
+  <div class="stat"><span class="num">DPO</span><span class="label">偏好对齐方法</span></div>
+  <div class="stat"><span class="num">β</span><span class="label">KL 约束强度</span></div>
+  <div class="stat"><span class="num">2×</span><span class="label">判别器-生成器双工轮次</span></div>
+  <div class="stat"><span class="num">6–10</span><span class="label">本报告图表数</span></div>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 1 · 方法</div>
+  <div class="ch-title">判别反馈驱动的偏好对齐</div>
+
+  <div class="info-box">
+    <strong>报告状态</strong>：正文由 tortor 生成管线另行写入，本页当前为管线联调内容——结构、机制与图表数量按真实报告配置，用于验证 ~200 KB 级页面的构建与渲染。
+  </div>
+
+  <p>直接偏好优化（DPO）把奖励模型与策略优化折叠成一步：给定偏好对 $(y_w, y_l)$，策略不再先拟合奖励再强化，而是直接在闭式解下最大化偏好似然。目标函数写成</p>
+
+  $$\mathcal{L}_{\mathrm{DPO}}(\theta) = -\,\mathbb{E}_{(x, y_w, y_l)}\left[\log \sigma\!\left(\beta \log \frac{\pi_\theta(y_w \mid x)}{\pi_{\mathrm{ref}}(y_w \mid x)} - \beta \log \frac{\pi_\theta(y_l \mid x)}{\pi_{\mathrm{ref}}(y_l \mid x)}\right)\right]$$
+
+  <p>其中 $\beta$ 同时控制偏离参考策略的 KL 代价。margin 与 gap 是诊断训练的两个核心量：margin 记录偏好对在隐式奖励上的间隔，gap 记录生成器与判别器对同一样本的评分落差——两者在双工修图闭环里交替收敛。</p>
+
+  <div class="photo" role="figure">
+    <img src="reports/2026-12-09-cyberverse-dpo-duplex/assets/margin-gap.png" width="1024" height="472" loading="lazy" alt="margin 与 gap 随双工轮次收敛的示意曲线">
+    <div class="cap">图 1：margin 与 gap 随双工轮次交替收敛（报告本目录图，路径 reports/&lt;slug&gt;/assets/…）。</div>
+  </div>
+
+  <p>双工修图闭环的架构图默认用静态 SVG（图片流水线不转换 SVG，原样发布）：</p>
+
+  <div class="photo" role="figure">
+    <img src="reports/2026-12-09-cyberverse-dpo-duplex/assets/arch.svg" alt="双工修图闭环架构图（静态 SVG）" loading="lazy">
+    <div class="cap">图 2：架构基线——静态 .drawio.svg/.svg 形态（报告本目录 assets/）。</div>
+  </div>
+
+  <p>需要缩放或折叠图层时，同一张图换成交互查看器（data-drawio 按需注入 viewer-static.min.js；CDN 不可用时自动回落为静态图）：</p>
+
+  <div class="photo" role="figure" data-drawio="reports/2026-12-09-cyberverse-dpo-duplex/assets/arch.svg" style="min-height:120px">
+    <!-- drawio-init.js 渲染交互查看器；失败时容器内回落为静态 <img> -->
+  </div>
+
+  <p>自由排版 / 引用站内文件 / Obsidian 可继续编辑的场景用 JSON Canvas（.canvas，构建期已预渲染静态 SVG，禁 JS 也能看；运行时由自写渲染器重绘）：</p>
+
+  <div class="photo" role="figure" data-json-canvas="reports/2026-12-09-cyberverse-dpo-duplex/assets/demo.canvas"></div>
+
+  <div class="def-box">
+    <h3>双工修图闭环</h3>
+    <p>生成器出图、判别器给偏好信号，两者按轮次交替更新：判别器用最新生成结果刷新偏好对，生成器用最新判别器修图。这个闭环把静态的偏好数据集变成了随训练漂移的活样本流。</p>
+  </div>
+
+  <p>整个流程可以画成一张闭环图：</p>
+
+  {{< mermaid >}}
+  flowchart LR
+    A["提示 x"] --> B["生成器 π_θ"]
+    B --> C["候选图 y_w / y_l"]
+    C --> D["判别器打分"]
+    D --> E["偏好对构造"]
+    E --> F["DPO 损失更新 θ"]
+    F --> B
+    D -. "gap 诊断" .-> G["训练监控"]
+    E -. "margin 诊断" .-> G
+  {{< /mermaid >}}
+</div>
+
+<div class="ch">
+  <div class="ch-label">Part 2 · 训练动态</div>
+  <div class="ch-title">loss 曲线与消融</div>
+
+  <p>直接写 div 的第二种 mermaid 用法，用来展开训练阶段划分：</p>
+
+  <div class="mermaid">
+  graph TD
+    S0["S0 监督微调"] --> S1["S1 离线偏好对预训练"]
+    S1 --> S2["S2 双工闭环交替更新"]
+    S2 --> S3["S3 β 衰退与收敛"]
+  </div>
+
+  <p>训练 loss 的形态用 functionplot 展示（示意曲线，真实数据图在正文写入后替换）：</p>
+
+  {{< functionplot title="DPO loss 随 β 的形态（示意）" x="0,4" y="-2.5,0.5" xlabel="更新步数" ylabel="loss" >}}
+  { "data": [
+      { "fn": "-log(exp(2*x)/(1+exp(2*x)))", "label": "β = 2（陡）" },
+      { "fn": "-log(exp(0.5*x)/(1+exp(0.5*x)))", "label": "β = 0.5（缓）" }
+  ] }
+  {{< /functionplot >}}
+
+  <p>同一机制换 div 写法也可以；这里保留一个 three.js 演示位，正文写入后替换为真实的 3D 展示：</p>
+
+  <div data-threejs-demo="assets/demos/linear-transform/index.html">
+    <div class="photo" role="figure">
+      <img src="media/images/determinant-linear-algebra/linear-transform-preview.webp" width="704" height="325" loading="lazy" alt="3D 演示占位预览">
+      <div class="cap">图 3：3D 演示占位（站内公共媒体写法，media/images/…）。</div>
+    </div>
+    <button type="button" hidden aria-controls="dpo-3d" aria-expanded="false" style="font:inherit;color:var(--text-heading);background:var(--bg-block);border:1px solid var(--border-color);border-radius:.35rem;padding:.45rem .75rem;cursor:pointer">打开 3D 演示</button>
+    <div id="dpo-3d" hidden></div>
+  </div>
+
+  <table>
+    <thead><tr><th>阶段</th><th>更新对象</th><th>数据</th><th>诊断量</th></tr></thead>
+    <tbody>
+      <tr><td>S0 SFT</td><td>生成器</td><td>人工标注图</td><td>重建误差</td></tr>
+      <tr><td>S1 预训练</td><td>判别器</td><td>静态偏好对</td><td>margin</td></tr>
+      <tr><td>S2 双工</td><td>两者交替</td><td>活样本流</td><td>gap</td></tr>
+      <tr><td>S3 收敛</td><td>生成器</td><td>判别器在线标注</td><td>KL(π‖π_ref)</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<div class="ch">
+  <div class="ch-label">Part 3 · 结论</div>
+  <div class="ch-title">迭代闭环与后续</div>
+
+  <div class="review-box">
+    <h3>小结</h3>
+    <ul>
+      <li>判别反馈把偏好对的生产自动化，数据集随训练推进持续更新；</li>
+      <li>margin 与 gap 是监控双工闭环健康的两个互补量；</li>
+      <li>本报告页为 link-only 分发：构建保证它不进入任何列表与索引。</li>
+    </ul>
+  </div>
+
+  <div class="callout"><strong>占位说明</strong>：本页为管线联调页，正文与图表将由 tortor 生成内容替换；构建侧（TOC、机制按需注入、数学渲染、图片管线）已按真实报告配置验证。</div>
+
+  <p>最后一图收尾——与图 1 同源，说明报告本目录图与站内媒体图可以混用：</p>
+
+  <div class="photo" role="figure">
+    <img src="media/images/determinant-linear-algebra/area-and-orientation.webp" width="2162" height="811" loading="lazy" alt="行列式演示图，作为报告收尾占位图">
+    <div class="cap">图 4：站内公共媒体图（media/images/…），构建器自动注入 srcset。</div>
+  </div>
+</div>

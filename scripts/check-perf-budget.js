@@ -44,6 +44,7 @@ const BUDGETS = {
     'player.bilibili.com',
     'www.youtube.com',
     'docs.google.com',
+    'viewer.diagrams.net',
     'upload.wikimedia.org',
     'fonts.googleapis.com',
     'fonts.gstatic.com',
