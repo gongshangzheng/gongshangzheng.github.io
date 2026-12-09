@@ -104,7 +104,7 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 2. `rm public/` — 清理旧构建
 3. `convertMediaImagesToWebP()` — 把 `media/images/` 里的 PNG/JPG/PDF 用 `cwebp` 转成 WebP 并改文章引用，转换成功后删掉原文件；`originals/` 子目录被显式跳过，用来留原图。
 4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`，跳过 `css/hugo-theme.css`、`css/css-manifest.json` 与 `css/modules/`
-5. `copyDir(PATHS.media → public/media)` — 只复制页面实际引用的媒体（`scanReferencedMedia()` 加 `readMediaKeepList()` 的白名单）；`media/` 不存在时空转。旧版本按目录全量复制，7696 个文件里 5956 个没有任何页面指向
+5. `copyDir(PATHS.media → public/media)` — 只复制页面实际引用的媒体（`scanReferencedMedia()` 扫描 `src/pages` 与 `src/reports` 的 `src`/`href`/`poster`/`data-drawio` 等 `media/…` 引用，加 `readMediaKeepList()` 的白名单）；`media/` 不存在时空转。旧版本按目录全量复制，7696 个文件里 5956 个没有任何页面指向
 6. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
 7. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body（含 `.ch fade-in` 归一化）→ TOC → meta → footer → sidebar；shortcode 依赖由 `lib/config.js` 的 `SHORTCODE_DEPS` 驱动，无 `lib/shortcode-deps.js`）
 8. `buildPostsPage()` — 生成 `posts.html` 列表页

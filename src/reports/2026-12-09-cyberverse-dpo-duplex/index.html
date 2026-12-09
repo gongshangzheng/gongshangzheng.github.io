@@ -1,0 +1,380 @@
+---
+title: "CyberVerse：DPO 偏好微调与全双工数字人——2026-12-09 双线报告"
+description: "首份 link-only 报告：偏好微调的偏离账、语料构建的四次失败与 5k 计划；全双工的根因定位、阶段路线与阶段 1 交付。只写今天能核实的。"
+date: 2026-12-09
+toc: true
+mathjax: true
+css_modules: []
+hero_title: "CyberVerse 双线报告"
+hero_sub: "DPO 偏好微调 · 全双工数字人"
+hero_tagline: "实测与预测分开标注；无法核实的内容明确标记未验证。"
+---
+
+<div class="stats">
+  <div class="stat"><span class="num">154/224</span><span class="label">ViCo 预筛通过</span></div>
+  <div class="stat"><span class="num">β 1000→5</span><span class="label">偏好奖励量纲修正</span></div>
+  <div class="stat"><span class="num">25.1 fps</span><span class="label">150 s 浏览器验收均值</span></div>
+  <div class="stat"><span class="num">816.25 CU</span><span class="label">Colab 余额（起点 817.56）</span></div>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">概览</div>
+  <div class="ch-title">今天的两条线，现在站在哪里</div>
+
+  <p>今天同时推进了两条线。第一条是 AvatarForcing 的偏好微调（DPO）：我们搭通了「生成偏好对 → 画廊审阅 → 台账审批 → 单次消费训练 → 导出权重」的完整链路，但 5,000 步正式训练还没有开跑，卡点变成了语料——计划中的 2,000 对至今不存在。第二条是全双工数字人：真实语音双工的根因已经定位到编排器的问候流占用问题，修法已备好并在旧代码上复现了失败，但在推理服务上端到端复跑的验收还没有发生。本报告只写今天能被记录支撑的结论；没有落盘证据的数字一律标「未验证」，预测一律标「预期」或「预测」。</p>
+
+  <div class="photo" role="figure">
+    <img src="media/images/reports/cyberverse-20261209/architecture.svg" width="1000" height="520" loading="lazy" alt="CyberVerse 双线流水线图">
+    <div class="cap">图 1：数据产线（pet）→ 审阅门禁与传输 → Colab 训练（先三臂、后 5k）的当前分工。静态 SVG 为主图。</div>
+  </div>
+
+  <!-- SVG 是主图，data-drawio 是增强：item 31 的交互查看器上线后本图可缩放/折叠图层，未上线时 div 为空容器，不单独成图。 -->
+  <div data-drawio="media/images/reports/cyberverse-20261209/architecture.drawio" data-drawio-fallback="media/images/reports/cyberverse-20261209/architecture.svg" data-drawio-alt="CyberVerse 双线流水线交互图"></div>
+
+  <p><em>依据：item 11（DPO 线）与 item 25（全双工线）今日评论流；图内数字为各节实测或预期，见对应小节的依据脚注。</em></p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part A · DPO 偏好微调</div>
+  <div class="ch-title">链路已经闭环，5k 卡在语料</div>
+
+  <div class="callout"><strong>先说结论</strong>：6 月 3 日的 60 步链路验证通过后，我们发现论文的 β=1000 在真实距离量纲下会让全部样本饱和、偏好梯度归零，改奖励归一化并选定 β=5、λ=5 后已复跑 60 步（101 s）确认非饱和。真正卡住的是训练语料：池 A、池 C 连续两次在构建中途死亡，ViCo 全量预筛发现约 31% 的记录不可用，池 D 正在重建中；5k 训练要等池 D 完成、配对、抽样过目和上传 Drive 之后才能在 Colab 上开跑。</div>
+
+  <h3 class="section-title">A.1 论文配方，与上游现实</h3>
+
+  <p>论文（arXiv:2601.00664，CVPR 2026 提交版，设计文档「偏好微调」一节有完整转述）的配方是这样的：winner 是真实视频运动（数据端真值），不是模型的输出；loser 是「只给 avatar 音频、把用户条件丢掉之后，由同一套模型生成」的合成样本——摘要的说法是 synthetic losing samples constructed by dropping user conditions。参考向量场复制预训练权重并冻结，比较 winner 与 loser 相对参考模型的误差变化；保留 DF 目标，组合为</p>
+
+  $$\mathcal{L}_{ft} = \mathcal{L}_{DF} + 0.1\,\mathcal{L}_{DPO}$$
+
+  <p>并以 5,000 步、β=1000 执行（论文附录 C/D.2）。需要特别修正一个在昨天的讨论中出现过的误解：winner 不是「某个好模型的输出」，而是真实数据里的运动本身；loser 才是生成出来的样本。现有 40 对抽样正是这个做法。</p>
+
+  <p>上游代码（pin 到 commit <code>507e3046ad53…</code>，2026-06-04「minimal inference」）给不了这条流水线：固定版本共 23 个文件，Python 入口只有两个；从源码里检索不到训练脚本、优化器/反向传播循环、Dataset/DataLoader、DPO 实现，也没有 PySceneDetect 建集器。所以准确的说法是：<strong>配方在论文，实现自己写</strong>。配对构造、指纹校验、台账审计全部是我方自建；照抄的部分只有 25 fps、50 帧单元、512×512 头框这些预处理口径。</p>
+
+  <p><em>依据：<code>management/docs/avatarforcing-design.md</code> §偏好微调；<code>models/avatarforcing/UPSTREAM.md</code>（pin、23 文件、许可证 CC BY-NC 4.0）；item 11 e910 纠正记录。</em></p>
+
+  <h3 class="section-title">A.2 六项偏离：一张账上写明白</h3>
+
+  <p>从论文配方到我们的实际运行，共有六处偏离。下面逐项列出：偏离是什么、为什么、以及这意味着什么不能比较。特别提醒两句需要原话保留的表述，它们决定了这轮结果将来能回答什么问题。</p>
+
+  <div class="callout"><strong>两个 beta 不是同一个数，不能声称与论文 beta 相当；lambda=5 意味着我们的目标函数与论文不是同一个加权问题。</strong></div>
+
+  <div class="table-wrap wide">
+    <table>
+      <thead><tr><th>项</th><th>论文</th><th>我们（本轮）</th><th>理由（实测）</th><th>不可直接比较的边界</th></tr></thead>
+      <tbody>
+        <tr><td>β</td><td>1000</td><td>5（<code>--reward-normalization l1</code>）</td><td>未归一化时 β=1000 在真实距离量纲下 12/12 样本饱和、偏好梯度恒 0；归一化 <code>r = |diff|/l1_scale ∈ [0, 0.79]</code> 后 β=5 时极端样本仍有非零梯度，β=10 起归零</td><td>两个 β 不在同一坐标系，不能声称与论文 β 相当</td></tr>
+        <tr><td><code>lambda</code></td><td>0.1</td><td>5</td><td>归一化后 <code>loss_dpo ≈ 0.3–0.7</code>，而 <code>loss_df ≈ 60–85</code>；λ=0.1 时偏好项对总损失的贡献只有 0.03–0.07，被 DF 项压掉约三个数量级，梯度占比仅 3%</td><td>λ=5 使偏好项占总损失 2.8%、占总梯度 12.4%；与论文不是同一个加权问题</td></tr>
+        <tr><td>loser 生成器</td><td>单独的 talking 模型（FLOAT 等）</td><td>同权重 AF 的 audio-only 条件消融（<code>loser_nfe=10</code>）</td><td>FLOAT 的 AE 与 AF 的 AE 同名同形 212 键，但 159 个张量数值不同 → latent 空间不同，不能直接配对；走 FLOAT 需双 AE 往返 + 固定 neutral 情绪两个新偏离，本轮决定不换</td><td>本轮 loser 偏离只有一个自由度，可解释；与论文的独立模型生成器不可直接比较</td></tr>
+        <tr><td>参考向量场</td><td>复制预训练权重并冻结</td><td>复制官方发布权重 <code>flow_transformer.pth</code> 并冻结（<code>1c258fdc…</code>）</td><td>与论文同构；训练中逐位未变已在 11 月 smoke 中由参数摘要核验</td><td>基座是官方发布权重，不是论文自训的 200k 检查点</td></tr>
+        <tr><td>步数</td><td>5,000</td><td>5,000（计划，尚未开跑）</td><td>步数同为 5k；有效 batch 8，与论文口径一致</td><td>语料规模为自建 2,000 对，5k 实际约 20 个 epoch；与论文的训练数据规模不可比较</td></tr>
+        <tr><td>冻结检查点与日志</td><td>回归日志（论文未公开实现）</td><td>每步 JSON <code>tee</code> 落盘 + 中位 \|margin\|&gt;8 早停检查</td><td>60 步 smoke 的逐步 JSON 只进了 stdout 未落盘，已记入遗留项；下一次运行须落盘 <code>train.log</code></td><td>日志盲区意味着 60 步全程的逐步分布目前不可回放，只能用端点与抽样点复核</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>换句话说，这 5k 步如果跑出来，不能回答「论文的配方错了没有」，只能回答「在 β=5、λ=5、AF 条件消融 loser 这个自建配置下，偏好训练在冻结基准上产生了什么变化」。能回答的边界写到这里，是因为后面几节的资源账（2,000 对、5k 步、两段 Colab 会话）只在这一口径内成立。</p>
+
+  <p><em>依据：item 11 e910（六项偏离的逐项说明）、e877（β/λ 选定与复跑数据）、e919（FLOAT 调查与不换决定）；<code>management/experiments/avatarforcing-training/20261103-stage7-dpo-smoke/report.md</code>（11 月 3 日链路验证，β=500/NFE=4/lambda=0.1 的旧配置仍保存在此，仅作历史链路证据）。</em></p>
+
+  <h3 class="section-title">A.3 语料曲折：池 A 死、池 C 死、预筛救场</h3>
+
+  <p>这是今天最重要的工程故事。原计划要 2,000 对（RealTalk 1,000 / ViCo 1,000），第一版建池在第 39 条记录时死亡，原因不在少而在误判；第二版又在第 69 条死亡，死因是离阈值差 0.001 的擦边；两次都让整批构建作废。直到对全部 224 条 ViCo 做了预筛，失败才被显式化；随后我们改了构建的失败语义，并用逐字节比对证明了改动不改变数据载荷。第 3 次尝试（池 D）正在运行中 <strong>[计数未验证：池 D 完成后需重新报 RealTalk/ViCo 分项行数，双侧 ≥1,000 才进配对]</strong>。</p>
+
+  {{< mermaid >}}
+  flowchart LR
+    subgraph P1["池 A（76 条）"]
+      A1["39/76 时死亡<br/>vico-0028 音频仅 ~1–4 s"]
+      A2["根因：verify_role_audio_mapping<br/>需 ≥4.2 s（2 s 窗 + 两端各 1600 样本）"]
+      A3["更底层：2,212 窗预估错误<br/>每行 = 一个窗口位置的<br/>两条角色互换记录 → 行数 = 2 × 窗口数"]
+      A1 --> A2 --> A3
+    end
+    subgraph P2["池 C（93 条）"]
+      B1["69/93 时死亡<br/>vico-0197 0.948921 /<br/>vico-0198 0.947950 < 0.95"]
+      B2["FIRST_EXCEPTION 再次<br/>中止整批 · 约 45 min 作废"]
+      B1 --> B2
+    end
+    subgraph P3["预筛 + 改造"]
+      C1["ViCo train 224 条全量预筛<br/>154 通过 / 57 条 &lt;4.2 s / 13 条 &lt;0.95"]
+      C2["per-record skip<br/>skipped.json 逐条记实测值与门限"]
+      C3["逐字节验证：122 文件<br/>121 个 SHA 一致，唯一差异为绝对路径"]
+      C1 --> C2 --> C3
+    end
+    subgraph P4["池 D（运行中）"]
+      D1["job g2d2e2 · 93 条计划<br/>--workers 6 · 新目录<br/>dpo-pool-20261209c"]
+      D1 --> D2["预计 ~50 min（预测，未验证）"]
+    end
+    P1 --> P2 --> P3 --> P4
+  {{< /mermaid >}}
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>阶段</th><th>事件</th><th>实际数字</th></tr></thead>
+      <tbody>
+        <tr><td>池 A 中途死亡</td><td><code>vico-0028</code> 抛「clip is too short」，整池 <code>FIRST_EXCEPTION</code> 中止；40 条 ViCo 中位仅 7 个窗口位置</td><td>39/76；8 条 ViCo 为 1.00–4.03 s，全部必挂</td></tr>
+        <tr><td>「2,212 窗」预估更正</td><td>行数双计：每个 50 帧窗口位置产出两条角色互换记录</td><td>ViCo 325 个位置 ≈ 650 行；RealTalk 36 条实测 944 行（26.2 行/条）</td></tr>
+        <tr><td>池 C 擦边死亡</td><td><code>vico-0197</code> <code>0.948921</code>、<code>vico-0198</code> <code>0.947950</code>（门限 0.95），87 条未跑被取消</td><td>69/93；两次 <code>FIRST_EXCEPTION</code> 各吃掉约 45 min</td></tr>
+        <tr><td>改造后逐字节验证</td><td>同一 <code>realtalk-Ak2Bm8mfL3w-14712-15096</code> 在新代码下重建，窗口 npz/参考帧/音频 sidecar/几何 JSON 全比对</td><td>122 文件 121 个 SHA 一致；唯一差异是两个输出目录的绝对路径</td></tr>
+        <tr><td>ViCo 全量预筛</td><td>224 条 train 逐条跑同一校验函数</td><td>154 通过 / 57 条 &lt;4.2 s / 13 条相关 &lt; 0.95 → 约 31% 不可用；0.95 阈值未动</td></tr>
+        <tr><td>池 D 运行中</td><td>同一 93 条计划在新目录从零构建，两条擦边记录将计入 <code>skipped</code></td><td>job <code>g2d2e2</code>，<code>--workers 6</code>，预计 ~50 min（预测）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="photo" role="figure">
+    <img src="media/images/reports/cyberverse-20261209/vico-prescreen.svg" width="1080" height="480" loading="lazy" alt="ViCo train 全量预筛结果条形图">
+    <div class="cap">图 2：ViCo train 224 条的全量预筛结局。0.95 阈值未被调整；57 条短音轨对任何选片规则都是硬约束。</div>
+  </div>
+
+  <p>有三条教训值得单独写下。第一，语料计划里的行数预估必须逐条核对密度：「窗口位置数」和「行数」差一个因子 2，池 A 就是这么把 1,000 对的目标估丢了的。第二，选片必须先预筛，不能等构建时撞——31% 不可用意味着先筛后建，同样的算力可以少烧一轮。第三，失败语义要计入指纹：改 <code>FIRST_EXCEPTION</code> 为 per-record skip 后 <code>preprocessing_sha256</code> 变了，意味着池 D 与池 A/B/C 的指纹不同，不得混用或合并；这次改动通过逐字节验证才敢进生产计划。</p>
+
+  <p><em>依据：item 11 e927（池 A 死因与 2,212 窗更正）、e951（池 C 擦边与处理计划）、e955（逐字节验证与预筛结果）；<code>audio_timing.py</code> 的 <code>verify_role_audio_mapping</code>（≥4.2 s 约束）；改造 commit <code>2ca2944f</code> + 证据 commit <code>f1336123</code>。</em></p>
+
+  <h3 class="section-title">A.4 已验证的小步：归一化后的 60 步 smoke</h3>
+
+  <p>在改奖励量纲之前跑过一轮 60 步（β=1000、λ=0.1、12 对）。那一轮 margin 中位约 2 万、最大 3 万，<code>loss_dpo</code> 中位 32.7，60 步里有 5% 的批次整批饱和（<code>loss_dpo &lt; 1e-6</code>）——也就是说，它测出了量纲问题，不是证明了链路错误。改成 <code>reward = -β·diff / l1_scale</code> 后（<code>l1_scale</code> 是同一对的策略侧 L1 误差，detach，下限 1e-6），选定 β=5、λ=5 重新跑 60 步，复测结果如下：</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>指标（60 步 smoke，β=5/λ=5/l1）</th><th>实测</th></tr></thead>
+      <tbody>
+        <tr><td>墙钟</td><td>101 s（GPU 17%、RSS 2.7–3.9 GB，守卫内）</td></tr>
+        <tr><td>margin（第 56–60 步）</td><td>3.09–4.16，<code>margin_abs_mean</code> 2.88–4.17</td></tr>
+        <tr><td>saturated_share</td><td>0.0 贯穿全部可见步（对比：旧口径 12/12 全饱和）</td></tr>
+        <tr><td><code>loss_dpo</code>（第 56–60 步）</td><td>0.066–0.160（非零；对比：旧口径中位 32.7 且 5% 整批为 0）</td></tr>
+        <tr><td>数值</td><td>60/60 有限，无 NaN/非有限梯度；导出 <code>export.pth</code> sha <code>42943aa9…</code></td></tr>
+        <tr><td>最终 checkpoint 的 12 对分布</td><td>逐对归一化 margin −0.02 / 中位 1.88 / 最大 3.95；逐帧 \|margin\| 均值 2.15，饱和帧 0%，<code>sigmoid(−中位)</code>=0.132</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="def-box">
+    <h3>margin 的归一化形式</h3>
+    <p>未归一化时 <code>margin = -β·diff</code>，<code>diff</code> 是 50 帧 × 512 维 L1 距离的逐帧求和（均值 72.0 量级），β=1000 直接把 margin 推到万量级。归一化后</p>
+    $$\text{margin} = -\beta\,\frac{\text{diff}}{l1\_scale}$$
+    <p>β 因此无量纲，不再随 latent 尺度漂移；同一批样本上 <code>diff/l1_scale</code> 在 [0, 0.79]，中位 0.38，β=5 时 margin 0.18–3.0、梯度为满量程的 13%，而 β=10 起极端样本梯度已归零。</p>
+  </div>
+
+  <div class="photo" role="figure">
+    <img src="media/images/reports/cyberverse-20261209/smoke-margin.svg" width="1080" height="570" loading="lazy" alt="60 步 smoke 的 margin 上升与 loss_dpo 区间">
+    <div class="cap">图 3：60 步 smoke 的 margin 锚点连线（0 → ~2.2 → 3.09–4.16 为记录摘录，中间段为插值）；loss_dpo 实测区间 0.066–0.160。完整逐步序列未落盘——该记录的只有这些锚点。</div>
+  </div>
+
+  <div class="photo" role="figure">
+    <img src="media/images/reports/cyberverse-20261209/beta-saturation.svg" width="1080" height="525" loading="lazy" alt="beta 扫描与饱和占比">
+    <div class="cap">图 4：同一 12 对上的 β 扫描。未归一化奖励下 β=1000 时全部饱和；选定的 β=5 是在 l1 归一化后才有意义的数，与纵轴的未归一化扫描不是同一件事。</div>
+  </div>
+
+  <p>同一轮里还有两件工程落地的事。其一，早停与 tee 已进入训练入口并带单测：中位 <code>|margin| &gt; 8</code> 时，在 <code>optimizer.step</code> <em>之前</em>抛 <code>DPOMarginReviewRequired</code>，参数不更新、日志留事件、审批不消费，阈值设 0 可关闭；714 个训练测试通过。其二，确认链已补到「生成记录语义 + FLOAT pin 三处一致 + 抽样覆盖与受信审阅身份 + 审批根（0600、拒符号链接）+ flock 哈希链台账」五项缺口，CPU 合成测试两文件 90 项、九组门禁共 246 项通过——这是链路安全收口，不是训练质量证明。</p>
+
+  <p><em>依据：item 11 e877/e955 及其引用的 <code>results/avatarforcing-dpo-audit/dpo-objective-fix-report-20261209.md</code>（锚点数据）；<code>openspec/changes/colab-drive-avatarforcing-reproduction/evidence.md</code> §2026-12-09 目标函数修复；早停单测在 <code>tests/training/test_train_dpo.py</code>（commit <code>3cd45775</code>）。</em></p>
+
+  <h3 class="section-title">A.5 5k 的执行计划与资源账</h3>
+
+  <p>5k 的运行位置今天改定为 <strong>Colab（GPU 优先策略，pet 只做池构建的例外）</strong>。例外理由需要写明：源媒体 200+ GB 只在 pet 本地存在，且建池是 CPU 密集工序（--workers 6、进程树 CPU 260–480%）、GPU 仅占约 1.1–2.9 GB，不与 GPU 0 上其他人的任务抢卡。构建完成后配对产物（约 8.0 GB）经本机代理 16 路上传 Drive，5k 在 Colab 上跑（两段 1800 s + resume，逐步写回 Drive）。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>阶段</th><th>方式</th><th>数字</th><th>性质</th></tr></thead>
+      <tbody>
+        <tr><td>池 D 构建</td><td>pet，<code>--workers 6</code></td><td>~50 min</td><td>预测（27 s/条实测外推）</td></tr>
+        <tr><td>配对生成</td><td>pet，只对 2,000 个窗口各跑一次丢条件生成</td><td>15–20 min</td><td>预测（实测 3.17 s/40 对纯生成）</td></tr>
+        <tr><td>40 条分层抽样</td><td>RealTalk 轮替 16 / ViCo 纯听 12 / 高运动 12，2% 抽样，接受线 10%</td><td>主人过目二值判断</td><td>流程（待主人看过画廊才开跑）</td></tr>
+        <tr><td>上行 8.0 GB</td><td>16 路 + <code>--bwlimit 1.5M</code> + <code>--partial</code></td><td>约 1.5 h</td><td>预测（基于实测 1.62 MB/s）</td></tr>
+        <tr><td>5k 训练</td><td>Colab L4，2 段 × 1800 s + resume</td><td>纯计算 21–28 min；约 4–5.5 CU</td><td>预测（L4 2.73 CU/h）</td></tr>
+        <tr><td>全链预计</td><td>池 D → 配对 → 抽样过目 → 上传 → 5k</td><td>约 3.5–4 h（不含主人审阅等待）</td><td>预测；任一段超预估 30% 停下报明</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>上行带宽是这条链的真瓶颈，本机直连与 pet/a100 都够不着 Google，只有经本机代理 7890 一条路。并发探测的四个实测点如下（24 路反而回退，1.62 MB/s 是峰值）：</p>
+
+  {{< functionplot title="上行吞吐 vs 并发（2026-12-09 实测 4 点，虚线为连接参考，不表示连续物理规律）" x="0,27" y="0,2" xlabel="并发 transfers" ylabel="聚合吞吐 MB/s" height="330" >}}
+  { "data": [
+      {"points": [[1,0.35],[8,0.71],[16,1.62],[24,1.0]], "fnType": "points", "graphType": "scatter", "attr": {"symbol": "circle", "symbolSize": 5, "stroke": "#b5443c", "fill": "#b5443c"}},
+      {"points": [[1,0.35],[8,0.71],[16,1.62],[24,1.0]], "fnType": "points", "graphType": "polyline", "attr": {"stroke": "#8a9199", "stroke-dasharray": "4 3"}}
+  ] }
+  {{< /functionplot >}}
+
+  <p>训练纪律与早停在这次上 Colab 后更重要（会话随时会断）：每步 JSON tee 落盘并写回 <code>gdrive:CyberVerse/runs/&lt;run-id&gt;/</code>，每 500 步存 checkpoint 并报进度（步数、<code>loss_dpo</code>、margin 中位/分位、饱和占比、显存、耗时）；中位 <code>|margin| &gt; 8</code> 时停跑复核（参数不更新、审批不消费）。跑完后做 post-DPO 对照：DPO 后 vs 前 vs official vs gt_ae，在 richness / std / L1 to GT / SyncNet LSE-C·LSE-D / ArcFace 上的完整表格；如果 2,000 对不足以看出差异，就如实写「不可区分」。图 1 里那条传输线上的旧 bundle 需要另外交代：</p>
+
+  <h3 class="section-title">A.6 作废登记与 FLOAT 的后续实验</h3>
+
+  <p>旧 bundle <code>e37c3fde</code> 及更早的全部偏好对已正式作废，原因不是质量而是可复现性：loser 生成从进程 RNG 的 <code>torch.randn_like</code> 起步，逐对从未设种子；旧的「seed」字段只用于预览抽样，被写成了生成记录里的 <code>parameters.seed</code>，属于把抽样种子冒充生成种子。修复后每行 manifest 都带 <code>loser_nfe</code> 与 <code>loser_seed</code>（5k 语料 seed=7、2,000 对即 700000–701999），142 对对照池的 loser 同样标注不可复现，不再作为可重跑基线。</p>
+
+  <p>FLOAT 的调查结论是「能拿到、语义对、latent 空间不对」。权重在 pet 上（<code>f5cd8155…</code>，826,739,645 B，与 pin 一致，CC-BY-NC-ND-4.0）；它的 <code>sample</code> 默认 nfe=10、输入只有参考运动 + avatar 音频 + 情绪 one-hot + 历史，没有 user 分支，语义上正是论文说的简单模型。但它的 <code>motion_autoencoder</code> 与 AF 的 AE 同名同形（212/212 键），却有 159 个张量数值不同（AF 在交互数据上重训了 AE 后冻结，与论文一致），即 FLOAT 生成的 latent 不在我们训练用的 AF latent 空间里。要走 FLOAT 就得「FLOAT latent → FLOAT AE 解码 → AF AE 重编码」再往返一次，痕迹只加在 loser 一侧，DPO 会同时学到「更像真值」和「少一点往返痕迹」两个无法分离的信号；加上只能固定 <code>emo="neutral"</code>，等于用两个新偏离换一个旧偏离。决定本轮不换，条件消融只有一个自由度、解释更干净。后续用「FLOAT-loser 探针」（限时 1 h 可行性 + 成功后跑同预算对照）单独排期，不塞进本轮。</p>
+
+  <p><em>依据：item 11 e919（作废登记与种子修复）、e955（142 对池与带 <code>loser_seed</code> 的新语料口径）；<code>openspec/changes/colab-drive-avatarforcing-reproduction/evidence.md</code> §loser 未设种子、§FLOAT 登记不等于执行；<code>float.pth</code> pin SHA-256 <code>f5cd8155…b830</code>（<code>models/avatarforcing/UPSTREAM.md</code> 关联记录，2026-12-08 8.1 证据）。</em></p>
+
+  <p><em>依据（A.5）：item 11 e930（Colab 分工与例外理由）、e947（吞吐表与计划、量级核对）；资源外推来自 <code>probe_dpo_objective.py</code> 的逐步耗时记录和 Colab 档位记录（L4 2.73 CU/h），为预测值，未经本轮 L4 实测。</em></p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part B · 全双工数字人</div>
+  <div class="ch-title">断点找到了，修法已备，就差一次端到端复跑</div>
+
+  <div class="callout"><strong>先说结论</strong>：浏览器侧可机器判定的部分已经通过——回复音频非静音、视频 24.9 fps 均值 0 停顿、退出 sessions=0——但麦克风双工、端到端延迟与打断三个量仍是 <strong>inconclusive</strong>。根因是启动问候占用了会话唯一一条实时流，麦克风音频在这个窗口里进不去、也无法打断；修法（问候携带麦克风 PCM、websocket 升级 3 次重试）已写好并在旧代码上复现了红灯，但端到端复跑要等推理服务空窗与一次重跑。</div>
+
+  <h3 class="section-title">B.1 浏览器验收现状：通过了什么，没测什么</h3>
+
+  <div class="table-wrap wide">
+    <table>
+      <thead><tr><th>量</th><th>结果</th><th>判定口径</th></tr></thead>
+      <tbody>
+        <tr><td>会话时长 / 退出</td><td>150 s 真实浏览器会话；退出后 sessions=0，GPU 1 已释放</td><td>已验证（交付判据命中）</td></tr>
+        <tr><td>视频流</td><td>平均 25.1 fps（本轮复核 24.9 fps、0 stalls），512×512</td><td>已验证（流畅性判据命中）</td></tr>
+        <tr><td>回复音频</td><td>浏览器收到非静音（能量增量 0.313、122 帧高于静音门）；助手转写可读：「你好，我在。今天想聊点什么？」</td><td>已验证（非静音判据命中）</td></tr>
+        <tr><td>上一轮「音轨静音」</td><td>根因是 e2e shim 注入了 gain=0 的静音振荡器（夹具问题，非产品 bug）；本轮已改为真实 4 s 录音经麦克风轨道播放</td><td>已验证（夹具问题，已排除）</td></tr>
+        <tr><td>麦克风双工（用户语音 → 回合）</td><td>0 条用户转写事件，服务端只有 turn=1（问候），没有第二个回合 <strong>[未验证：端到端麦克风→模型→回复音频未打通]</strong></td><td>inconclusive（无失败证据，但关键证据缺失）</td></tr>
+        <tr><td>端到端延迟 / 打断</td><td><code>report.audio.input</code> 上行测量在下一轮复跑才带入；<code>reply_latency</code>、<code>barge_in</code> 仍为 INCONCLUSIVE <strong>[未验证]</strong></td><td>未测（缺判据证据）</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>所以状态写成这样：产品侧的硬伤不是「双工坏了」，而是「双工还从未被测到」。修法备好的部分见 B.2；但没有一次带麦克风的端到端复跑通过之前，这条线不能宣称「真实语音双工可用」。</p>
+
+  <p><em>依据：item 25 e717（150 s/25.1 fps/清零与音轨静音的首轮覆盖结论）、e787（本轮量测：非静音 0.313、24.9 fps、0 转写）、提交 <code>c1538c3a</code>（4.2 验收夹具记录）、<code>8cc24e43</code>（验收工装：真实录音、声学测量、14 项判定器单测）。</em></p>
+
+  <h3 class="section-title">B.2 根因：一场问候把麦克风锁在门外</h3>
+
+  <p>断点定位在编排器，不在采样率/编码，也不在云端模型：启动问候占用了会话的唯一一条实时流；<code>HandleClientMediaReady</code> 的 <code>stopPipelineAndWait(interruptVoice=true)</code> 先去 Interrupt 麦克风的 Converse 再 cancelPipeline；这一步让 <code>teeUserAudio</code> 退出；之后 <code>peer.go:578</code> 的 <code>sendUserAudio</code> 走 default 分支直接丢包。麦克风流要等问候 pipeline 返回后才由 <code>resumeVoiceAudioStream</code> 重建，而 <code>qwen_omni_realtime.py:283</code> 的 <code>wait_all_responses_done(60 s)</code> 加 drain 让它远晚于会话结束（本轮 turn end 17:01:15 会话 17:00:53 已被 DELETE）。期间也没有任何打断入口。</p>
+
+  {{< mermaid >}}
+  sequenceDiagram
+    participant B as Browser(浏览器)
+    participant O as orchestrator 编排器
+    participant P as peer.go 传包
+    participant Q as qwen_omni_realtime
+    B->>O: MediaReady + 麦克风 PCM
+    O->>O: HandleClientMediaReady: stopPipelineAndWait(interruptVoice=true)
+    O->>P: Interrupt 麦克风 Converse
+    O-->P: cancelPipeline → teeUserAudio 退出
+    P-->>O: sendUserAudio 走 default 丢包（peer.go:578）
+    B->>O: 用户语音（问候期间）
+    O-->>B: 无人应答 / 无打断入口
+    Note over O,Q: 麦克风流等问候 pipeline 返回后重建
+    Q->>Q: wait_all_responses_done(60s) + drain
+    Note over O,Q: 重建时刻远晚于会话结束（DELETE 先发生）
+    O->>O: resumeVoiceAudioStream（太晚）
+  {{< /mermaid >}}
+
+  <p>这条时序有一个绕开浏览器才看得见的旁证：直接用 gRPC 打同一台推理服务，4.00 秒录音得到了用户转写，并返回了 3.2 秒的回复音频（153,600 字节）。也就是说模型链路本身是好的，断点只在「浏览器麦克风 → 编排器」这一段。同一个会话里只有 3 条 qwen_omni model event 且全是问候，<code>input_audio_buffer.speech_started</code> 与 <code>transcription.completed</code> 各为 0——和上面的时序对得上，不是云端漏检。</p>
+
+  <div class="def-box">
+    <h3>修法已备（未合入、未端到端复跑）</h3>
+    <p><strong>问候携带麦克风</strong>：新增 <code>greetingVoiceInput()</code> 先投递问候文本事件，再把麦克风 PCM 逐块并入同一输入通道；<code>withAvatarUserAudioFeed()</code> 让问候与正常回合共用一份镜像逻辑；<code>suppressPromptEcho</code> 只抑制问候开始回复之前的回声，之后恢复广播与写入历史。否决的替代方案（问候期间并行保留麦克风 Converse）会让两条实时流分食麦克风 PCM 并破坏「同一时刻一条 pipeline」的约束，Decision 6 已记录。<strong>升级重试</strong>：<code>qwen_omni_realtime._connect</code> 做 3 次尝试、0.5 s / 1.5 s 退避，只对传输层错误重试，401/模型名无效不重试；此前这条一次 <code>ConnectionResetError</code> 即让整场会话永久作废。两条 Go 回归在旧代码上红、新代码上绿（stash 对照已实测），5 条重试单测覆盖退避有界与最终失败必出声。本机无 GPU 验证通过；<strong>尚未端到端验证——需要 pet GPU 1 上一次真实复跑</strong>。</p>
+  </div>
+
+  <p><em>依据：item 25 e804（断点定位与计数证据）、e787（gRPC 旁证）；提交 <code>c1538c3a</code>（阻塞证据）、<code>d05b6c5f</code>（修法，分支 <code>gongshangzheng/duplex-digital-human</code>，未 push）、<code>2716381d</code>（红→绿复现记录）；代码落点 <code>server/internal/orchestrator/orchestrator.go</code>、<code>inference/plugins/voice_llm/qwen_omni_realtime.py</code>。</em></p>
+
+  <h3 class="section-title">B.3 阶段路线：不砸钱在一条单变量曲线上</h3>
+
+  <p>阶段模型把「上层规划与下层渲染拆开」拆成了带决定成败数字的 leaf（benchmark 冻结 → 损失消融 → 纯偏好对齐上限 → 硬门禁 Oracle 探针），验收判据都写成命令 + 数字，不许写不能失败的验收。先行做的一条决定是：<strong>暂缓 200k → 2M 续训</strong>（约 220 CU / 72 h）——理由是同一坍缩问题在更多步数上不产生新信息（续训只是把同一条单阶段 L1 回归曲线拉长，区分不了坍缩来自损失、采样分布、下层 latent 还是上层缺意图）。剩余约 828 CU 按 82 / 124 / 41 分到阶段 1 / 2 / 3，留约 581 CU 待命；重新评估的触发条件已写入 leaf。</p>
+
+  {{< mermaid >}}
+  flowchart LR
+    S0["阶段 0 · 决定与考场<br/>冻结 eval-200k-long-20261206b<br/>跳过 7.3/7.4 续训（220 CU）"]
+    S1["阶段 1 · 损失消融三臂<br/>L1 基线 / L2 速度场 / L1+高动作过采样<br/>上限 82 CU"]
+    S2["阶段 2 · 纯偏好对齐上限<br/>60 步冒烟 → 5k DPO → 同基准横评<br/>上限 124 CU"]
+    S3["阶段 3 · 硬门禁<br/>真值意图 z_intent 注入<br/>richness ≥1.0840 才解锁 4–6<br/>上限 41 CU"]
+    S456["阶段 4–6（仅登记，未排 leaf）<br/>推理加速 / 语音塔选型 / 闭环联调"]
+    S0 --> S1 --> S2
+    S3 -->|通过| S456
+    S0 -. "581 CU 待命" .-> S3
+  {{< /mermaid >}}
+
+  <p>与阶段路线分开的一条是实时链路验收（4.2 复跑）：它属于运行时接线，不是本路线图的实验阶段，不为它建 leaf；修法验证通过前，延迟与打断不记是否通过。阶段 3 的硬门禁判据可先记住：richness ≥ 1.0840（official 1.0624 + 缺口的 12%，测得参考 oracle 1.0887 对应回收 14.6%）、L1 to GT ≤ 0.2764，且 LSE-C / ArcFace 不退化；门禁不过则只允许写「瓶颈在下层潜空间或 AE 而非语音塔」。</p>
+
+  <p><em>依据：item 25 e849（拆分与预算）；<code>openspec/changes/full-duplex-hierarchical-intent-avatar/tasks.org</code> 阶段 0–3 leaf（含 [PARTIAL] 预算决定证据）、<code>openspec/changes/colab-drive-avatarforcing-reproduction/tasks.org</code> 7.3/7.4 的同批暂缓注记；门禁数字取自阶段 3 leaf 的验收判据。</em></p>
+
+  <h3 class="section-title">B.4 阶段 1 已交付：考场、驱动与三臂开关</h3>
+
+  <p>阶段 1 的交付不是跑出来的结论，而是可以复现地跑出结论的那套东西：受版本管理的评测驱动、钉死的对齐样本、tee 与早停的接口、纯参数化的损失/采样开关，以及 runbook 第 4 节可粘贴的单段命令。逐项如下：</p>
+
+  <div class="table-wrap wide">
+    <table>
+      <thead><tr><th>交付</th><th>落点</th><th>内容</th></tr></thead>
+      <tbody>
+        <tr><td>评测驱动</td><td><code>scripts/train/avatarforcing/run_long_rollout.py</code>（<code>34bcdf8c</code>）</td><td><code>--checkpoint</code> + 固定清单 + 段长；场景不匹配/不连续/参考帧不一致直接报错；输出 <code>scene_rows.json</code>/<code>summary.json</code>/<code>metrics.md</code>，<code>--resume</code> 按 scene_rows 跳过已完成场景</td></tr>
+        <tr><td>冻结基准</td><td><code>models/avatarforcing/configs/frozen-benchmark-20261206b.json</code>（<code>1613b045</code>）</td><td><code>eval-200k-long-20261206b</code>：4 段 × 350 帧 × 7 窗，RealTalk test 2 段 + ViCo ood 2 段；按源记录钉死，不按 row id</td></tr>
+        <tr><td>tee 与早停进训练入口</td><td><code>lib/avatarforcing/training.py</code> + <code>train_df.py</code>（<code>1613b045</code>）</td><td><code>loss_tee</code> 与 <code>early_stop_reason</code>（patience/min_delta）进入 <code>train_steps</code>；<code>--loss-tee/--early-stop-patience/--early-stop-min-delta</code> 暴露；早停时存可续 checkpoint</td></tr>
+        <tr><td>损失/采样臂开关</td><td><code>41ed9025</code>、<code>0c874232</code></td><td><code>loss_kind(l1|l2)</code> 与高动作过采样开关；等权与 <code>power=0</code> 与原采样序列逐位一致（臂间严格只差一个开关）</td></tr>
+        <tr><td>可粘贴命令</td><td><code>openspec/changes/full-duplex-hierarchical-intent-avatar/runbook-stage1.org</code> §4（<code>871b9f2f</code>）</td><td>preflight → env_check → remote_run.sh 守卫 → train_df 的单段命令；断了加 <code>--resume</code> 续段</td></tr>
+        <tr><td>分片映射断言</td><td><code>scripts/train/avatarforcing/stage_frozen_benchmark.py</code>（<code>c597d4a7</code>）</td><td>双向校验：必需路径全解析、无二义；手比对成员名曾烧掉一整个 session，此后改代码断言</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>今天在分片上出现的硬数字（来自 staging 的运行记录，仓库证据文件尚未提交到对应 leaf，先以 item 25 的 worker 会话为凭，并标注为待落盘）：真分片映射 <strong>0 missing / 0 ambiguous</strong>（<code>videos_00.tar</code> SHA-256 <code>c0041d02…</code>，25,712 个成员；<code>vico.tar</code> <code>70052510…</code>，18,396 个成员，136 行 / 408 条必需路径全部解析）<strong>[未验证：仓库未见该次运行的落盘证据]</strong>；T4 Standard（1.32 CU/h）1 步训练冒烟 <strong>exit 0</strong>，峰值显存 <strong>3,421 MiB</strong>、峰值 RSS <strong>2,606 MiB</strong>，首步 <strong>14.42 s</strong>（含 614 MB checkpoint 加载），边际 <strong>0.24–0.31 s/step</strong>，无 OOM，耗 <strong>1.31 CU</strong>。<strong>注意冒烟用的是形状等价的合成缓存（合成 npz），不是真实 npz</strong>——它证明的是「入口能跑、显存账大致对」，不能证明真实数据上的吞吐与步时。</p>
+
+  <p><em>依据：item 25 e911（驱动/基准/开关交付与 CPU 侧验证）、e917（改回 Colab）；tar 校验值 <code>c0041d02…</code>/<code>70052510…</code> 可在 <code>openspec/changes/colab-drive-avatarforcing-reproduction/tasks.org</code> 的分片回执中核到，成员数 25,712 / 18,396 与 T4 冒烟曲线只在 worker 会话记录内，仓库落盘证据待补，故写未验证。合成缓存的声明来自 item 25 的 staging 说明。</em></p>
+
+  <h3 class="section-title">B.5 阻塞与分工：代理判据、三臂上 Colab、结论降级</h3>
+
+  <p>下午出现过一次「误判断网」的插曲，值得写进报告避免重演：reviewed 语料只在 Drive，本机到 Google 一条 rclone 返回 rc=124、googleapis 8 秒超时，而同一时刻百度返回 200——当时把「本机没路」当成了结论。今天复核后结论作废：代理 7890 在监听，走代理 <code>googleapis/generate_204</code> 返回 204、<code>colab.research.google.com</code> 返回 200，<code>rclone lsd gdrive:CyberVerse</code>（带代理）rc=0，能看到 checkpoints/datasets/models/precompute_shards/reviews/runs。通用的判断顺序从此钉死：先 <code>nc -z 127.0.0.1 7890</code>，再 <code>curl -x … googleapis</code>；只有 nc 通且 curl -x 实测异常，才可以往下说网络问题；裸连超时不算证据。所有 Google 侧命令必须带 <code>HTTPS_PROXY/HTTP_PROXY=http://127.0.0.1:7890</code>。</p>
+
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>项</th><th>结论</th><th>依据口径</th></tr></thead>
+      <tbody>
+        <tr><td>三臂在哪里跑</td><td>Colab（Drive 直读、零传输）；pet GPU 1 留给 DPO 5k，不许两条线抢同一个会话</td><td>决定（item 25 e917）；Drive 在 Colab 侧读速 50 MB/s 一量级，对照本机代理 0.9 MB/s（约 17 h 拉 55 GB 不可行）→ 分工成立</td></tr>
+        <tr><td>档位</td><td>T4-High-RAM / L4 优先；T4 Standard 只做冒烟（已实测 exit 0，见 B.4）</td><td>冒烟显存与 cfg 已实测；长段档位按 runbook §0 的守卫参数</td></tr>
+        <tr><td>pet 侧备份拉取</td><td>同时后台 rclone 拉 reviewed 分片（<code>--partial --append-verify</code>，约 3 h），供以后不依赖 Colab 的长跑</td><td>进行中 [未验证：拉取完成/校验结果未见落盘]</td></tr>
+        <tr><td>结论边界</td><td>三臂结论<strong>只覆盖相对比较</strong>（训练缓存 reviewed:false、无 vico ood，评测仍走冻结基准）；不算文档级质量结论，也不与四臂集的绝对数字合并</td><td>三条降级写在 leaf 证据与 runbook 中（<code>scoped-cache-20261118a</code> 206 窗口）</td></tr>
+        <tr><td>Colab 预算</td><td>余额 817.56 → 816.25 CU（本轮已用 1.98 CU（含一次空跑）+ 冒烟 1.31 CU 合计口径）；三臂各一小段约 10 CU 以内，超 30 CU 前先报</td><td>item 25 e911/e917 的余额记录</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><em>依据：item 25 e911（降级三条与 206 窗缓存事实）、e912（阻塞原话）、e915–e917（「为什么不在 Colab 上跑」→ 改定 Colab、代理恢复实测、预算）；<code>runbook-stage1.org</code> 开篇「Google 侧网络（必读，勿删）」节。</em></p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part C · 两条线的关系与下一步</div>
+  <div class="ch-title">一张图，一份清单</div>
+
+  <p>两条线今天的接口收敛成一条链：B.4 的冻结基准和评测驱动是三臂与阶段 1 共用的考场；A.6 的 5k 是阶段 2 leaf 要消费的检查点（原 8.3 的论文口径任务已按今天的偏离账改写为「自建配置的上限」）；三臂先起、5k 在后，两条不许同时占一个会话。下面的时间线按当前已定口径绘制；日期为计划窗口（预测），没有标实测结尾。</p>
+
+  {{< mermaid >}}
+  timeline
+    title 两条线的下一步（2026-12-09 起，预测窗口）
+    section DPO 线
+    12-09 : 池 D 构建 job g2d2e2 运行中
+    12-10 : 配对生成<br>40 条抽样过目
+    12-11 : 上传 Drive（16 路）
+    12-12 : Colab 5k 两段<br>post-DPO 对照
+    section 全双工线
+    12-09 : 三臂消融在 Colab 先起
+    12-10 : 4.2 端到端复跑（等 GPU 1）
+    12-11 : 阶段 2/3 leaf 判定时再排
+  {{< /mermaid >}}
+
+  <div class="info-box">
+    <h3>待主人决定（两件）</h3>
+    <ul>
+      <li><strong>40 条抽样过目</strong>：5k 语料抽样的接受线是「不可用 ≤ 4 条（10%）」。超过就停并定位类别重建；看过并放行后才启动上传与 5k（item 11 e877 等你看画廊）。</li>
+      <li><strong>FLOAT-loser 探针是否排期</strong>：限时 1 h 可行性 + 成功后跑同预算对照，与本轮 5k 不共用会话；不排期就没有「双 AE 往返」这条实验，条件消融口径继续。</li>
+    </ul>
+  </div>
+
+  <div class="review-box">
+    <h3>未验证 / 风险清单（如实写，不含糊）</h3>
+    <ul>
+      <li><strong>T4 smoke 是合成缓存</strong>：步时与显存只说明入口能跑，真实 npz 的吞吐未测；真分片映射的成员数与 T4 曲线也未见仓库落盘证据。</li>
+      <li><strong>池 D 尚未出计数</strong>：RealTalk/ViCo 分项行数、record_counts 与 skipped.json 清单未回；双侧 ≥1,000 的门还没过，配对与上传都未开始。</li>
+      <li><strong>三臂尚未真跑</strong>：今日交付的是驱动、基准与命令；三臂在 Colab 的正式段还没起，keep/drop 结论未产出。</li>
+      <li><strong>post-DPO 对照尚未做</strong>：DPO 后 vs 前 vs official vs gt_ae 的横评表没有数据；5k 即使完成后也可能「不可区分」，那也照实写。</li>
+      <li><strong>麦克风双工与打断未验证</strong>：<code>reply_latency</code>、<code>barge_in</code> 仍为 INCONCLUSIVE；修法已备但未做端到端复跑；pet 侧 30 GB 后台拉取的落盘状态同样未验证。</li>
+    </ul>
+  </div>
+
+  <p>这一页本身的代码落点也交代一句：reports 管线由 item 31 在建（同一底座上 <code>lib/reports.js</code> 与补齐机制），图 1 的交互增强依赖其 <code>data-drawio</code> 机制；机制未合入时只显示静态 SVG 主图。明天如果只看一件事，先看池 D 的完成计数与 40 条抽样的二值判断——它们决定了 5k 何时上 Colab。</p>
+
+  <div class="sources">
+    <h3>参考来源</h3>
+    <ul>
+      <li>编排记录 item 11《接管 CyberVerse 项目工作》评论流（e877–e955 为本报告主要依据）；编排记录 item 25《全双工实时交互数字人》评论流（e717–e917）。</li>
+      <li><code>/Volumes/LEGION_PSSD/code/cyberverse</code> 仓库今日提交：DPO 线 <code>32bbd884</code>、<code>3cd45775</code>、<code>07904dd3</code>、<code>2ca2944f</code>、<code>f1336123</code>；全双工线 <code>8cc24e43</code>、<code>c1538c3a</code>、<code>d05b6c5f</code>、<code>2716381d</code>、<code>34bcdf8c</code>、<code>1613b045</code>、<code>41ed9025</code>、<code>0c874232</code>、<code>871b9f2f</code>、<code>c597d4a7</code>、<code>402b1085</code>、<code>3b4d1727</code>。</li>
+      <li><code>management/docs/avatarforcing-design.md</code>（论文配方转述）；<code>management/experiments/avatarforcing-training/20261103-stage7-dpo-smoke/report.md</code>（11 月 3 日链路验证）；<code>models/avatarforcing/UPSTREAM.md</code>（上游 pin）；<code>openspec/changes/full-duplex-hierarchical-intent-avatar/tasks.org</code> 与 <code>runbook-stage1.org</code>（阶段路线与命令）；<code>models/avatarforcing/configs/frozen-benchmark-20261206b.json</code>（冻结基准清单）；<code>scripts/train/avatarforcing/run_long_rollout.py</code>、<code>stage_frozen_benchmark.py</code>。</li>
+    </ul>
+  </div>
+</div>
