@@ -34,7 +34,7 @@ trigger: read-article 多图筛选时按需启用；可被 historical-narrative 
      /tmp/doc-intake-arxiv/<slug>/figures/ -o /tmp/doc-intake-arxiv/<slug>/images/
    ```
 2. **质量与视觉核查**：检查每个候选 `.webp` 文件大小 **> 1 KB**、关键图宽度建议 **≥ 1200 px**，并用 `read` 工具逐张视觉检查关键图确认非空白、无裁切截断、文字可读。
-3. **两步入库（不批量复制未使用图）**：列出每张图的用途与目标章节，仅将主稿/草稿确定引用的图片复制到 `~/code/assets/media/images/<slug>/`（如本轮只出清单，不写入该仓）。
+3. **两步入库（不批量复制未使用图）**：列出每张图的用途与目标章节，仅将主稿/草稿确定引用的图片复制到 `/Volumes/LEGION_PSSD/assets/media/images/<slug>/`（如本轮只出清单，不写入该仓）。
 
 ## 输出（写 `/tmp/doc-intake-arxiv/<slug>/image-collection.md`）
 

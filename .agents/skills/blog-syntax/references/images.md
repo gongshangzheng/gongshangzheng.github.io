@@ -35,7 +35,7 @@
 ## 2. 放置位置与上传前核验
 
 - **紧跟相关段落**：图片插入所讲解段落之后，不要集中堆叠在文章末尾。
-- **文件核对**：插入前运行 `ls ~/code/assets/media/images/<slug>/` 确认真实文件名与扩展名，禁止凭记忆猜测文件名；单页写完后运行 `node lib/lint-html.js src/pages/<slug>.html` 检查格式并查看图片/SVG 统计。
+- **文件核对**：插入前运行 `ls /Volumes/LEGION_PSSD/assets/media/images/<slug>/` 确认真实文件名与扩展名，禁止凭记忆猜测文件名；单页写完后运行 `node lib/lint-html.js src/pages/<slug>.html` 检查格式并查看图片/SVG 统计。
 - **图片理解与核对**：引用图片说明方法或实验趋势时，需用内置视觉读取能力查看实际图像，确认坐标轴、图例与正文描述一致。
 
 ---

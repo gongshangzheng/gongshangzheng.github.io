@@ -100,8 +100,8 @@ hero_tagline: "<核心贡献一句话>"
 从 `/tmp/doc-intake-arxiv/<slug>/images/` 筛选正文（或草稿）实际引用的 `.webp` 配图，**按需逐张复制**进仓库：
 
 ```bash
-mkdir -p ~/code/assets/media/images/<slug>/
-cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp ~/code/assets/media/images/<slug>/
+mkdir -p /Volumes/LEGION_PSSD/assets/media/images/<slug>/
+cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp /Volumes/LEGION_PSSD/assets/media/images/<slug>/
 ```
 
 ```html

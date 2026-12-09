@@ -23,7 +23,7 @@
 
 ```text
 ~/gongshangzheng.github.io/src/pages/<slug>.html
-~/code/assets/media/images/<slug>/
+/Volumes/LEGION_PSSD/assets/media/images/<slug>/
 ```
 
 ### 多页面模式（blog-multi）
@@ -33,7 +33,7 @@
 ~/gongshangzheng.github.io/src/pages/<slug>-ch01.html          ← 章节 1
 ~/gongshangzheng.github.io/src/pages/<slug>-ch02.html          ← 章节 2
 ...
-~/code/assets/media/images/<slug>/     ← 共享图片
+/Volumes/LEGION_PSSD/assets/media/images/<slug>/     ← 共享图片
 ```
 
 ## 8.3 写作模型模板
@@ -116,8 +116,8 @@ SLUG="<slug>"
   "/tmp/doc-intake-repo/${SLUG}/figures" -o "/tmp/doc-intake-repo/${SLUG}/images"
 
 # 仅复制文章实际引用的图片到站点 media/images/${SLUG}/
-mkdir -p ~/code/assets/media/images/${SLUG}/
-cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" ~/code/assets/media/images/${SLUG}/
+mkdir -p /Volumes/LEGION_PSSD/assets/media/images/${SLUG}/
+cp "/tmp/doc-intake-repo/${SLUG}/images/<selected-fig>.webp" /Volumes/LEGION_PSSD/assets/media/images/${SLUG}/
 ```
 
 ### 禁止事项

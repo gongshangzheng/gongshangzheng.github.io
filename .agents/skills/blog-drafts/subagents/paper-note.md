@@ -86,11 +86,11 @@ deepxiv paper <arxiv-id> --raw > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
 
 ### Step 5：按需复制图片并归档文本（可选）
 
-仅挑选草稿正文实际要引用的 1–2 张候选 WebP，从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制进 assets 仓的 `media/images/<slug>/`（本地 clone `~/code/assets`；未使用的候选图留在 `/tmp/` 即可）：
+仅挑选草稿正文实际要引用的 1–2 张候选 WebP，从 `/tmp/doc-intake-arxiv/<slug>/images/` 复制进 assets 仓的 `media/images/<slug>/`（本地 clone `/Volumes/LEGION_PSSD/assets`；未使用的候选图留在 `/tmp/` 即可）：
 
 ```bash
-mkdir -p ~/code/assets/media/images/<slug>
-cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp ~/code/assets/media/images/<slug>/
+mkdir -p /Volumes/LEGION_PSSD/assets/media/images/<slug>
+cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp /Volumes/LEGION_PSSD/assets/media/images/<slug>/
 ```
 
 草稿正文用 CDN 绝对 URL `![描述](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/<slug>/<selected-fig>.webp)` 引用，并将 `/tmp/doc-intake-arxiv/<slug>/sources/<slug>.md` 按需归档至 WeKnora `研究素材`。

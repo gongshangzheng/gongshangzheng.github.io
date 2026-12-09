@@ -61,7 +61,7 @@ cp "第一讲1.pdf" "$BLOG_MEDIA/dsp/"
 **当前工作机专属**：在 tangwen 当前工作机上，允许用 `~/.venv` + `PyMuPDF` 导出指定页。这是当前机器配置，不是通用环境假设。
 
 ```bash
-BLOG_IMG=~/code/assets/media/images/course-topic
+BLOG_IMG=/Volumes/LEGION_PSSD/assets/media/images/course-topic
 mkdir -p "$BLOG_IMG"
 ~/.venv/bin/python - <<'PY'
 import fitz, pathlib
@@ -78,7 +78,7 @@ PY
 通用可选方案：如果机器有 `pdftoppm`，可使用：
 
 ```bash
-BLOG_IMG=~/code/assets/media/images/course-topic
+BLOG_IMG=/Volumes/LEGION_PSSD/assets/media/images/course-topic
 mkdir -p "$BLOG_IMG"
 pdftoppm -png -r 300 -f 21 -l 21 "第一讲1.pdf" "$BLOG_IMG/convolution-def"
 # 输出: $BLOG_IMG/convolution-def-21.png
