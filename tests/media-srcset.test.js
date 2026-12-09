@@ -66,7 +66,7 @@ function repoRefOf(url) {
 
 /** The path a URL names inside the asset repo; a site-side path is already that. */
 function repoKeyOf(url) {
-  return cdnToRepoPath(url) || String(url).replace(/^\.\//, '');
+  return cdnToRepoPath(url) || localMediaPath(url) || String(url).replace(/^\.\//, '');
 }
 
 /**
@@ -91,11 +91,19 @@ function allCandidates(image) {
 
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 /**
- * Every own-CDN <img> carries this marker in src or srcset. Searched in the raw
- * bytes first: only ~14% of the built pages embed an own-CDN image, so decoding
- * the other 86% is pure cost. A page without the marker cannot hold one.
+ * Raw-byte pre-filter: a page that never mentions a media path cannot embed one.
+ * Both the current in-repo form (`media/...`) and the legacy jsDelivr form contain
+ * this substring, so one cheap check covers the pages worth decoding.
+ *
+ * 2026-12-09: 媒体从 jsDelivr 图床回到本仓 media/，扫描不再以 CDN 前缀为前提。
  */
-const OWN_CDN_MARKER = Buffer.from('cdn.jsdelivr.net/gh/gongshangzheng/assets@');
+const OWN_MEDIA_MARKER = Buffer.from('media/');
+
+/** Site-relative media path (`media/...`), or null for a third-party/absolute URL. */
+function localMediaPath(url) {
+  const s = String(url || '').replace(/^\.\//, '');
+  return s.startsWith('media/') ? s : null;
+}
 
 /** Attribute value of a tag, or null. Whitespace-prefixed so `data-src` never matches `src`. */
 function attrOf(tag, name) {
@@ -118,7 +126,7 @@ function parseCandidate(part) {
     label,
     // Descriptor → number, or null when it is not a bare "<int>w" width.
     width: widthMatch ? Number(widthMatch[1]) : null,
-    repoPath: cdnToRepoPath(url) || url.replace(/^\.\//, ''),
+    repoPath: cdnToRepoPath(url) || localMediaPath(url) || url.replace(/^\.\//, ''),
   };
 }
 
@@ -165,8 +173,8 @@ function scanPublic(publicDir) {
 
   for (const file of walk(publicDir, (p) => p.endsWith('.html'))) {
     const raw = fs.readFileSync(file);
-    if (raw.indexOf(OWN_CDN_MARKER) < 0) continue;
-    scan.pages += 1; // pages that actually embed an own-CDN image
+    if (raw.indexOf(OWN_MEDIA_MARKER) < 0) continue;
+    scan.pages += 1; // pages that actually embed an own-media image
     const page = path.relative(publicDir, file).replace(/\\/g, '/');
     const html = raw.toString('utf8');
     const pictures = pictureBlocks(html);
@@ -175,7 +183,8 @@ function scanPublic(publicDir) {
       const src = attrOf(tag, 'src');
       const srcset = attrOf(tag, 'srcset');
       const candidates = srcset ? srcset.split(',').map(parseCandidate) : [];
-      const repoPath = cdnToRepoPath(src) || candidates.map((c) => cdnToRepoPath(c.url)).find(Boolean) || null;
+      const repoPath = cdnToRepoPath(src) || localMediaPath(src)
+        || candidates.map((c) => cdnToRepoPath(c.url) || localMediaPath(c.url)).find(Boolean) || null;
       if (!repoPath) continue; // third-party or unparseable
       const picture = pictures.find((block) => match.index > block.start && match.index < block.end) || null;
       scan.images.push({
@@ -230,6 +239,27 @@ function skipIfNotBuilt(scan) {
  * descriptor, a candidate on another origin, a site-side candidate kept from the
  * transitional path — is a 404 waiting to happen, so it fails.
  */
+/**
+ * Candidates that name no file under public/.
+ *
+ * CDN 时代这条规则由 data/media-variants.json 担保（候选一定是图床上的派生图）；
+ * 2026-12-09 媒体回到本仓后，派生图由 build.js 生成到 public/media/，清单不再是
+ * 权威——真正能保证「候选可下载」的只有文件本身，所以改成查文件系统。
+ */
+function missingCandidateFiles(images, publicDir = PUBLIC_DIR) {
+  const bad = [];
+  for (const image of images) {
+    for (const candidate of allCandidates(image)) {
+      if (originOf(candidate.url)) continue; // third-party absolute URL: not ours to ship
+      const rel = localMediaPath(candidate.url) || String(candidate.url).replace(/^\.\//, '');
+      if (!fs.existsSync(path.join(publicDir, rel))) {
+        bad.push({ page: image.page, candidate: candidate.raw, rel });
+      }
+    }
+  }
+  return bad;
+}
+
 function undeclaredCandidates(images, variants) {
   const bad = [];
   for (const image of images) {
@@ -394,19 +424,19 @@ const tests = {
     }
   },
 
-  'built pages: every own-CDN srcset candidate is backed by data/media-variants.json': () => {
+  'built pages: 每个 srcset 候选都指向 build 生成的派生图（全量）': () => {
     const scan = builtOwnCdnImages();
     if (skipIfNotBuilt(scan)) return;
     const withSrcset = scan.images.filter((image) => image.srcset);
-    assert.ok(scan.images.length > 100, `只扫到 ${scan.images.length} 张自有 CDN 图片，扫描可能失效`);
+    assert.ok(scan.images.length > 100, `只扫到 ${scan.images.length} 张 media 图片，扫描可能失效`);
     assert.ok(withSrcset.length > 100, `只扫到 ${withSrcset.length} 个 srcset，扫描可能失效`);
 
-    const bad = undeclaredCandidates(scan.images, loadVariantManifest());
+    const bad = missingCandidateFiles(scan.images);
     assert.deepEqual(
-      bad.slice(0, 5),
+      bad.slice(0, 5).map((b) => `${b.page} → ${b.candidate}（public/${b.rel} 不存在）`),
       [],
-      `${bad.length} 个候选不在 data/media-variants.json 对应键下，例：` +
-        bad.slice(0, 3).map((b) => `${b.page} → ${b.candidate}（清单 ${JSON.stringify(b.declared)}）`).join('; ')
+      `${bad.length} 个 srcset 候选在 public/ 下没有对应文件，例：` +
+        bad.slice(0, 3).map((b) => `${b.page} → ${b.candidate}`).join('; ')
     );
   },
 

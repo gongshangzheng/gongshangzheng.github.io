@@ -16,6 +16,6 @@
 
 ---
 
-![大卫《拿破仑加冕》，1804年12月2日，巴黎圣母院](https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/media/images/daily-history/2026-12-02-napoleon-coronation.webp)
+![大卫《拿破仑加冕》，1804年12月2日，巴黎圣母院](media/images/daily-history/2026-12-02-napoleon-coronation.webp)
 
 #每日历史

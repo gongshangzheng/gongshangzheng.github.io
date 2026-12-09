@@ -6,19 +6,19 @@ const path = require('node:path');
  * 仓库级不变量：能用代码断言的，不再写在 skill 文档里。
  *
  * 这里编码的三条都来自真实事故：
- *  1. 媒体已外置到 gongshangzheng/assets，本仓没有 media/，任何相对 `media/...`
- *     引用都无法解析；历史欠账登记在 data/known-relative-media-refs.txt，只减不增。
+ *  1. 相对 `media/...` 引用必须指向仓内真实存在的文件。2026-12-09 媒体从
+ *     jsDelivr 图床回到本仓 media/ 之前，这条是反的（相对引用一律死链，欠账登记在
+ *     data/known-relative-media-refs.txt）；现在登记表已删，只留「不许有死链」。
  *  2. 媒体仓改名为 assets 后，旧仓名不得在内容里复现（2026-12-08 改名）。
  *  3. 页面里不得留下 Mac 绝对路径（daily-history 曾把 /Users/... 写进正文）。
  *
  * 债单模式（ratchet）：集合必须与文件完全相等。新引用让它失败，修好一处却没
  * 从债单删掉也让失败——两边都逼着债单缩小。
- * 更新债单：UPDATE_ALLOWLIST=1 node tests/run.js（只应在本轮确实修好时使用）。
+ * 更新 Mac 路径债单：UPDATE_ALLOWLIST=1 node tests/run.js（只应在本轮确实修好时使用）。
  */
 
 const ROOT = path.join(__dirname, '..');
 const PAGES = path.join(ROOT, 'src', 'pages');
-const ALLOWLIST = path.join(ROOT, 'data', 'known-relative-media-refs.txt');
 const MAC_ALLOWLIST = path.join(ROOT, 'data', 'known-mac-paths.txt');
 
 const PAGE_EXT = new Set(['.html', '.md', '.org']);
@@ -55,28 +55,7 @@ function collectRelativeMediaRefs() {
   return refs;
 }
 
-function readAllowlist() {
-  if (!fs.existsSync(ALLOWLIST)) return new Set();
-  return new Set(
-    fs
-      .readFileSync(ALLOWLIST, 'utf8')
-      .split('\n')
-      .map((l) => l.trim())
-      .filter((l) => l && !l.startsWith('#')),
-  );
-}
 
-function writeAllowlist(paths) {
-  const header = [
-    '# 历史欠账：页面里仍指向本仓 media/ 的相对引用（这些文件在旧仓、新仓、媒体仓都不存在）',
-    '#',
-    '# 本仓没有 media/ 目录，所以这些引用一律是死链。只减不增：',
-    '#   修好一处 → 从本文件删掉那一行；新增一处 → tests/repo-invariants.test.js 会失败。',
-    '# 生成/更新：UPDATE_ALLOWLIST=1 node tests/run.js',
-    '#',
-  ];
-  fs.writeFileSync(ALLOWLIST, [...header, ...paths.slice().sort(), ''].join('\n'));
-}
 
 function collectMacPaths() {
   const hits = new Map();
@@ -110,43 +89,24 @@ function collectPagesWith(pattern) {
 }
 
 const refs = collectRelativeMediaRefs();
-const allow = readAllowlist();
 
 const tests = {
-  '相对 media 引用：不多不少正好等于登记的历史欠账': () => {
-    const current = new Set(refs.keys());
-    const added = [...current].filter((p) => !allow.has(p)).sort();
-    const removed = [...allow].filter((p) => !current.has(p)).sort();
+  '相对 media 引用：每一条都指向仓内真实存在的文件': () => {
+    // 2026-12-09 媒体回到本仓 media/：相对引用不再是欠账，而是正确写法。
+    // 这条不变量的意思随之反过来：不能有指向不存在文件的死链。
+    const missing = [...refs.entries()]
+      .filter(([rel]) => !fs.existsSync(path.join(ROOT, rel.split('#')[0].split('?')[0])))
+      .sort((a, b) => a[0].localeCompare(b[0]));
 
-    if (process.env.UPDATE_ALLOWLIST === '1') {
-      writeAllowlist([...current]);
-      return;
-    }
-
-    const describe = (list) =>
-      list.map((p) => `    ${p}   ← ${refs.get(p) || '(已修好，请从债单删除)'}`).join('\n');
-
-    assert.equal(
-      added.length,
-      0,
-      `新增了相对 media 引用（本仓没有 media/，会变成死链）：\n${describe(added)}\n` +
-        `应改为 https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/<路径>`,
+    assert.deepEqual(
+      missing.slice(0, 5).map(([rel, page]) => `${rel}   ← ${page}`),
+      [],
+      `${missing.length} 处相对 media 引用指向 media/ 下不存在的文件，例：\n` +
+        missing.slice(0, 5).map(([rel, page]) => `    ${rel}   ← ${page}`).join('\n'),
     );
-    assert.equal(
-      removed.length,
-      0,
-      `债单里有 ${removed.length} 条已经不再出现，请从 data/known-relative-media-refs.txt 删掉：\n${describe(removed)}`,
-    );
+    assert.ok(refs.size > 1000, `只扫到 ${refs.size} 条相对 media 引用，扫描可能失效`);
   },
 
-  '债单文件存在且为空集即达标': () => {
-    assert.ok(
-      fs.existsSync(ALLOWLIST),
-      '缺少 data/known-relative-media-refs.txt；用 UPDATE_ALLOWLIST=1 node tests/run.js 生成',
-    );
-    // 空债单是目标状态，不是异常；扫描覆盖性由「多加一条引用就会失败」保证。
-    assert.equal(fs.readFileSync(ALLOWLIST, 'utf8').includes('UPDATE_ALLOWLIST'), true);
-  },
 
   '媒体仓旧名 images 不回流': () => {
     const hits = collectPagesWith(/gh\/gongshangzheng\/images@/);

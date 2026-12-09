@@ -34,10 +34,10 @@
 
 ## Media assets
 
-- Every image, PDF, audio and video file lives in the separate `gongshangzheng/assets` repository (local clone `/Volumes/LEGION_PSSD/assets`), never inside this repo. `src/assets/media/` holds only a handful of legacy files; do not add to it.
-- Reference an asset by the jsDelivr URL template `https://cdn.jsdelivr.net/gh/gongshangzheng/assets@main/<repo-path>` (for example `...@main/media/images/about/hero.webp`). Relative `media/...` paths no longer resolve: this repo has no `media/` directory.
-- Adding a new figure: commit it to `/Volumes/LEGION_PSSD/assets` under `media/images/<topic>/`, push, then reference the CDN URL. Regenerate the derivative tiers with `node scripts/build-cdn-variants.js`, which writes `data/media-variants.json`; that manifest is what makes `srcset` candidates resolvable and is part of the build fingerprint.
-- `data/media-dims.json` holds intrinsic pixel sizes. `lib/media-images.js` turns those plus the variant manifest into `srcset`/`sizes`; a missing entry means the `<img>` gets no `width`/`height` and the perf gate fails, so add the dimensions when you add the image.
+- Images, PDFs, audio and video live in this repo under `media/` — `media/images/<topic>/`, `media/audio/`, `media/pdf/`, `media/videos/`. Pages reference them with repo-relative paths (`src="media/images/<slug>/<file>.webp"`), and the build publishes the referenced ones to `/media/…`.
+- Adding a new figure: put the file in `media/images/<topic>/`, reference it as `media/images/<topic>/<file>.webp`, and add its pixel size to `data/media-dims.json`. `node build.js` generates the `.w960`/`.w1600` derivative tiers itself, so there is nothing to upload anywhere.
+- `data/media-dims.json` holds intrinsic pixel sizes. `lib/media-images.js` turns those plus the generated derivatives into `srcset`/`sizes`; a missing entry means the `<img>` gets no `width`/`height` and the perf gate fails, so add the dimensions when you add the image.
+- 2026-12-09: the project reverted from the separate `gongshangzheng/assets` jsDelivr host back to in-repo media (owner's decision: hosting every new image externally was too much friction, and local disk is affordable). Do not re-run the CDN migration; the note is in `openspec/changes/archive/2026-12-08-migrate-images-to-jsdelivr/`.
 
 ## Writing requirements
 

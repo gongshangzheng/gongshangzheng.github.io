@@ -22,3 +22,11 @@
 - 不动 `openspec/`、`src/`、`scripts/` 等与图片无关的部分
 - 不引入付费存储或需要备案的域名
 - 不处理 `media/videos/*.mp4`、`media/pdf/*.pdf` 之外的二进制（这两类在本次范围内，因为同属 7633 个文件）
+
+## 状态更新（2026-12-09）：本轮迁移已被撤销
+
+主人决定回到仓内媒体：每张新图都要先推图床仓再用 CDN 地址，摩擦过大；仓内媒体唯一的代价是本地磁盘，可以接受，仓库变大也接受。
+
+本次撤销做了什么：把 `media/` 从 `gongshangzheng/assets` 复制回本仓、`src/pages` 的 1843 处 jsDelivr 地址改回 `media/…` 相对路径、`lib/replace.js` 的 `MEDIA_CDN` 前缀清空（短代码生成的地址随之变本地）、派生图（`.w960`/`.w1600`）改回由 `build.js` 生成到 `public/media/`，并删掉 CI 里校验图床派生图与 `data/media-variants.json` 一致的步骤。
+
+不要重跑这套迁移。派生图清单 `data/media-variants.json` 与尺寸清单 `data/media-dims.json` 仍在，但含义已变：前者记录本地派生的宽度档位，不再对应远端发布物。

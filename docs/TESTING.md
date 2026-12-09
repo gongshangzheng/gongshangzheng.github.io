@@ -49,7 +49,7 @@ module.exports = { tests, name: 'mymodule' };
 | preview | 1 |
 | properties | 7 |
 | replace | 52 |
-| repo-invariants | 4 |
+| repo-invariants | 3 |
 | Slides | 1 |
 | taxonomy-alias-redirect | 2 |
 | toc | 35 |
@@ -57,6 +57,6 @@ module.exports = { tests, name: 'mymodule' };
 
 ## Coverage
 
-**Total:** 314 tests across 17 modules.
+**Total:** 313 tests across 17 modules.
 
 See `docs/coverage.md` for per-module breakdown.
