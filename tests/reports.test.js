@@ -111,6 +111,18 @@ const tests = {
       assert(page.includes('<pre class="mermaid"'), 'mermaid div processed');
       assert(!page.includes('meta-tag" data-cat='), 'no taxonomy links for uncategorized report');
       assert(!fs.existsSync(path.join(publicDir, 'reports', '_template', 'index.html')), '_template skipped');
+
+      // Directory index at /reports/ — same page template, link-only.
+      const indexFile = path.join(publicDir, 'reports', 'index.html');
+      assert(fs.existsSync(indexFile), 'reports index built');
+      const index = fs.readFileSync(indexFile, 'utf8');
+      assert(index.includes('<base href="/">'), 'index uses the page template');
+      assert(index.includes('临时报告归档'), 'index intro line present');
+      assert(index.includes(`href="reports/${REPORT_SLUG}/"`), 'index links to the report slug');
+      assert(index.includes('CyberVerse DPO'), 'index shows the report title');
+      assert(index.includes('<time>2026-12-09</time>'), 'index shows the report date');
+      assert(index.includes('robot report fixture'), 'index shows the report description');
+      assert(!index.includes('id="toc-sidebar"'), 'index has no TOC sidebar (toc: false)');
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   },
 
@@ -150,6 +162,15 @@ const tests = {
         for (const needle of needles) {
           assert(!text.includes(needle), `${name} contains report reference: ${needle}`);
         }
+        // The new /reports/ index must not leak into any listing either:
+        // zero references to reports/ anywhere on these surfaces.
+        assert(!text.includes('reports/'), `${name} contains a reports/ reference`);
+      }
+      // Post-graph index (written by build.js, not the fixture generators):
+      // cover it whenever it exists.
+      const postGraphFile = path.join(publicDir, 'post-graph-index.json');
+      if (fs.existsSync(postGraphFile)) {
+        assert(!fs.readFileSync(postGraphFile, 'utf8').includes('reports/'), 'post-graph-index.json contains a reports/ reference');
       }
       // Whole public tree: nothing else (taxonomy pages, post-graph data,
       // sitemap if present) may reference the report either.
@@ -164,6 +185,8 @@ const tests = {
       const offenders = [];
       for (const file of walkFiles(publicDir)) {
         if (file.includes(path.join('reports', REPORT_SLUG))) continue;
+        // reports/index.html is the one allowed referencing surface.
+        if (file === path.join(publicDir, 'reports', 'index.html')) continue;
         const text = fs.readFileSync(file, 'utf8');
         for (const needle of needles) {
           if (text.includes(needle)) offenders.push(path.relative(publicDir, file) + ' → ' + needle);
@@ -171,6 +194,43 @@ const tests = {
       }
       assert.deepEqual(offenders, [], offenders.slice(0, 5).join('\n'));
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
+  },
+
+  'reports index: lists every report newest-first; empty case says 暂无报告'() {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'reports-index-'));
+    try {
+      const { templates, publicDir } = makeBase(root);
+      const mk = (slug, title, date, description) => {
+        const dir = path.join(root, 'src', 'reports', slug);
+        fs.mkdirSync(dir, { recursive: true });
+        fs.writeFileSync(path.join(dir, 'index.html'),
+          `---\ntitle: "${title}"\ndescription: "${description}"\ndate: ${date}\n---\n<p>body</p>`);
+      };
+      mk('2026-01-01-old', '旧报告', '2026-01-01', 'old desc');
+      mk('2026-02-02-new', '新报告', '2026-02-02', 'new desc');
+      const paths = { root, src: path.join(root, 'src'), pages: path.join(root, 'src', 'pages'), templates, public: publicDir };
+      const buildContext = (page = {}) => ({ base_url: '/', title: 't', description: 'd', ...page });
+      const stats = buildReports(paths, [], buildContext, {});
+      assert.equal(stats.indexed, 2, JSON.stringify(stats));
+      const index = fs.readFileSync(path.join(publicDir, 'reports', 'index.html'), 'utf8');
+      for (const needle of ['href="reports/2026-01-01-old/"', 'href="reports/2026-02-02-new/"', '旧报告', '新报告', '<time>2026-01-01</time>', '<time>2026-02-02</time>', 'old desc', 'new desc']) {
+        assert(index.includes(needle), `index missing: ${needle}`);
+      }
+      assert(index.indexOf('reports/2026-02-02-new/') < index.indexOf('reports/2026-01-01-old/'), 'newest report first');
+    } finally { fs.rmSync(root, { recursive: true, force: true }); }
+
+    const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'reports-index-empty-'));
+    try {
+      const { templates, publicDir } = makeBase(empty);
+      fs.mkdirSync(path.join(empty, 'src', 'reports'), { recursive: true });
+      const paths = { root: empty, src: path.join(empty, 'src'), pages: path.join(empty, 'src', 'pages'), templates, public: publicDir };
+      const buildContext = (page = {}) => ({ base_url: '/', title: 't', description: 'd', ...page });
+      const stats = buildReports(paths, [], buildContext, {});
+      assert.equal(stats.indexed, 0, JSON.stringify(stats));
+      const index = fs.readFileSync(path.join(publicDir, 'reports', 'index.html'), 'utf8');
+      assert(index.includes('暂无报告'), 'empty index says 暂无报告');
+      assert(!index.includes('report-list'), 'empty index has no report list');
+    } finally { fs.rmSync(empty, { recursive: true, force: true }); }
   },
 
   // Pages already load optional mechanisms on demand (config.json shortcode_deps

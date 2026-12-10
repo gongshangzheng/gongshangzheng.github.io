@@ -25,7 +25,15 @@ all relative URLs resolve from the site root.
 
 ## How they are linked
 
-There is no index page for reports by design. Distribute direct links, e.g.
+`lib/reports.js` also builds a directory index at `public/reports/index.html` (`/reports/`):
+newest first by frontmatter `date`, each entry linking to `reports/<slug>/` with its `title`,
+date, and `description`, rendered through the same page template as articles. The index is
+link-only exactly like the reports themselves — it is generated only by `buildReports`, is not
+added to `config.json` nav, and never enters the home page, posts list, RSS, taxonomy, search
+index, or post graph; reach it by direct link (`/reports/`), and it shows「暂无报告」when no
+report exists yet.
+
+Distribute direct links, e.g.
 `https://gongshangzheng.github.io/reports/2026-12-09-cyberverse-dpo-duplex/`.
 An article may link to a report with a plain `<a href="reports/<slug>/">…</a>`;
 reports may link back to articles the same way (`posts`/slugs still resolve because

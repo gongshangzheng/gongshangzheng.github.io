@@ -110,7 +110,7 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 5. `copyDir(PATHS.media → public/media)` — 只复制页面实际引用的媒体（`scanReferencedMedia()` 扫描 `src/pages` 与 `src/reports` 的 `src`/`href`/`poster`/`data-drawio` 等 `media/…` 引用，加 `readMediaKeepList()` 的白名单）；`media/` 不存在时空转。旧版本按目录全量复制，7696 个文件里 5956 个没有任何页面指向
 6. `collectPosts(rawByFile)` — 遍历 `src/pages/` 收集文章元数据，并缓存全文供后续步骤复用（`writePublic` 采用 `fs.renameSync` 原子写入）
 7. `buildArticles()` — 为每篇文章生成完整 HTML（frontmatter → hero → body（含 `.ch fade-in` 归一化）→ TOC → meta → footer → sidebar；shortcode 依赖由 `lib/config.js` 的 `SHORTCODE_DEPS` 驱动，无 `lib/shortcode-deps.js`）
-8. `buildReports()` — 构建 `src/reports/<slug>/index.html` → `public/reports/<slug>/index.html`，并把报告本目录 assets 原样复制；报告复用 buildArticles 管线（`onlyFiles` + `forceArticle` + `onOutputPath` 三个选项），但永不进入首页/posts/RSS/taxonomy/search/post-graph
+8. `buildReports()` — 构建 `src/reports/<slug>/index.html` → `public/reports/<slug>/index.html`，并把报告本目录 assets 原样复制；报告复用 buildArticles 管线（`onlyFiles` + `forceArticle` + `onOutputPath` 三个选项），但永不进入首页/posts/RSS/taxonomy/search/post-graph。构建后由 `buildReportsIndex`（同文件）从各报告 frontmatter 生成 link-only 目录页 `public/reports/index.html`（`/reports/`，经 `assemblePage` 同模板渲染，按 date 新→旧；无报告时显示「暂无报告」），同样不进任何列表与导航
 9. `buildPostsPage()` — 生成 `posts.html` 列表页
 10. `buildTaxonomyPages()` — 生成 `tags/` 与多层 `categories/` 索引页
 11. `buildSearch()` — 生成 `search-index.json`（客户端搜索用）
