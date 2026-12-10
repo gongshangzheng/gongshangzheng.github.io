@@ -252,9 +252,24 @@ const tests = {
     const b = buildOneReport('<div class="mermaid">graph TD\nA --> B</div>');
     try {
       const page = b.read();
-      assert(page.includes('mermaid.min.js'), 'mermaid CDN injected');
+      assert(page.includes('assets/js/mermaid.min.js'), 'mermaid library injected from local assets');
+      assert(!page.includes('cdn.jsdelivr.net/npm/mermaid'), 'mermaid must not come from the CDN (a blocked CDN once blanked the page)');
       assert(page.includes('mermaid-init.js'), 'mermaid runtime injected');
     } finally { b.clean(); }
+  },
+
+  // Regression (2026-12-10 blank-page bug): .fade-in content must not depend
+  // on JS to become visible. The hidden state is gated behind .js-reveal,
+  // which only the inline bootstrap in _base.html adds.
+  'fade-in: hidden state gated behind .js-reveal, bootstrap runs before the stylesheet'() {
+    const css = fs.readFileSync(path.join(__dirname, '..', 'assets/css/modules/layout.css'), 'utf8');
+    assert(/\.js-reveal \.fade-in \{[^}]*opacity:\s*0/.test(css), 'hidden state scoped to .js-reveal');
+    assert(!/^\.fade-in\s*\{/m.test(css), 'no bare .fade-in rule hiding content without JS');
+    assert(fs.existsSync(path.join(__dirname, '..', 'assets/js/mermaid.min.js')), 'vendored local mermaid.min.js exists');
+    const base = fs.readFileSync(path.join(__dirname, '..', 'src/templates/_base.html'), 'utf8');
+    const markAt = base.indexOf("classList.add('js-reveal')");
+    assert(markAt >= 0, '_base.html adds js-reveal');
+    assert(markAt < base.indexOf('assets/css/hugo-theme.css'), 'js-reveal bootstrap runs before the stylesheet link');
   },
 
   'reports: mathjax only with both flag and markup'() {

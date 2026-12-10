@@ -192,7 +192,7 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 | `docref` | `{{< docref "path.pdf" page=12 title="标题" >}}` | 轻量课件引用卡片（同上，走 CDN） |
 | `docpage` | `{{< docpage "path.pdf" page=12 title="标题" >}}` | 沉浸式 PDF 页面渲染（`mediaUrl()` 把相对路径与 `/media/…` 一并展开成自有 CDN 绝对 URL） |
 | `docpages` | `{{< docpages "path.pdf" pages="2,4-6" title="标题" >}}` | 多页 PDF 渲染 |
-| `mermaid` | `{{< mermaid >}}graph TD...{{< /mermaid >}}` | Mermaid 流程图 |
+| `mermaid` | `{{< mermaid >}}graph TD...{{< /mermaid >}}` | Mermaid 流程图（库为本地 vendored `assets/js/mermaid.min.js`，`config.json` 的 `shortcode_deps.js` 引用、无 CDN 条目；2026-12-10 起，CDN 阻塞曾导致整页空白） |
 | `functionplot` | `{{< functionplot title="..." height="300" >}}JS{{< /functionplot >}}` | 数学函数图 |
 | `jsxgraph` | `{{< jsxgraph title="..." height="300" >}}JS{{< /jsxgraph >}}` | 交互式几何图 |
 
@@ -291,6 +291,7 @@ date = 2025-01-01
 | article-footer 在 wrap 外 | hasSourceWrap 分支把 footer 追加到 wrap 的 `</div>` 之后 | lastIndexOf('</div>') 定位并插入 |
 | MathJax 配置被 CDN 覆盖 | CDN `<script>` 在 `window.MathJax` 配置之前 | 调换顺序：config 先，CDN 后 |
 | 亮色模式代码文字看不见 | prism-tomorrow 是暗色主题，亮底浅字 | `html:not(.dark) pre code { color: #24292e !important }` |
+| 整页空白（JS 被墙/失败时正文不可见） | `.fade-in { opacity: 0 }` 无条件隐藏正文，揭示依赖 `runtime.bundle.js` 的 IntersectionObserver；页头阻塞脚本卡住时 `visible` 永不加上 | 隐藏态改为 `.js-reveal .fade-in`（`assets/css/modules/layout.css`），`src/templates/_base.html` 的 `<head>` 首行内联脚本加 `js-reveal` 类；无 JS 时正文直接可见（回归测试在 `tests/reports.test.js`） |
 
 ---
 
