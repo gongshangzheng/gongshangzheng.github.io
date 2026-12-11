@@ -409,6 +409,13 @@ async function build() {
 
   fs.mkdirSync(PATHS.public, { recursive: true });
 
+  // Make sure the vendored draw.io viewer exists before assets are copied.
+  // Best-effort: a failed download keeps the existing copy (or falls back to
+  // static <img> rendering in drawio-init.js) and never fails the build.
+  try {
+    execFileSync(process.execPath, [path.join(__dirname, 'scripts', 'vendor-drawio-viewer.js')], { stdio: 'inherit' });
+  } catch (_) { /* vendor script handles its own errors and never exits non-zero */ }
+
   const assetStats = copyDir(
     PATHS.assets,
     path.join(PATHS.public, 'assets'),

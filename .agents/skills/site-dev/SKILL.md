@@ -104,7 +104,8 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 
 **build.js 流程**：
 1. `runTests()` — 全部回归测试门禁
-2. `rm public/` — 清理旧构建
+2. `scripts/vendor-drawio-viewer.js` — 确保 `assets/js/drawio-viewer/viewer-static.min.js` 在仓内（缺失时从固定 URL 拉取并 stamp `data/drawio-viewer-version.json`；失败只警告、用已有副本或静态 fallback，永不中断构建）
+3. `rm public/` — 清理旧构建
 3. `convertMediaImagesToWebP()` — 把 `media/images/` 里的 PNG/JPG/PDF 用 `cwebp` 转成 WebP 并改文章引用，转换成功后删掉原文件；`originals/` 子目录被显式跳过，用来留原图。
 4. `copyDir(assets)` — 复制 `assets/` 下 CSS/JS/图标到 `public/assets/`，跳过 `css/hugo-theme.css`、`css/css-manifest.json` 与 `css/modules/`
 5. `copyDir(PATHS.media → public/media)` — 只复制页面实际引用的媒体（`scanReferencedMedia()` 扫描 `src/pages` 与 `src/reports` 的 `src`/`href`/`poster`/`data-drawio` 等 `media/…` 引用，加 `readMediaKeepList()` 的白名单）；`media/` 不存在时空转。旧版本按目录全量复制，7696 个文件里 5956 个没有任何页面指向
@@ -193,6 +194,8 @@ FORCE_BUILD=1 node build.js  # 跳过测试强制构建（仅紧急用）
 | `docpage` | `{{< docpage "path.pdf" page=12 title="标题" >}}` | 沉浸式 PDF 页面渲染（`mediaUrl()` 把相对路径与 `/media/…` 一并展开成自有 CDN 绝对 URL） |
 | `docpages` | `{{< docpages "path.pdf" pages="2,4-6" title="标题" >}}` | 多页 PDF 渲染 |
 | `mermaid` | `{{< mermaid >}}graph TD...{{< /mermaid >}}` | Mermaid 流程图（库为本地 vendored `assets/js/mermaid.min.js`，`config.json` 的 `shortcode_deps.js` 引用、无 CDN 条目；2026-12-10 起，CDN 阻塞曾导致整页空白） |
+| MathJax | frontmatter `mathjax: true` + 正文含数学标记时由 `lib/generators/articles.js` 门控注入 | 公式排版（本地 vendored `assets/js/mathjax/`，`tex-svg.js` 入口 + `loader.paths.mathjax` 指到本地目录，`input/tex/extensions/` 与 SVG 字体按需从本地加载；`npm i -D mathjax@3.2.2` 后整目录拷贝 `es5/` 的运行时子集；2026-12-11 本地化，避免 jsDelivr CDN 路径） |
+| drawio viewer | `config.json` `shortcode_deps[drawio-viewer]`（命中 `data-drawio=` 才注入） | .drawio 图交互查看（本地 vendored `assets/js/drawio-viewer/viewer-static.min.js`，构建期由 `scripts/vendor-drawio-viewer.js` 从固定 URL 拉取并 stamp `data/drawio-viewer-version.json`，下载失败不中断构建；静态 `<img>` fallback 保留；2026-12-11 本地化） |
 | `functionplot` | `{{< functionplot title="..." height="300" >}}JS{{< /functionplot >}}` | 数学函数图 |
 | `jsxgraph` | `{{< jsxgraph title="..." height="300" >}}JS{{< /jsxgraph >}}` | 交互式几何图 |
 

@@ -248,6 +248,16 @@ const tests = {
     } finally { b.clean(); }
   },
 
+  'reports: mathjax page gets the vendored tex-svg from local assets'() {
+    const b = buildOneReport('<p>公式 $$E=mc^2$$ 成立</p>', 'mathjax: true\n');
+    try {
+      const page = b.read();
+      assert(page.includes('assets/js/mathjax/tex-svg.js'), 'MathJax entry loads from the vendored local copy');
+      assert(!page.includes('cdn.jsdelivr.net/npm/mathjax'), 'MathJax must not come from the CDN (offline build must still typeset)');
+      assert(page.includes('loader: {paths: {mathjax'), 'loader.paths.mathjax pinned to the local directory');
+    } finally { b.clean(); }
+  },
+
   'reports: mermaid page gets mermaid assets from the shared registry'() {
     const b = buildOneReport('<div class="mermaid">graph TD\nA --> B</div>');
     try {
@@ -283,11 +293,12 @@ const tests = {
     } finally { markupOnly.clean(); }
   },
 
-  'reports: drawio marker injects viewer runtime from the shared registry'() {
+  'reports: drawio marker injects the vendored viewer from the shared registry'() {
     const b = buildOneReport('<div data-drawio="reports/x/arch.svg"></div>');
     try {
       const page = b.read();
-      assert(page.includes('viewer-static.min.js'), 'draw.io viewer CDN injected');
+      assert(page.includes('assets/js/drawio-viewer/viewer-static.min.js'), 'vendored draw.io viewer injected from local assets');
+      assert(!page.includes('viewer.diagrams.net'), 'draw.io viewer must not come from the CDN (a blocked CDN once blanked the page)');
       assert(page.includes('drawio-init.js'), 'draw.io fallback runtime injected');
     } finally { b.clean(); }
   },

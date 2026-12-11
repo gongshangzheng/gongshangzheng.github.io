@@ -113,6 +113,29 @@ const tests = {
     assert.deepEqual(hits, [], '媒体仓已改名为 assets，这些页面仍在引用旧仓名');
   },
 
+  '外部脚本库不得走 CDN：mathjax 与 draw.io viewer 都在仓内': () => {
+    // 2026-12-11 第三方运行库本地化（与 mermaid 同一策略）：CDN 一被墙页面就
+    // 空白，本地化后零机制页面照旧零引用，有机制的页面全部从 assets/ 加载。
+    for (const [rel, marker] of [
+      ['assets/js/mathjax/tex-svg.js', 'MathJax 入口'],
+      ['assets/js/mathjax/input/tex/extensions/autoload.js', 'MathJax 按需扩展'],
+      ['assets/js/mathjax/output/svg/fonts/tex.js', 'MathJax SVG 字体数据'],
+      ['assets/js/drawio-viewer/viewer-static.min.js', 'draw.io viewer'],
+      ['assets/js/mermaid.min.js', 'mermaid'],
+    ]) {
+      assert.ok(fs.existsSync(path.join(ROOT, rel)), `${marker} 必须在仓内：${rel}`);
+    }
+    const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'config.json'), 'utf8'));
+    for (const dep of config.shortcode_deps) {
+      for (const url of dep.cdn || []) {
+        assert.ok(!/viewer\.diagrams\.net|mathjax/.test(url), `shortcode_deps[${dep.id}] 不得再引用 CDN：${url}`);
+      }
+    }
+    // MathJax 注入路径（lib/generators/articles.js）不再产生 jsdelivr 引用。
+    const articles = fs.readFileSync(path.join(ROOT, 'lib/generators/articles.js'), 'utf8');
+    assert.ok(!articles.includes('cdn.jsdelivr.net/npm/mathjax'), 'articles.js 不得再引用 MathJax CDN');
+  },
+
   '页面里的 Mac 绝对路径只剩登记的历史欠账': () => {
     const current = collectMacPaths();
     const allow = readSimpleList(MAC_ALLOWLIST);

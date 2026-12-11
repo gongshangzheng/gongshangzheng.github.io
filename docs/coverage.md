@@ -3,7 +3,7 @@
 | Module | Tests |
 |--------|-------|
 | build-fingerprint | 11 |
-| generator | 88 |
+| generator | 89 |
 | lint-html | 28 |
 | media-images | 1 |
 | media-srcset | 13 |
@@ -13,11 +13,11 @@
 | preview | 1 |
 | properties | 7 |
 | replace | 52 |
-| repo-invariants | 3 |
-| reports | 11 |
+| repo-invariants | 4 |
+| reports | 14 |
 | Slides | 1 |
 | taxonomy-alias-redirect | 2 |
 | toc | 35 |
 | transform-safety | 5 |
 
-**Total:** 312 tests across 17 modules.
+**Total:** 317 tests across 17 modules.

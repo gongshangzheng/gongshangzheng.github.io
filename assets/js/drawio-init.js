@@ -1,6 +1,10 @@
 /* drawio-init — interactive .drawio.svg / .drawio viewer with static fallback.
    Registry entry "drawio-viewer" (config.json shortcode_deps) injects this file
-   plus viewer-static.min.js only into pages that contain data-drawio=.
+   plus the vendored viewer-static.min.js (assets/js/drawio-viewer/, kept in
+   sync by scripts/vendor-drawio-viewer.js) only into pages that contain
+   data-drawio=. The viewer is served with a blocking <script> tag before this
+   file, so window.GraphViewer is normally defined immediately; the poll below
+   only covers the degraded case where the vendored file failed to load.
 
    The container gets a child div.mxgraph[data-mxgraph] whose config points at
    the diagram URL ({url: …}); the viewer fetches and parses it (.drawio XML,
@@ -48,8 +52,8 @@
     };
 
     // viewer-static.min.js is injected with a plain (blocking) <script> tag by
-    // the dep registry, but a blocked CDN still fires load on this file — so
-    // poll briefly for the API before giving up.
+    // the dep registry (a blocked or missing file still fires load on this
+    // script) — so poll briefly for the API before giving up.
     let tries = 0;
     const timer = setInterval(() => {
       tries++;

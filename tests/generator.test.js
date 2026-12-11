@@ -11,6 +11,8 @@ const { REGISTRY_PATH, ensureArticleSlugs, getArticleSlug } = require('../lib/ar
 const { transformLatex, transformMarkdownTables, transformTableCaptionScroll, buildArticles, taxonomySlug, categoryUrl, subcategoryUrl, renderSortableList, buildIndex } = require('../lib/generator');
 const { walkDir } = require('../lib/utils');
 
+const ROOT = path.resolve(__dirname, '..');
+
 // Mock fs/marked deps for unit testing
 const mockFs = {
   readFileSync: (p, enc) => {
@@ -299,6 +301,23 @@ const tests = {
       assert(!offPage.includes('mathjax@3'), 'no MathJax CDN script for mathjax: false');
       const onPage = fixture.read('math');
       assert(onPage.includes('window.MathJax'), 'mathjax: true still loads MathJax');
+      assert(onPage.includes('assets/js/mathjax/tex-svg.js'), 'MathJax entry loads from the vendored local copy');
+      assert(!onPage.includes('cdn.jsdelivr.net/npm/mathjax'), 'no MathJax CDN script for mathjax: true');
+      assert(onPage.includes('loader: {paths: {mathjax'), 'inline config pins loader.paths.mathjax so on-demand extensions resolve locally');
+      assert(fs.existsSync(path.join(ROOT, 'assets/js/mathjax/tex-svg.js')), 'vendored tex-svg.js exists in assets');
+      assert(fs.existsSync(path.join(ROOT, 'assets/js/mathjax/input/tex/extensions/ams.js')), 'TeX extensions vendored for on-demand loading');
+    } finally { fixture.clean(); }
+  },
+
+  'buildArticles: drawio pages load the vendored viewer, not the CDN': () => {
+    const fixture = buildArticleFixture({
+      'diagram.html': '---\ntitle: Diagram\n---\n<div data-drawio="media/images/x/arch.drawio"></div>\n'
+    });
+    try {
+      const page = fixture.read('diagram');
+      assert(page.includes('assets/js/drawio-viewer/viewer-static.min.js'), 'vendored viewer-static.min.js injected');
+      assert(!page.includes('viewer.diagrams.net'), 'no CDN viewer reference (a blocked CDN once blanked the page)');
+      assert(fs.existsSync(path.join(ROOT, 'assets/js/drawio-viewer/viewer-static.min.js')), 'vendored viewer file exists in assets');
     } finally { fixture.clean(); }
   },
 
