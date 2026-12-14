@@ -73,6 +73,7 @@ assets/
     plots.css             # functionplot / jsxgraph 样式
     slides.css            # 幻灯片样式
   js/                     # 站点前端运行时脚本（dark-mode, search, citation, toc 等）
+    runtime/                # 合并进 runtime.bundle.js 的运行时片段；heading-collapse.js 负责正文标题折叠
 public/                   # 构建输出（git deploy 目标，CI 自动生成）
 tests/
   run.js                  # 测试运行器（自动发现 tests/*.test.js）
@@ -294,6 +295,14 @@ date = 2025-01-01
 | 整页空白（JS 被墙/失败时正文不可见） | `.fade-in { opacity: 0 }` 无条件隐藏正文，揭示依赖 `runtime.bundle.js` 的 IntersectionObserver；页头阻塞脚本卡住时 `visible` 永不加上 | 隐藏态改为 `.js-reveal .fade-in`（`assets/css/modules/layout.css`），`src/templates/_base.html` 的 `<head>` 首行内联脚本加 `js-reveal` 类；无 JS 时正文直接可见（回归测试在 `tests/reports.test.js`） |
 
 ---
+
+## 正文标题折叠
+
+`lib/toc.js` 的 `processHeadings` 为进入正文大纲的 `h2`–`h6` 和旧式标题块输出 `data-collapsible` 与 `data-collapsed`，默认值分别为 `true` 和 `false`。作者可在源 HTML 写 `data-collapsible="false"` 禁用折叠，或写 `data-collapsed="true"` 默认收起；禁用折叠时始终展开。
+
+`build.js` 将 `assets/js/runtime/heading-collapse.js` 纳入共享运行时包。运行时按 `#toc-nav` 已生成的标题 ID 和层级确定章节边界，给有内容的可折叠标题添加按钮。`assets/css/modules/chapter.css` 定义按钮和隐藏态；禁用 JavaScript 时，正文完整可读。
+
+桌面目录、移动目录和同页锚点在滚动前展开遮挡目标的章节，直接访问带片段的 URL 也使用相同的揭示逻辑。`assets/js/runtime/toc.js` 的滚动跟踪跳过隐藏的标题。
 
 ## 测试约定
 

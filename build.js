@@ -206,6 +206,7 @@ const RUNTIME_BUNDLE_SOURCES = [
   'runtime/nav.js',
   'runtime/theme.js',
   'runtime/music.js',
+  'runtime/heading-collapse.js',
   'runtime/toc.js',
   'runtime/mobile-toc.js',
   'runtime/search.js',

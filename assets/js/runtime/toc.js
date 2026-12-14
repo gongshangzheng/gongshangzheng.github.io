@@ -399,6 +399,9 @@
     // container (.ch) rather than the nearest scrollable ancestor (.wrap).
     for (var i = 0; i < headingElements.length; i++) {
       var el = headingElements[i];
+      // Collapsed sections hide their headings; a hidden heading keeps its old
+      // document position and would otherwise win the active-section race.
+      if (!el.getClientRects().length) continue;
       var absTop = el.getBoundingClientRect().top + window.pageYOffset;
       if (absTop <= scrollPos) {
         current = el;

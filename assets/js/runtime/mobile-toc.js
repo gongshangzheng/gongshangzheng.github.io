@@ -55,12 +55,12 @@
 
   // Close on link click & smooth scroll
   mobileNav.addEventListener('click', function(e) {
-    if (e.target.tagName === 'A') {
-      e.preventDefault();
-      closeDrawer();
-      var target = document.getElementById(e.target.getAttribute('href').slice(1));
-      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
+    var link = e.target.closest('a[href]');
+    if (!link) return;
+    e.preventDefault();
+    closeDrawer();
+    var target = document.getElementById(link.getAttribute('href').slice(1));
+    if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 })();
 
