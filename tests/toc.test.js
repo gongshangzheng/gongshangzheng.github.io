@@ -113,6 +113,46 @@ const tests = {
     assert(!out.includes('id="Example-Detail"'));
   },
 
+  // ===== heading collapse attributes =====
+
+  'processHeadings: native and legacy outline headings get default collapse attributes': () => {
+    const html = `<h2>Native</h2><div class="ch-title">Chapter</div><div class="ch-subtitle">Subtitle</div><div class="section-title">Section</div><h3>Sub Native</h3>`;
+    const { html: out, headings } = processHeadings(html);
+    assert.equal(headings.length, 5);
+    assert.equal((out.match(/data-collapsible="true"/g) || []).length, 5, out);
+    assert.equal((out.match(/data-collapsed="false"/g) || []).length, 5, out);
+    assert.equal((out.match(/data-collapsible=/g) || []).length, 5, out);
+    assert.equal((out.match(/data-collapsed=/g) || []).length, 5, out);
+  },
+
+  'processHeadings: author collapse overrides are preserved and disabling collapse forces expanded': () => {
+    const html = `<h2 data-collapsed="true">Collapsed</h2><h2 data-collapsible="false" data-collapsed="true">Locked Open</h2><div class="ch-title" data-collapsed=true>Legacy Collapsed</div><div class="section-title" data-collapsible="false" data-collapsed="true">Legacy Locked</div>`;
+    const { html: out } = processHeadings(html);
+    assert(out.includes('id="Collapsed" data-collapsible="true" data-collapsed="true"'), out);
+    assert(out.includes('id="Locked-Open" data-collapsible="false" data-collapsed="false"'), out);
+    assert(out.includes('id="Legacy-Collapsed" data-collapsible="true" data-collapsed="true"'), out);
+    assert(out.includes('id="Legacy-Locked" data-collapsible="false" data-collapsed="false"'), out);
+    assert.equal((out.match(/data-collapsible=/g) || []).length, 4, out);
+    assert.equal((out.match(/data-collapsed=/g) || []).length, 4, out);
+  },
+
+  'processHeadings: invalid values and unrelated attributes preserve the collapse defaults': () => {
+    const html = `<h2 data-collapsible="yes" data-collapsed='true'>Invalid Collapsible</h2><h3 data-collapsed="maybe" data-collapsible-example="false" title=' data-collapsed="true"'>Invalid Collapsed</h3>`;
+    const { html: out } = processHeadings(html);
+    assert(out.includes('id="Invalid-Collapsible" data-collapsible="true" data-collapsed="true"'), out);
+    assert(out.includes('id="Invalid-Collapsed" data-collapsible="true" data-collapsed="false"'), out);
+    assert(out.includes(`data-collapsible-example="false" title=' data-collapsed="true"'`), out);
+  },
+
+  'processHeadings: page title and headings outside the outline get no collapse attributes': () => {
+    const html = `<h1>Page Title</h1><h2>Main</h2><div class="def-box"><h3>Inside Box</h3></div>`;
+    const { html: out, headings } = processHeadings(html);
+    assert.equal(headings.length, 1);
+    assert(out.includes('<h1>Page Title</h1>'), out);
+    assert(out.includes('<h3>Inside Box</h3>'), out);
+    assert.equal((out.match(/data-collapsible=/g) || []).length, 1, out);
+  },
+
   // ===== buildTocHtml =====
 
   'buildTocHtml: empty headings returns empty string': () => {
