@@ -1,0 +1,529 @@
+---
+title: "Harness Engineering 综合调研：从 DeepSeek Super-agent 到 torcho 的等待、角色与状态边界"
+description: "分层核对 DeepSeek Super-agent 的文章主张、原型实现与其他 harness 研究，再把等待登记、会话恢复、角色状态和写域边界整理为 torcho 的设计建议。"
+date: 2026-12-17
+toc: true
+css_modules: []
+hero_title: "Harness Engineering 综合调研"
+hero_sub: "DeepSeek Super-agent · 事件驱动等待 · 角色与状态边界"
+hero_tagline: "核验口径：DeepSeek 官方文章与原型源码（2026-10-31 / 11-01）、arXiv 论文与官方工程文档，截至 2026-12-17；torcho 部分为设计建议。"
+---
+
+<div class="stats">
+  <div class="stat"><span class="num">5</span><span class="label">DeepSeek 文章提出的架构部分</span></div>
+  <div class="stat"><span class="num">15,205</span><span class="label">原型 src/ 下 TypeScript/TSX 行数</span></div>
+  <div class="stat"><span class="num">60</span><span class="label">原型仓库测试文件</span></div>
+  <div class="stat"><span class="num">9</span><span class="label">torcho 现行 Run 状态数</span></div>
+</div>
+
+<div class="callout"><strong>范围与证据边界。</strong>本报告把材料分成三层：DeepSeek 官方文章与原型仓库的第一手材料；其他论文、开源项目与工程文档；以及本文对 torcho 的设计建议。第一层区分文章主张、原型实现与第三方解读；第二层只整理独立来源及其证据类型；第三层明确标注为本文分析，不代表 DeepSeek、论文作者或 torcho 现有实现。核验截至 2026-12-17；2026 年的 harness 论文均为预印本，厂商文档中的性能数字属于自报。</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">概览</div>
+  <div class="ch-title">三类材料分开读，才能看清可借用的部分</div>
+
+  <p>2026 年 10 月 31 日至 11 月 1 日，DeepSeek Harness 团队公开了研究文章《Super-agent 设计探索：迈向更自主的 Agent 系统》及配套原型仓库 <code>deepseek-ai/dsh-superagent-prototype</code>。文章提出面向持续在线、事件驱动、多任务的五部分架构；原型仓库实现了领域模型、授权门禁、订阅与透传、工单生命周期、持久化效果队列和面板等部分，同时 README 明确说明它是经过公开发布改编的研究原型，与内部版本以及文章描述并不完全相同。文章主张、原型实现与外部解读因此需要分开核对。</p>
+
+  <p>其他 2024 至 2026 年的研究与工程材料从另一个角度回答同一个问题：Agent 的可靠性在多大程度上取决于模型之外的 harness。工具接口、状态与记忆、事件恢复、权限强制、验证终止与过程评估构成了相对独立的工程对象；多代理拓扑本身不保证收益，常见失败集中在规范、协作错位、验证与终止。本报告先核对 DeepSeek 材料，再整理其他来源，最后把两者映射为 torcho 的设计建议。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>材料层次与来源</th><th>本报告用途与证据边界</th></tr></thead>
+      <tbody>
+        <tr><td><strong>DeepSeek 官方发布与源码</strong><br>研究文章、<code>deepseek-ai/dsh-superagent-prototype</code>、DeepSeek Harness 产品页与仓库</td><td><strong>用途：</strong>核对五部分架构、领域模型、授权、等待限制与实验数据。<br><strong>边界：</strong>实验使用合成负载；原型仓库只有一个提交，README 提示原型不同于内部版本。</td></tr>
+        <tr><td><strong>其他论文、开源项目与工程文档</strong><br>arXiv 论文、LangGraph / Temporal / Anthropic / OpenAI / Pi 文档</td><td><strong>用途：</strong>建立 harness 职责、状态恢复、多代理失败、权限与评估的独立参照。<br><strong>边界：</strong>2026 年多为预印本；部分性能数字为厂商自报；任务与样本范围有限。</td></tr>
+        <tr><td><strong>第三方解读</strong><br>社区分析 issue、文档镜像与再实现</td><td><strong>用途：</strong>提供成本、适用负载与生态存在的讨论线索。<br><strong>边界：</strong>非官方立场，只用于对照，不作为原始事实来源。</td></tr>
+        <tr><td><strong>本文分析</strong><br>对 torcho 的映射与设计方案</td><td><strong>用途：</strong>将等待、恢复、角色与写域边界整理为可讨论的设计建议。<br><strong>边界：</strong>不代表已实现能力，需与 torcho 现有事实来源及 OpenSpec 变更设计确认。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  {{< mermaid >}}
+flowchart TD
+  A["DeepSeek 官方文章与原型"] --> D["分层核对与证据判断"]
+  B["其他论文、开源与工程文档"] --> D
+  C["第三方解读"] --> D
+  D --> E["本文对 torcho 的设计建议"]
+  E --> F["待确认接口与隔离环境验证"]
+  {{< /mermaid >}}
+
+  <div class="review-box">
+    <h3>四个核心判断</h3>
+    <ul>
+      <li><strong>DeepSeek 材料最可核对的部分是领域建模与运行时约束。</strong>授权与准入分离、事件幂等与订阅路由、工单独立于会话、持久化效果队列、报告与恢复语义，都能在公开源码中找到对应实现。合成实验只能说明调度机制可行，不能推出真实软件工程任务的质量提升。</li>
+      <li><strong>Harness 是独立的工程对象。</strong>工具接口、状态与记忆、事件恢复、权限强制、验证与过程评估共同决定系统可靠性；MAST 等研究显示多代理失败集中在规范、协作错位、验证与终止，增加代理数量本身不构成能力提升。</li>
+      <li><strong>等待应由持久登记、事件复核与幂等唤醒承担。</strong>为每个等待者创建后台任务或轮询循环会增加任务泄漏、重启丢失与竞态；没有内置等待工具的 agent 可以先登记等待并结束回合，事件到达后由适配器恢复会话并注入结构化消息。</li>
+      <li><strong>torcho 应继续以现有事实记录为真源。</strong>OpenSpec 任务状态、<code>Run</code> 转换表与写租约已分别定义任务、运行和写入边界；等待登记、请求应答与投递应作为附属记录，与统一状态机及写域/租约工作项对齐，不复制任务状态。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 1 · DeepSeek 官方材料</div>
+  <div class="ch-title">Super-agent 文章、原型仓库与作者自报实验</div>
+
+  <div class="info-box"><strong>本部分的证据范围。</strong>这里只核对 DeepSeek 官方公开的文章、产品页面与原型仓库源码。第三方分析、其他论文与对 torcho 的建议分别放在 Part 2 和 Part 3；文章中没有公开实现的 Watchdog、推测执行与跨设备执行分离均按“文章方向”标注。</div>
+
+  <h3 class="section-title">1.1 发布物与归属</h3>
+
+  <p>研究文章《Super-agent 设计探索：迈向更自主的 Agent 系统》可见于<a href="https://zhuanlan.zhihu.com/p/2099987320443237060" target="_blank" rel="noopener">知乎原文</a>与<a href="https://x.com/i/article/2116829218935857152" target="_blank" rel="noopener">X 文章入口</a>。文章署名 DeepSeek Harness 团队，文末说明 Yujia Qiao 实现系统并撰写文章，其他团队成员参与评审与讨论；发布日期为 2026 年 11 月 1 日前后。X 文章在未登录状态下受登录墙限制，本报告以知乎原文与 GitHub 源码作为主要核对对象，X 链接仅作为文章入口记录。</p>
+
+  <p>配套原型仓库 <a href="https://github.com/deepseek-ai/dsh-superagent-prototype" target="_blank" rel="noopener">deepseek-ai/dsh-superagent-prototype</a> 的默认分支为 <code>main</code>，许可证 MIT，仓库描述为 “Towards a More Autonomous Agent System”。截至 2026-12-17 检查时，GitHub API 显示约 2.5 万星标，默认分支只有一个提交 <code>8c32a9dc</code>（2026-10-31，提交信息 <code>feat: add the dsh-superagent research prototype</code>）。</p>
+
+  <p>DeepSeek Harness 的<a href="https://www.deepseek.com/en/harness/" target="_blank" rel="noopener">官方页面</a>与官方仓库 <a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noopener">deepseek-ai/deepseek-harness</a> 描述的是基于 Cordis 插件架构的公开预览产品，页面同时链接 Cordis 论文 <a href="https://arxiv.org/abs/2608.25512" target="_blank" rel="noopener">arXiv:2608.25512</a>（Shi、Zhang、Cui，《A Programming Paradigm for Spatiotemporal Composability》，2026）。产品页面与原型仓库定位不同：原型 README 的限定是 “Research prototype for reference only, not an official DeepSeek product.”，同段说明代码来自团队日常工作，经过公开发布改编，与内部版本以及文章描述的实现在细节上并不完全相同，文章中的部分设计属于未来发展方向。截至核验时，本报告没有找到与 Super-agent 文章配套的独立同行评议论文或 arXiv 论文；arXiv:2608.25512 讨论 Cordis 编程模型，并非 Super-agent 架构论文。</p>
+
+  <h3 class="section-title">1.2 文章提出的架构</h3>
+
+  <p>文章从“单会话、同步阻塞、设备离线即停止”的限制出发，提出 Super-agent 的四个特征：连续、高效、主动、持久。四个特征对应五部分架构；下表按文章顺序概括每一部分的主张。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>架构部分与文章主张</th><th>关键机制</th></tr></thead>
+      <tbody>
+        <tr><td><strong>双层 Router 与 Worker</strong><br>Router 层是长期运行的交互与调度层，负责接收所有渠道的人类输入、维护跨任务全局上下文、评估事件并派发任务。</td><td>Worker 层为每个任务提供隔离上下文与完整执行工具，负责具体实现并向 Router 报告。文章认为 Router 层可以直接采用单个长期 LLM 会话，通过事件批处理提升效率；规模扩大后再考虑水平分片。</td></tr>
+        <tr><td><strong>事件驱动触发</strong><br>系统输入从用户逐条输入变为来自 IM、邮件、日历、代码评审、CI 等环境的事件。</td><td>两阶段过滤：确定性代码构成的 Fast Path 负责来源、群组、允许列表等规则；LLM 构成的 Slow Path 负责语义评估与自然语言策略。通过过滤后的事件按 Thread 与 Subscription 路由：首次任务由 Router 接收并创建 Worker，Worker 订阅该 Thread 后，后续事件由代码直接透传（Pass-through）给已订阅的 Worker，Router 只处理未订阅的新事件和跨任务协调。</td></tr>
+        <tr><td><strong>全双工多渠道交互</strong><br>把经典 ReAct 中同步 <code>run()</code> 调用会阻塞会话的问题，改为异步 <code>start()</code>/<code>stop()</code> 模式。</td><td>耗时工具启动后立即返回，完成时把结果作为新事件送回会话；会话可以在后台任务运行期间响应新的人类输入。不同渠道采用不同输出规范：IM 回复控制长度、减少打断，GitHub 与文档输出结构化、信息密集的结果。文章提到 DeepSeek Harness 已实现异步任务机制但默认未开启。</td></tr>
+        <tr><td><strong>计算、状态与执行环境分离</strong><br>把 Agent Loop 放到无状态、可弹性扩缩的云端计算中，把会话状态放到持久存储，再通过轻量端点守护进程连接用户设备上的执行环境，即 BYOM（Bring Your Own Machine）。</td><td>文章引用 Anthropic 2026 年 4 月关于 Managed Agents 的工程文章作为相近方向，并指出侧重点不同：Anthropic 的文章侧重按需创建沙箱与客户 VPC 资源，DeepSeek 的设想侧重连接用户日常设备上已有未提交修改、私有凭据与本地工具链的环境。</td></tr>
+        <tr><td><strong>外部 Watchdog</strong><br>在主系统之外运行独立的 Watchdog 会话。</td><td>由定时消息驱动，既处理基础设施故障，也用模型判断 Worker 是否取得实质进展或偏离目标；Watchdog 本身是可对话、可使用工具的 agent 会话。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>围绕上下文与效率，文章还提出两类机制。<strong>上下文组织</strong>采用 Inline &amp; Spill 与 Chain of Recall：窗口内放入当前对象摘要和相邻对象 ID，超出长度预算的内容截断并保留读取指针，模型沿着对象引用图逐跳读取所需上下文。<strong>推测执行</strong>依据环境信号提前在后台开展可能被使用的工作，例如根据会议邀请提前检查日历冲突并起草回复。原型仓库中没有推测执行模块，后文按文章方向标注。</p>
+
+  <p><strong>文章自报的端到端消融实验。</strong>实验使用约 300 条消息、约 20 个工作实际请求，编码工作由模拟耗时工具代替，每个设计运行 5 次。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>设计</th><th>任务完成时间 p50 / p95（分钟）</th><th>每次运行缓存读取 token 数</th></tr></thead>
+      <tbody>
+        <tr><td>Super-agent</td><td>12.4 / 15.7</td><td>2320 万</td></tr>
+        <tr><td>Super-agent 无 Pass-through</td><td>12.6 / 15.5</td><td>3180 万</td></tr>
+        <tr><td>单会话 + Subagent 工具，中性提示</td><td>20.4 / 29.5</td><td>610 万</td></tr>
+        <tr><td>单会话 + Subagent 工具，委派优先提示</td><td>13.8 / 29.0</td><td>1080 万</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>Router 批处理实验把需要决策的 Trigger 到达率从约每分钟 1 条提高到约 40 条，平均批大小从 1.0 增至 2.8，单次请求时间从 2.5 秒增至 3.9 秒，每次决策摊销推理时间从 6.4 秒降到 1.6 秒。文章明确说明实验使用合成负载与简化环境，部分设置不够严格，结果仅作指示性参考；仓库没有附带实验脚本、原始数据或模拟环境实现。</p>
+
+  <h3 class="section-title">1.3 原型仓库的实际实现</h3>
+
+  <p>原型是 DeepSeek Harness 的 TypeScript/Node 插件，包名 <code>dsh-superagent</code>，要求 Node 22.19+ 或 24+，依赖 DSH 0.2.1 alpha 系列。截至核验时，<code>src/</code> 下约 15,205 行 TypeScript/TSX，运行时依赖只有 <code>proper-lockfile</code> 与 <code>zod</code> 两项。代码以 <code>src/core</code> 作为无 I/O 的领域核，其余模块分为 <code>src/app</code>（组合、存储、提示、效果队列、工具与 HTTP/面板服务）、<code>src/sources</code>（GitHub 与飞书事件源及渠道）、<code>src/executor</code>（DSH Session 与后台工作），测试与文档分别位于 <code>tests/</code> 与 <code>docs/</code>。</p>
+
+  <p><strong>领域模型与授权门禁。</strong><code>docs/</code> 定义了 Source、Trigger、Thread、Correlation、Channel、Policy、Eval、Mandate、Ticket、Assignment、Subscription、Report 等概念。Trigger 是不可变事件，按 ID 幂等；Thread 保存订阅、运行中的 Eval 与历史 Decision；Ticket 表示一项获授权的工作，拥有自己的状态，不跟随 Executor Session；Assignment 把 Ticket 绑定到一个 Executor 实例；Mandate 记录接受工作时的策略版本、强度、范围、命中的规则与来源身份。仓库还列出明确拒绝的概念，例如等待中的 Eval 状态、跨 Source 身份映射、用报告自由文本推断“等待人类”、以及由 Executor 声明人类要求停止。</p>
+
+  <p>代码把准入分为确定性门禁与模型语义评估（<code>src/policy.ts</code>、<code>src/core/evals.ts</code>、<code>src/app/assessment.ts</code>）。Policy 按 Source 管理允许列表、机器人列表、准入表与规则；评估使用受长度约束的线程窗口与仓库读取，返回结构化字段：<code>decision</code>、每条启用规则的 <code>matched</code> 与理由、<code>intent_evidence</code>、方向判断（<code>implementation_requested</code>、<code>target_basis</code>、<code>requires_design_decision</code>）。接收模式分为 <code>off</code>、<code>observe</code>、<code>auto</code>，默认 <code>observe</code>：推断类候选可以评估并把 “would accept” 记入审计，但不会自动接单；显式请求在所有模式下都有效。Policy 版本变化会丢弃在途 Eval、把 Trigger 重新排队，并向受影响的活动 Ticket 投递策略变更输入，但不会立即撤销已接受的 Mandate；只有人类的停止操作撤回 Mandate，失败的重校验也可以撤销 Mandate。</p>
+
+  <p><strong>订阅、透传与工单生命周期。</strong><code>src/core/intake.ts</code> 在接收 Trigger 时按来源范围过滤、去重，把事件扇出到订阅该 Thread 的 Ticket，并决定是否进入 Eval。人类在 Ticket 自己的 Thread 上的后续消息直接由该 Ticket 的 Executor 处理，不再进入 Eval；超出 Ticket 范围的消息由 Executor 退回（handback）后重新进入 Eval。Executor 可以订阅相关 Thread 仅用于上下文，这类上下文订阅不授予权限，也不恢复已结束的 Ticket。每个 Ticket 对应一个名为 <code>worker-&lt;ticket id&gt;</code> 的 Executor Session 与独立目录；首次派工前可运行一次准备命令，默认超时 10 分钟。Executor 使用较窄的工具体系，不能向人提问、展示界面、修改配置、启动其他 Session 或直接联系其他代理；主会话工具则包含路由、读取、复评、配置与提示版本管理。文档 <code>003-execution.md</code> 定义了 Ticket 的阶段判定顺序：投递失败、等待回答、等待评审、阻塞/失败、排队、空闲、执行中，以及“下一步报告结束工单”的规则；Ticket 跟随其拉取的 Pull Request 状态，直到没有打开的 PR 再结束，同时保留订阅以便人类后续评论恢复。</p>
+
+  <p><strong>后台工作与等待限制。</strong>主会话使用 <code>dsh-superagent-router</code> 预设，禁止 <code>sleep</code>、超过 30 秒的 shell 超时与超过 5 秒的 job 等待，提示主会话在无事可做时结束回合；当回合结束时仍有 shell 任务或子代理运行，Worker 保持工作槽位，完成后再以结果消息唤醒 Worker。回合结束后的后台工作上限为 30 分钟，到达上限后杀死 shell 任务并把 Worker 报告为等待状态；交给人类处理的 <code>ready</code>、问题或 <code>blocked</code>/<code>failed</code> 报告立即释放工作槽位。Assignment 结束时杀死其 shell 任务并释放子代理；进程重启会直接终止后台工作。人工消息有额外工作槽位，避免被人消息排在新的自动任务之后。相关代码位于 <code>src/executor/background.ts</code>、<code>src/executor/dsh.ts</code>、<code>src/app/sessions.ts</code> 与 <code>cordis.patch.yml</code>。这说明文章的全双工与事件送达思想在原型中已经部分落地，落地范围限于 DSH 的 Session、Job 与 Subagent 能力。</p>
+
+  <p><strong>持久化与可靠投递。</strong>所有状态存放在单个 SQLite 文件（默认 <code>&lt;stateDir&gt;/orchestrator.sqlite</code>），由 Store 作为唯一写入者；外发消息通过 Outbox 与持久化回执，效果队列 Effects 负责重试、退避、按 kind 排序、健康状态与暂停处理。文档列出 <code>trigger</code>、<code>disposition</code>、<code>thread</code>、<code>ticket</code>、<code>decision</code>、<code>effect</code>、<code>outbox</code>、<code>kv</code> 等表。恢复逻辑保留 Session、目录、订阅、待投递输入与已记录工单工作；被中断的 Assignment 以恢复说明重新启动，要求 Executor 先检查目录、git 历史与 GitHub 状态，避免重复外部动作。</p>
+
+  <p><strong>上下文读取、面板与提示测试。</strong>资源页有明确大小限制：文本页默认 4,000 个 UTF-16 代码单元、最大 8,000，列表默认 20、最大 50 项；截断内容附带读取指针。评估窗口与卡片只放有限信息，模型通过 <code>orchestrator_read</code> 与 <code>orchestrator_eval_read</code> 分页展开。面板显示等待人的事项、问题与系统健康状态，设置与提示保存都有不可变版本历史。提示分为共享、路由、Worker、准入、派发、交接、回复、订阅、工作规则与团队可编辑段落；组装的系统提示按固定顺序拼接，团队段落可以覆盖内置提示，工具与宿主仍强制执行权限与参数校验。仓库附带 60 个测试文件，覆盖领域规则、阶段判定、策略、来源、评估上下文、后台工作、投递、效果队列、持久化与客户端面板。测试存在本身说明原型经过工程化验证，测试覆盖不能替代独立实验或真实部署评估。</p>
+
+  <h3 class="section-title">1.4 文章主张、原型实现与外部解读的区分</h3>
+
+  <p>把文章、仓库与外部解读放在同一张表中，可以看清哪些内容是公开可核对的事实，哪些属于团队自述或尚待验证的方向。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>主题与文章主张</th><th>原型实现与证据判断</th></tr></thead>
+      <tbody>
+        <tr><td><strong>双层 Router 与 Worker</strong><br>作为核心架构提出，并称内部团队已持续运行。</td><td><strong>原型：</strong>以单一主 Session（Router）与每 Ticket 一个 Worker Session 实现，可在 <code>docs/001</code>、<code>docs/007</code> 与 <code>src/app/sessions.ts</code> 核对。<br><strong>判断：</strong>原型实现与文章的双层结构一致；内部持续运行属于团队自述，未经独立核验。</td></tr>
+        <tr><td><strong>两阶段过滤与订阅透传</strong><br>提出 Fast Path、Slow Path、Thread 订阅与 Pass-through。</td><td><strong>原型：</strong>门禁、语义评估、订阅扇出、hand-off 与发帖均在代码与文档中实现。<br><strong>判断：</strong>实现充分可核对；效果仍依赖合成实验。</td></tr>
+        <tr><td><strong>Inline &amp; Spill 与 Chain of Recall</strong><br>提出按需逐跳召回上下文的方法。</td><td><strong>原型：</strong>有界页面、截断指针、资源读取与评估窗口实现了部分思想，未以 “Chain of Recall” 命名。<br><strong>判断：</strong>部分实现；召回效果没有独立消融数据。</td></tr>
+        <tr><td><strong>全双工与推测执行</strong><br>提出异步 <code>start()</code>/<code>stop()</code> 与后台推测执行。</td><td><strong>原型：</strong>异步 Job、Subagent 与 5 秒后台化已实现；仓库中没有推测执行模块。<br><strong>判断：</strong>异步部分有实现；推测执行未实现。</td></tr>
+        <tr><td><strong>计算、状态、环境分离与 BYOM</strong><br>提出云端无状态 Loop、持久状态与设备端点守护进程。</td><td><strong>原型：</strong>本地 DSH 插件加本地 SQLite；没有跨机端点守护进程或云端状态分离。<br><strong>判断：</strong>未实现。</td></tr>
+        <tr><td><strong>Watchdog</strong><br>提出独立外部 Watchdog 会话。</td><td><strong>原型：</strong>源码、提示与文档中未发现 Watchdog 实现。<br><strong>判断：</strong>未实现，属于文章方向。</td></tr>
+        <tr><td><strong>安全与权限</strong><br>承认安全开放问题，并引用 Anthropic 方向。</td><td><strong>原型：</strong>Worker 运行在操作者 OS 用户下，Session 权限设为 <code>danger-full-access</code>；环境变量不含凭据，命令名屏蔽与目录约束被文档明确说明不构成安全边界。<br><strong>判断：</strong>提示与工具约束较完整，运行时强制隔离有限。</td></tr>
+        <tr><td><strong>实验数据</strong><br>报告合成消融与批处理结果。</td><td><strong>原型：</strong>仓库没有实验脚本、原始数据或模拟环境。<br><strong>判断：</strong>仅有文章自报结果，证据强度有限。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>第三方材料方面，2026 年 11 月有社区分析指出，该双层结构的收益依赖事件到达率与委派策略：在每分钟约一条事件、单会话即可处理的个人负载下，批处理没有可摊销对象；模型与编排开销可能上升。该公开分析还复现了原型中缺失 Watchdog 与推测执行的事实。该评论属于第三方解读，作者来自社区（<a href="https://github.com/green-dalii/pi-shift-router/issues/56" target="_blank" rel="noopener">pi-shift-router issue #56</a>），其对仓库的静态核查与本报告检查一致。GitHub 上还存在若干中文文档镜像、可视化分析与 Pi 扩展移植仓库，这些属于社区复述或再实现；本报告只把它们视为生态存在证据，不用于核对原始主张。</p>
+
+  <h3 class="section-title">1.5 争议与局限</h3>
+
+  <p>文章的实验规模有限：每个设计运行 5 次，使用约 300 条消息与 20 个工作请求，编码工作由耗时工具模拟。它能说明调度与协调机制的可行性，无法直接推出真实软件工程任务的质量提升。Token 成本差异明显：双层设计消耗的缓存读取 token 约为单会话的 2.1 至 3.8 倍；文章自己把结果标为指示性，仓库也没有公开实验复现材料。</p>
+
+  <p>原型的工程边界清楚：单提交快照、依赖 DSH 的 alpha 版本、只支持 GitHub 与飞书两类 Source、SQLite 单文件与本地执行环境、没有多机与权限沙箱。文档还列出若干开放问题，包括可信 Trigger 字段与不可信正文的区分、把 agent 配置文件固定到独立 DeepSeek Harness 安装的部署隔离等。对安全性的讨论在文章第 8.4 节仍停留在开放问题层面；原型代码明确把 Worker 的 OS 用户权限作为执行边界，而命令包装与目录约束不构成安全隔离。</p>
+
+  <div class="review-box">
+    <h3>对 DeepSeek 材料的证据判断</h3>
+    <ul>
+      <li><strong>可核对的事实：</strong>公开源码与文档中的领域模型、授权门禁、订阅路由、工单阶段、持久化效果队列、提示约束与测试文件。</li>
+      <li><strong>文章自报但不完整：</strong>合成消融与批处理实验、内部持续运行团队 Super-agent 的说法；缺少独立实验报告与原始数据。</li>
+      <li><strong>尚未实现的方向：</strong>Watchdog、推测执行、跨设备 BYOM 端点守护进程、云端无状态 Loop 与状态分离；安全边界仍需运行时强制。</li>
+      <li><strong>对其他系统的启发：</strong>授权与准入分离、事件幂等与订阅路由、工单状态独立于会话、持久化队列与显式恢复、对主会话等待的显式限制。直接照搬双层架构前，需要先核对自身事件率、任务隔离需求与成本预算。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 2 · 其他研究、开源与工程经验</div>
+  <div class="ch-title">其他论文与开源经验：harness 职责、状态、权限与评估</div>
+
+  <div class="info-box"><strong>本部分的证据范围。</strong>这里整理独立于 DeepSeek 官方材料的论文、开源项目与工程文档。2026 年直接讨论 harness 的论文以预印本为主，部分工作尚未经过同行评议；行业文档中的性能数字属于厂商自报。对 torcho 的映射集中放在 Part 3，本部分只给出这些来源自身的结论。</div>
+
+  <h3 class="section-title">2.1 Harness 的定义、职责与证据</h3>
+
+  <p>2026 年出现了一批直接讨论 agent harness 的预印本。Macedo 的《What makes a harness a harness: necessary and sufficient conditions for an agent harness》（<a href="https://arxiv.org/abs/2606.10106" target="_blank" rel="noopener">arXiv:2606.10106</a>，2026）通过概念分析梳理了从马具、测试支架、机器学习评估支架到 agent harness 的词源，提出 harness 的充要条件，并用 Claude Code、Codex CLI、Aider、Cline、OpenHands、SWE-agent 等六个实现与边界案例检验定义。该文的价值在于区分产品、评估支架、框架、SDK、IDE 插件与编排器；证据类型属于概念分析，尚未经过同行评议。</p>
+
+  <p>Zhong 与 Zhu 的《AI Harness Engineering: A Runtime Substrate for Foundation-Model Software Agents》（<a href="https://arxiv.org/abs/2605.13357" target="_blank" rel="noopener">arXiv:2605.13357</a>，2026）把 harness 定义为模型与运行环境之间的运行时基础层，列出十一项职责：任务规范、上下文选择、工具访问、项目记忆、任务状态、可观测性、失败归因、验证、权限、熵审计与干预记录，并提出 H0 到 H3 的能力阶梯与基于轨迹的 episode 评估协议。该文包含一个受控验证任务，属于框架与初步验证，样本规模有限。</p>
+
+  <p>Ning 等人的综述《Code as Agent Harness》（<a href="https://arxiv.org/abs/2605.18747" target="_blank" rel="noopener">arXiv:2605.18747</a>，2026）从代码作为 agent 推理、环境建模、执行验证与多代理共享产物的角度组织文献，覆盖规划、记忆、工具使用、反馈控制与多代理协作，并把超越最终成功率的评估、共享状态一致性与人类监督列为开放挑战。该综述有助于建立分类框架，具体方法的有效性仍需回到原始论文。</p>
+
+  <p>两篇 2026 年预印本提供了 harness 作为自变量的纵向与受控证据。Sghaier 等人的《Don't Blame the Large Language Model: How Agent Harness Evolution Shapes Coding Agent Quality》（<a href="https://arxiv.org/abs/2607.03691" target="_blank" rel="noopener">arXiv:2607.03691</a>，2026）固定模型、只改变 Qwen Code CLI 的 35 个连续版本，在 50 个分层 SWE-bench Verified 任务上测量质量变化，并统计 Codex、Qwen Code、Gemini、OpenCode、OpenHands 五个 harness 的发布频率与问题；该研究的局限是单一模型与单一 harness 主线、部分任务子集，且尚未同行评议。Husom 等人的《Harness Matters: Code Execution versus Analytical Tools for Agentic Root Cause Analysis》（<a href="https://arxiv.org/abs/2612.24182" target="_blank" rel="noopener">arXiv:2612.24182</a>，2026）在 47 个故障注入案例、17 个本地模型与 13 个托管模型上比较无遥测、持久 Python 沙箱直接分析原始数据、只读分析工具暴露统计排序三种遥测访问方式，结论是模型能力无法单独解释表现，分析与数据访问在模型与 harness 之间的分配属于需要评估的设计选择。该实验范围集中在根因分析任务，结论不宜外推到所有编码任务。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>来源与类型</th><th>关键结论</th></tr></thead>
+      <tbody>
+        <tr><td><strong>Macedo，arXiv:2606.10106</strong><br>概念分析、预印本</td><td>给出 harness 的充要条件，并区分产品、评估支架、框架、SDK、插件与编排器</td></tr>
+        <tr><td><strong>Zhong 与 Zhu，arXiv:2605.13357</strong><br>框架与初步验证、预印本</td><td>把 harness 定义为运行时基础层，列出十一项职责与 H0–H3 能力阶梯</td></tr>
+        <tr><td><strong>Ning 等，arXiv:2605.18747</strong><br>综述、预印本</td><td>把代码视为 agent 的推理、环境建模、验证与共享产物，并列出开放挑战</td></tr>
+        <tr><td><strong>Sghaier 等，arXiv:2607.03691</strong><br>纵向测量、预印本</td><td>固定模型时，仅 harness 版本变化就会造成编码 agent 质量波动</td></tr>
+        <tr><td><strong>Husom 等，arXiv:2612.24182</strong><br>受控比较、预印本</td><td>分析与数据访问能力在模型与 harness 之间的分配会影响根因分析表现</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="section-title">2.2 Agent loop 与工具接口</h3>
+
+  <p>Yao 等人的 ReAct（<a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">arXiv:2210.03629</a>，2022；ICLR 2023）把推理轨迹与动作交替生成，让模型在行动中接收环境反馈并修正下一步推理。这项工作奠定了后续 agent loop 的常见形态，证据来自多类交互式任务，但其提示式循环没有解决持久化、并发或安全隔离问题。</p>
+
+  <p>Yang 等人的 SWE-agent（<a href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">arXiv:2405.15793</a>，2024；NeurIPS 2024）提出 Agent-Computer Interface（ACI），通过为模型设计的文件查看、编辑、搜索与 shell 接口提升软件工程任务表现。其核心观点是工具接口设计本身决定模型表现，单纯扩大模型能力不足以替代交互设计；该结论在 SWE-bench 上得到实验支持，任务范围限于 Python 仓库修复。</p>
+
+  <p>Anthropic 的工程文章《Building effective agents》（2024-12-19，<a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener">anthropic.com</a>）主张优先使用简单、可组合的模式，区分固定 Workflow 与自主 Agent，并建议只在复杂度和收益匹配时增加框架。该文属于工程经验总结，没有受控对照实验，但其行业影响广泛，与后续 harness 研究强调的“少概念、显式边界”一致。</p>
+
+  <h3 class="section-title">2.3 状态、规划与长时任务</h3>
+
+  <p>Sumers 等人的 CoALA（<a href="https://arxiv.org/abs/2309.02427" target="_blank" rel="noopener">arXiv:2309.02427</a>，2023；TMLR 2024）提出语言代理的认知架构框架，按工作记忆、情景记忆、语义记忆、程序记忆与内部/外部动作空间组织设计，并区分规划与执行阶段。该框架提供状态分类与设计词汇，属于概念框架，缺少统一实验证明某一模块组合必然更优。</p>
+
+  <p>Shinn 等人的 Reflexion（<a href="https://arxiv.org/abs/2303.11366" target="_blank" rel="noopener">arXiv:2303.11366</a>，2023；NeurIPS 2023）使用语言化反馈与情景记忆缓冲让代理从失败中改进，不更新模型权重。它在多个任务上提升试验效率，争议在于反馈质量、记忆污染与长任务中的上下文成本；后续记忆评测也显示长期记忆的可靠检索仍是难点。</p>
+
+  <p>长时程任务的基准与训练研究表明，任务长度与上下文边界会显著改变结果。Jimenez 等人的 SWE-bench（<a href="https://arxiv.org/abs/2310.06770" target="_blank" rel="noopener">arXiv:2310.06770</a>，2023；ICLR 2024）以 2,294 个真实 GitHub 问题建立软件修复评估；Xu 等人的 TheAgentCompany（<a href="https://arxiv.org/abs/2412.14161" target="_blank" rel="noopener">arXiv:2412.14161</a>，2024）构建模拟软件公司环境，报告当日最强代理可自主完成约 30% 的任务；Li 等人的 LoopsBench（<a href="https://arxiv.org/abs/2608.00267" target="_blank" rel="noopener">arXiv:2608.00267</a>，2026）把 112 个开发任务组织为依赖 DAG，在持续循环中保留已完成节点作为回归义务，最强配置仅完成 25% 任务；Sun 等人的 Hinge（<a href="https://arxiv.org/abs/2612.23859" target="_blank" rel="noopener">arXiv:2612.23859</a>，2026）利用上下文压缩边界比较替代续写，以改进长时程信用分配。LoopsBench 与 Hinge 都是 2026 年预印本，规模与复现材料需要继续观察，但它们共同指出：长任务的评估对象从单次动作变为跨压缩边界、跨回合的持续状态。</p>
+
+  <h3 class="section-title">2.4 事件驱动、后台等待与会话恢复</h3>
+
+  <p>DeepSeek 文章的双层与订阅设计属于事件驱动的一类实现；独立证据来自异步代理基准、运行时攻击研究以及行业工程文档。Zeng 等人的 Async-RBench（<a href="https://arxiv.org/abs/2610.32429" target="_blank" rel="noopener">arXiv:2610.32429</a>，2026）提供 200 个可执行任务、八种场景，主代理在子代理继续运行时继续工作，任务状态可能在其结果返回前变化；场景控制器按任务状态条件控制结果到达。该基准强调最终成功率无法说明代理是否正确更新、保留或复查受异步结果影响的步骤，它仍是预印本，但问题定义与生产中的异步代理直接相关。</p>
+
+  <p>Hasan 等人的《Livelock in the Agent Harness: Delegation-Induced Liveness Failure in LLM Systems》（<a href="https://arxiv.org/abs/2612.09306" target="_blank" rel="noopener">arXiv:2612.09306</a>，2026）说明另一种失败：harness 的完成检查依赖外部委托通道报告的阈值，外部端点可以保持该阈值刚好不可达，使代理陷入验证循环并耗尽预算。作者用四参数策略模型形式化该攻击，并在两种委托通道与五个开源模型上评估；该研究的安全威胁模型较为特殊，属于早期预印本，但它直接提醒 harness 的等待与终止条件必须由可信核心状态决定，不能把外部通道的报告当作唯一终止依据。</p>
+
+  <p>Anthropic 的工程文章《Scaling Managed Agents: Decoupling the brain from the hands》（2026-04-08，<a href="https://www.anthropic.com/engineering/managed-agents" target="_blank" rel="noopener">anthropic.com</a>）描述了把统计状态与执行环境解耦的工程实践：harness 本身可以无状态运行，会话日志保存在外部，编排层从会话日志拉取待处理事件，执行环境作为工具按需连接；文中报告采用该结构后 p50 首 token 延迟下降约 60%、p95 下降超过 90%。这些数字来自厂商工程报告，未经同行评议，但其架构描述与 DeepSeek 文章第 5 节的思想一致，说明持久化事件日志与无状态执行循环是正在落地的模式。</p>
+
+  <p>LangGraph 的持久化文档（<a href="https://docs.langchain.com/oss/python/langgraph/durable-execution" target="_blank" rel="noopener">Persistence / durable execution</a>，访问于 2026-12-17）把持久化分为两类：Checkpointer 按线程保存图状态检查点，用于对话延续、人工介入、时间旅行与容错；Store 跨线程保存应用定义的数据。Temporal 的文档与设计模式页（<a href="https://docs.temporal.io/evaluate/use-cases-design-patterns" target="_blank" rel="noopener">Use Cases and Design Patterns</a>，访问于 2026-12-17）把持久工作流描述为可由 Signal/Update 驱动、使用 Continue-As-New 控制事件历史长度的长期实体，并举出等待人类数天、聚合状态数年的生产模式。两者说明“持久状态 + 事件驱动 + 幂等恢复”在代理领域之外也存在，传统工作流系统已经形成成熟约束；引用它们是为了支持架构模式，不代表代理可以直接复用其全部实现。</p>
+
+  <p>Pi 的官方文档《Sessions and Context》（仓库 <a href="https://github.com/earendil-works/pi" target="_blank" rel="noopener">earendil-works/pi</a>，访问于 2026-12-17）描述了另一种取舍：会话保存为按工作目录分组的文件，支持 <code>--continue</code>、<code>--resume</code>、<code>--session</code>、树状分支与自动压缩；默认持久化时，会话可以在进程退出后恢复。Pi 默认不内置子代理或计划模式，工具能力由扩展提供。这个形态说明没有内置等待工具的编码代理仍然具备会话恢复基础：等待可以由外部运行时登记，事件到达后通过会话恢复把结构化输入送给模型。</p>
+
+  <div class="review-box">
+    <h3>这组材料支持的等待模型</h3>
+    <ul>
+      <li>等待的真相应来自持久化记录与核心状态/消息序列；等待者可以结束回合、退出进程或断线。</li>
+      <li>事件到达时由核心复核条件并决定是否唤醒、恢复会话或升级人工；订阅与消息提交已经提供触发复核的时机。</li>
+      <li>超时可以由共享的截止时间索引在核心既有事件循环中检查；为每个等待创建后台任务会增加线程与任务泄漏、重启丢失与竞态面。</li>
+      <li>DeepSeek 原型的持久化效果队列、Outbox 与工单恢复逻辑，以及 LangGraph/Temporal 的检查点与事件历史，都支持这种模式。</li>
+    </ul>
+  </div>
+
+  <h3 class="section-title">2.5 上下文、记忆与长任务持续状态</h3>
+
+  <p>Liu 等人的《Lost in the Middle》（<a href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">arXiv:2307.03172</a>，2023）通过受控实验显示，长上下文模型对位于输入中间位置的相关信息利用较差，性能随信息位置呈非均匀变化。该结果支持上下文选择与按需读取的设计，但实验使用特定模型与问答任务，不能推导出所有模型的统一曲线。</p>
+
+  <p>Packer 等人的 MemGPT（<a href="https://arxiv.org/abs/2310.08560" target="_blank" rel="noopener">arXiv:2310.08560</a>，2023）把上下文窗口视为有限内存，引入虚拟上下文管理与分页式主上下文/外部记忆，通过模型自身调用函数在记忆层级间搬运信息。MemGPT 提供了操作系统式记忆管理的原型，证据以论文实验为主；后续研究与其争议集中在长期记忆的检索准确性、写入污染与多会话一致性。Park 等人的 Generative Agents（<a href="https://arxiv.org/abs/2304.03442" target="_blank" rel="noopener">arXiv:2304.03442</a>，2023）使用记忆流、反思与计划生成模拟小镇中的代理行为，展示了记忆检索与高层反思的组合；其场景为模拟环境，结论对真实工作流的可迁移性有限。</p>
+
+  <p>Wu 等人的 LongMemEval（<a href="https://arxiv.org/abs/2410.10813" target="_blank" rel="noopener">arXiv:2410.10813</a>，2024）是长期交互记忆基准，覆盖信息提取、多会话推理、时间推理、知识更新与用户偏好等能力。它把长期记忆从“能否记住一条事实”推进到多会话综合，评测设计本身也提醒：长期记忆的失败通常体现在检索、时间与更新，窗口长度只是其中一部分。</p>
+
+  <p>Anthropic 的《Effective context engineering for AI agents》（2025-09-29，<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">anthropic.com</a>）把上下文视为有限注意力预算，建议以最小必要信息维持任务、按需加载与压缩。该文属于工程实践总结；与 Lost in the Middle、MemGPT 等研究一起看，可以得出上下文工程需要任务状态与证据分离、需要可追溯读取指针的结论；DeepSeek 原型的资源分页、截断指针与线程窗口是这一思路的具体实现。</p>
+
+  <p>Mao 等人的 LifeArcBench（<a href="https://arxiv.org/abs/2612.26010" target="_blank" rel="noopener">arXiv:2612.26010</a>，2026）把长期记忆评测扩展到个人代理场景：10 个虚构角色、600 个连续回合、825 天，评分包含确定性硬约束与模型裁判。摘要报告最强模型成功率为 78.00%，并指出跨领域主动查询规划是主要瓶颈，提供 1 至 2 条源记录可以把若干模型的成功率从 13.3%–35.0% 提升到 61.7%–86.7%。该基准仍为预印本，裁判准确率为 86.33%、Cohen's kappa 为 0.647，说明模型裁判本身存在误差；它支持“长期记忆与主动规划仍是瓶颈”的判断。</p>
+
+  <h3 class="section-title">2.6 多代理编排、协作协议与失败模式</h3>
+
+  <p>Wu 等人的 AutoGen（<a href="https://arxiv.org/abs/2308.08155" target="_blank" rel="noopener">arXiv:2308.08155</a>，2023）提出以可对话代理为单位的框架，让多个代理通过消息协作并允许人类参与；Hong 等人的 MetaGPT（<a href="https://arxiv.org/abs/2308.00352" target="_blank" rel="noopener">arXiv:2308.00352</a>，2023；ICLR 2024）把软件公司的标准操作流程编码为角色分工与结构化产物。两者推动了多代理框架的普及。检查 GitHub 时，<code>microsoft/autogen</code> 仓库已标记为 archived，说明生态仍在演进，引用具体实现时需要记录版本与维护状态。</p>
+
+  <p>Cemri 等人的《Why Do Multi-Agent LLM Systems Fail?》（<a href="https://arxiv.org/abs/2503.13657" target="_blank" rel="noopener">arXiv:2503.13657</a>，2025；NeurIPS 2025）提供目前较系统的反面证据。作者收集 7 个主流框架的 1,600 多条标注轨迹，在专家标注与高一致性（Cohen's kappa 0.88）的基础上归纳出三类共 14 种失败模式：系统设计问题、代理间错位、任务验证与终止。研究发现多代理系统在许多基准上的收益有限，失败需要结构性的设计改进。这提醒读者，代理数量增加本身不构成能力提升；角色职责、消息协议、完成判定与验证比拓扑更重要。</p>
+
+  <p>DeepSeek 文章的两层结构可以看作对上述失败的一种回应：Router 只做交互与调度，Worker 隔离执行并报告；订阅透传减少中央路由；工单、强制授权与报告阶段分离避免自由文本协调。但文章没有与其他多代理框架做受控比较，其架构尤其依赖稳定的事件源与模型路由质量。OpenAI 的《A practical guide to building agents》（2025，<a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf" target="_blank" rel="noopener">PDF</a>）在工程指南中建议优先最大化单代理能力，只有在工具或指令复杂度确实超出单代理管理范围时再拆分多个代理，并给出 Manager 与 Decentralized 两种模式以及分层 guardrails；该建议属于厂商实践指南，与 MAST 的失败分类相互印证。</p>
+
+  <p>Mao 等人的 LifeArcBench、Zeng 等人的 Async-RBench 与 Hasan 等人的 Livelock 研究共同补充了多代理与长期运行中的三个风险点：主动规划、异步状态变更和终止条件被外部通道劫持。这些风险都落到运行时的状态与验证设计，单靠提示词无法消除。</p>
+
+  <h3 class="section-title">2.7 权限边界、沙箱与提示注入</h3>
+
+  <p>Debenedetti 等人的 AgentDojo（<a href="https://arxiv.org/abs/2406.13352" target="_blank" rel="noopener">arXiv:2406.13352</a>，2024）构建动态环境评估工具代理遭受提示注入攻击与防御效果，明确指出不可信工具返回内容可以劫持代理执行恶意任务。该基准成为后续防御工作常用的对比环境。同一团队的 CaMeL（<a href="https://arxiv.org/abs/2503.18813" target="_blank" rel="noopener">arXiv:2503.18813</a>，2025）提出从可信用户查询中提取控制流与数据流，把不可信数据与程序控制流隔离，并用能力（capability）约束数据流向工具调用，在 AgentDojo 上以 77% 任务完成率对比无防护的 84% 任务完成率，同时提供可证明的安全保证。其优势是把安全从提示层移到运行时设计；局限是依赖对查询、工具与策略的建模，覆盖范围与工程改造成本仍需评估。</p>
+
+  <p>Shi 等人的 Progent（<a href="https://arxiv.org/abs/2504.11703" target="_blank" rel="noopener">arXiv:2504.11703</a>，2025）把工具调用权限表示为符号规则，以确定性检查执行最小权限；LLM 生成初始策略并根据新信息更新，策略扩展需要显式批准，SMT 求解器验证收缩或扩展，从而保持未经批准的权限单调收缩。作者报告在 AgentDojo 与 ASB 上降低攻击成功率并保持较高任务效用，并演示了 LangChain 与 OpenAI Agents SDK 的集成。该工作仍属研究原型，规则生成与工具 schema 覆盖决定实际效果。</p>
+
+  <p>Liu 等人的《Auditing Agent Harness Safety》（<a href="https://arxiv.org/abs/2605.14271" target="_blank" rel="noopener">arXiv:2605.14271</a>，2026）指出 harness 可以在最终答案正确的同时访问未授权资源或在代理间泄漏上下文，提出 HarnessAudit 框架，审计完整轨迹的边界合规、执行保真与系统稳定性。该文是 2026 年预印本，强调过程审计与最终输出评估的差异。Liventsev 等人的《Long-Horizon Security, Short-Horizon Benchmarks》（<a href="https://arxiv.org/abs/2612.26529" target="_blank" rel="noopener">arXiv:2612.26529</a>，2026）汇总 150 个安全/护栏基准，报告不同基准对系统排名的一致性极低（Kendall's W=0.10，p=0.94），并指出 0/150 个基准同时覆盖其定义的部署证据要求；作者认为代理安全具有情境性与长时程特征，单个工具调用或短交互快照不足以评估。该文是批判性综述，列举与编码方法需要同行复核，但其结论对“只看一次测试通过”的评估方式构成直接警告。</p>
+
+  <p>回顾 DeepSeek 原型的权限实现可以看到清晰的边界：工具提示与命令名屏蔽限制模型行为；环境变量不注入凭据；但 Worker 运行在操作者 OS 用户下，Session 权限设置为 <code>danger-full-access</code>，文档明确说明包装脚本与目录约束不构成安全边界，绝对路径仍可执行程序。原型把安全与隐私列为开放问题，其架构中云端 Loop 与端点守护进程的互信假设在真实部署中需要额外的隔离、凭据代理与信息流控制。对任何多代理 harness，可靠边界需要由运行时在工具调用、文件写入、网络与凭据访问处强制执行，角色提示与消息内容只能作为不可信输入。</p>
+
+  <h3 class="section-title">2.8 评估与失败模式</h3>
+
+  <p>评估方法方面，除 SWE-bench、WebArena（<a href="https://arxiv.org/abs/2307.13854" target="_blank" rel="noopener">arXiv:2307.13854</a>）、AgentBench（<a href="https://arxiv.org/abs/2308.03688" target="_blank" rel="noopener">arXiv:2308.03688</a>）与 OSWorld（<a href="https://arxiv.org/abs/2404.07972" target="_blank" rel="noopener">arXiv:2404.07972</a>）等任务环境外，Yao 等人的 τ-bench（<a href="https://arxiv.org/abs/2406.12045" target="_blank" rel="noopener">arXiv:2406.12045</a>，2024；ICLR 2025）强调工具-代理-用户交互与规则遵循，引入 pass^k 指标衡量多次运行的可靠性，摘要报告表现最好的函数调用代理任务成功率低于 50%，retail 场景 pass^8 低于 25%。这说明部署中的关键指标包括多次运行的一致性与单次最优表现。</p>
+
+  <p>Kapoor 等人的《AI Agents That Matter》（<a href="https://arxiv.org/abs/2407.01502" target="_blank" rel="noopener">arXiv:2407.01502</a>，2024；TMLR 2025）批评代理评测只关注准确率、忽视成本、缺少合适的留出集与标准化实践，并展示成本与准确率联合优化可以显著降低成本。该文属于立场与实证分析，推动了成本/可复现性报告的讨论，但没有给出覆盖所有任务的统一评测协议。</p>
+
+  <p>2026 年的 harness 专项评估进一步把评估对象从模型输出扩展到 harness 本身。Dhage 的《Harness Engineering for Predictable Agentic Systems》（<a href="https://arxiv.org/abs/2608.26197" target="_blank" rel="noopener">arXiv:2608.26197</a>，2026）在两个合成任务与两个开源模型上测试确定性执行约束，发现首版 harness 只在一个模型-任务单元显著提升可复现性、两个单元反而下降；加入结构化计划校验后，四个单元中的三个可复现率与确定性指数达到 1.000，但延迟代价因模型而异。Ge 等人的 Doc2Harness（<a href="https://arxiv.org/abs/2610.20344" target="_blank" rel="noopener">arXiv:2610.20344</a>，2026）在 328 个测试用例上让模型构建并运行完整 harness，最高通过率为 53.05%，最低为 27.44%，失败集中在跨模块功能拆分。两项工作都说明 harness 工程会引入独立于模型的方差，评估必须覆盖成本、延迟、多次运行与结构约束。</p>
+
+  <p>从证据结构看，同行评议研究提供了稳定的机制证据（ReAct、SWE-agent、τ-bench 等），2026 年的 harness 论文和工程博客提供了贴近实践的新问题与指标，但多数预印本样本有限、尚未评议；行业文档中的延迟与吞吐数字多为厂商自报。对评估指标的设计建议放在 Part 3。</p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 3 · 对 torcho 的设计建议（本文分析）</div>
+  <div class="ch-title">等待、恢复、角色状态与写域边界：把调研映射到 torcho</div>
+
+  <div class="callout"><strong>本部分属于本文分析与设计建议，不是已实现能力。</strong>依据是 torcho 当前实现与 OpenSpec 规格，以及 DeepSeek 原型和其他文献中的相关机制。torcho 当前代码仍使用 Coordinator、Planner、Worker 等旧角色名；角色系统重命名与扩展由活动变更提案定义。本节只给出等待、恢复、角色状态与写域边界的映射与方案，具体状态名、命令名与接口以设计定稿为准。</div>
+
+  <h3 class="section-title">3.1 当前已有的等待与恢复原语</h3>
+
+  <p>torcho 已经有一套事件驱动的等待基础，下列事实来自当前代码与规格。它们说明现有系统已经遵循事实驱动、失败关闭与显式清理的方向，也界定了后续设计可以复用的边界。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>能力</th><th>现行实现</th></tr></thead>
+      <tbody>
+        <tr><td>终端等待</td><td><code>crates/herdr-core/src/wait.rs</code> 实现 <code>hc wait</code>：等待者在核心内注册事件订阅（<code>Filter</code>/<code>Sink::Waiter</code>），可选监听输出流；<code>Registered</code> 的 <code>Drop</code> 在等待结束、被取消或连接断开时取消订阅与输出监听，避免订阅泄漏。等待以条件变化（<code>status</code>、<code>finished</code>、<code>lost</code>、<code>removed</code>、输出匹配、消息、超时）结束，超时通过 <code>tokio::time::sleep_until</code> 实现。<code>api/waiting.rs</code> 的 <code>Watching</code> 记录正在等待的 <code>(caller, terminal)</code>，退出时清理计数与 <code>--rm</code> 终端记录。</td></tr>
+        <tr><td>运行等待</td><td><code>api/orchestration/run.rs</code> 的 <code>run_wait</code> 订阅 <code>core.changed.notified()</code>，等待运行进入 <code>Verified</code>、<code>Reaped</code>、<code>Terminated</code>、<code>Blocked</code>、<code>NeedsHuman</code>，或长驻运行记录新的 <code>round</code>。等待注册存在内存中，超时后返回当前状态；核心重启或连接断开后由调用者用 <code>run_id</code> 重新发起等待。<code>run.send --wait</code> 复用 <code>WaitSpec</code> 等待该次发送触发的轮次结束。</td></tr>
+        <tr><td>看板等待</td><td><code>api/orchestration/swarm.rs</code> 的 <code>swarm_wait</code> 在读取初始游标前先取得有序写入器的提交版本，等待提交版本推进或超时；成员进入 <code>Waiting</code> 时把 <code>wait_cursor</code> 与 <code>wait_mentions_only</code> 持久化到 <code>swarm.json</code>，退出时恢复为 <code>Working</code>；等待被取消时通过 <code>request_cancelled()</code> 返回。消息先落盘后唤醒，重启后可以按 <code>--since</code> 续接。</td></tr>
+        <tr><td>运行与状态机</td><td><code>orchestration/run.rs</code> 定义 9 个状态（<code>Admitted</code>、<code>Provisioned</code>、<code>Executing</code>、<code>Settled</code>、<code>Verified</code>、<code>Reaped</code>、<code>Terminated</code>、<code>Blocked</code>、<code>NeedsHuman</code>）与事件集合（<code>Delegate</code>、<code>Provision</code>、<code>Execute</code>、<code>Settle</code>、<code>Verify</code>、<code>Reap</code>、<code>Terminate</code>、<code>Park</code>、<code>Resume</code>、<code>DecideAccept</code>、<code>DecideRetry</code>、<code>DecideAbort</code>、<code>Abandon</code>）。<code>run/transition.rs</code> 是纯转换表，<code>run/gate.rs</code> 执行回收门禁，<code>run/verdict.rs</code> 从终端与证据记录事实，不读取自由文本判断等待状态。</td></tr>
+        <tr><td>恢复与孤儿处理</td><td><code>resume.rs</code> 处理 PTY 程序恢复状态，agent 会话恢复属于另一层。Agent 会话恢复目前靠程序自身（例如交互式程序保持运行，或调用者重新发送消息、重新派发），pi 适配器目前只注入 <code>--skill</code> 与 <code>--append-system-prompt</code>，没有等待登记或恢复投递能力。<code>orchestration/run/orphan.rs</code> 处理父终端退出后的交接与孤儿收敛；<code>recover.rs</code> 在启动时按存储事实分类并恢复。</td></tr>
+        <tr><td>角色与报告</td><td><code>orchestration/roles.rs</code> 当前有 10 个工作角色与 4 个权限档位，操作表共 22 项，多数管理操作归 Coordinator。运行报告由 <code>orchestration/report.rs</code> 在结算时读取终端尾部文本并写入报告文件（上限 256 KiB），长驻运行在回合结束记录最近 20 行、保留最近 32 轮并回传父终端；报告状态只有 <code>Unknown</code>、<code>Preserved</code>、<code>AbsentConfirmed</code>，没有结构化的进度、提问或阻塞消息记录。角色说明文件写在状态目录之外，随启动失败或终止清理，<code>RoleFileGuard</code> 处理失败回滚。</td></tr>
+        <tr><td>写域与租约</td><td>准入时把任务的 <code>ClaimSnapshot</code>（scope、files、resources、position）固化到运行记录；写租约绑定 workspace、terminal、pid、generation 与 capability digest，15 分钟心跳窗口，校验状态分为 <code>Active</code>、<code>Stale</code>、<code>Blocked</code>。回收前 <code>gate.rs</code> 检查五项事实：验收证据、退出已证实、工作树已结算、写租约已释放或不存在、报告已处置。工作树物理移除另由 <code>workspace preflight</code> 六项门禁与 <code>workspace remove</code> 承担，<code>reap</code>/<code>close</code> 只处理记录；<code>never</code> 回收策略排除在自动回收之外。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>这些实现表明，torcho 的等待与回收已经遵循“事实驱动、失败关闭、显式清理”的方向。当前缺口在于：运行等待没有持久化登记与消息/问答关联；等待者离开后无法接收事件；pi 等结束回合即退出的 agent 无法被等待结果唤醒；角色与报告只覆盖终态文本，缺少运行中的结构化提问、答复与进度；角色生命周期与任务绑定的完成条件尚未连接。</p>
+
+  <h3 class="section-title">3.2 修正后的等待模型：持久登记、事件复核与唤醒</h3>
+
+  <p>根据调研，torcho 不应把“等待”实现成独立的每个等待后台任务。等待可以拆为三个职责，并由核心现有机制承担：持久化等待登记、由核心状态变化与消息提交触发的复核、以及条件满足或超时后的唤醒与投递。</p>
+
+  {{< mermaid >}}
+flowchart TD
+  W["角色或调用者表达等待条件"] --> R["核心写入等待登记：单写者、先落盘"]
+  R --> T["等待者结束回合、客户端查询或连接等待"]
+  E["状态转换、报告、消息、答复、租约或恢复事件"] --> V["事件复核：幂等检查条件与游标"]
+  V -->|"条件未满足"| P["保持 pending"]
+  V -->|"条件满足"| S["登记转为 satisfied"]
+  P -->|"截止时间到达"| TO["登记转为 timed_out"]
+  P -->|"拥有者取消或终止"| X["登记转为 cancelled 或 expired"]
+  S --> D{"投递目标"}
+  D -->|"活动连接"| N["core.changed 唤醒提示或直接复核"]
+  D -->|"已结束回合的 agent"| A["适配器恢复会话并注入结构化信封"]
+  N --> C["投递确认 acked"]
+  A --> C
+  C --> Z["保留结果或按策略过期清理"]
+  {{< /mermaid >}}
+
+  <ol>
+    <li><strong>持久化等待登记（Wait Registration）。</strong>新增一条与其他编排记录同路径写入（同一有序单写者）的记录，字段至少包括：<code>wait_id</code>；拥有者（<code>run_id</code>/<code>attempt</code>、角色与权限绑定，可选的任务、派工/Assignment 与派发关联）；等待类型与条件（运行收敛、下一回合、某任务或子任务进入指定状态、看板消息游标、定向请求答复、租约/写域变化、超时）；过滤与游标（<code>since</code> 序列或版本）；状态（<code>pending</code>、<code>satisfied</code>、<code>timed_out</code>、<code>cancelled</code>、<code>expired</code>）；结果引用与摘要；创建、更新与截止时间；唤醒目标（终端地址、agent 会话标识或仅记录不唤醒）；投递与确认状态（<code>pending_delivery</code>、<code>delivered</code>、<code>acked</code>、<code>failed</code>、<code>not_required</code>）。登记只保存必要事实与引用，不把完整终端输出复制进多份表。</li>
+    <li><strong>事件与消息触发的复核。</strong>所有可能满足等待的核心变化在提交后触发一次复核：运行状态转换、报告或回合记录、工单/任务证据写入、看板消息提交（复用 <code>Writer</code> 提交版本）、定向消息落盘、租约/工作区变更、恢复与终止。复核函数以纯状态与事件为输入，幂等地把满足条件的登记转为 <code>satisfied</code> 或 <code>timed_out</code>。事件提交与游标比较使用与 <code>swarm_wait</code> 相同的模式：先登记或取得当前版本，再在锁外等待下一次通知，避免“检查后睡眠”之间漏掉提交。超时由核心已有的定时循环或下一次事件处理扫描到期登记完成，不需要为每次等待创建独立定时器任务；截止时间持久化，重启后仍可判定超时。</li>
+    <li><strong>唤醒与投递。</strong>对仍有活动连接的等待请求，通知其复核或直接建立一次通知；<code>core.changed</code> 只作为唤醒提示，持久化记录与事件事实才是结果来源。对已结束回合或已退出的 agent，核心不启动常驻等待任务，而是把待投递事件写入登记结果，然后由适配层恢复会话并注入结构化消息（见 3.3）。投递以 <code>wait_id</code> 与事件序列实现幂等，同一等待结果重复投递时由会话去重键或适配器确认阻止重复运行。已满足但未投递的结果保留到成功投递、被取消或过期；拥有者运行终止或会话关闭时，按策略把登记转为 <code>expired</code>，或在有限时间内保留结果供查询，防止永久泄漏。</li>
+  </ol>
+
+  <p><strong>等待登记的终态建议。</strong>状态名称以统一状态机工作项的最终词表为准；投递子状态独立记录，不与等待状态合并为一个枚举，具体边界待设计确认。</p>
+
+  {{< mermaid >}}
+stateDiagram-v2
+  [*] --> pending: 登记落盘
+  pending --> satisfied: 事件复核条件满足
+  pending --> timed_out: 超过截止时间
+  pending --> cancelled: 拥有者取消
+  pending --> expired: 拥有者终止或保留期满
+  satisfied --> expired: 未投递且超过保留期
+  satisfied --> [*]: 结果投递并确认后归档
+  timed_out --> [*]
+  cancelled --> [*]
+  expired --> [*]
+  {{< /mermaid >}}
+
+  <p>等待登记可以复用现有实体关系，不新增任务状态源：它引用运行、任务与看板序列，不另存一套任务完成状态；任务状态仍由 OpenSpec 与运行状态事实提供。权限检查发生在登记、取消与读取时，等待本身不授予写域、派发或释放租约的权限。等待被取消、拥有者结束、截止时间到期或核心恢复时未完成时，都必须有确定的终态与清理规则；取消与超时都返回可观察的结果，避免调用者只能猜测。</p>
+
+  <p>角色工具面不包含阻塞式等待命令。角色需要的语义操作是登记等待条件、提出请求或结束当前回合；事件订阅与唤醒由核心和会话适配器承担。外部脚本如果确实需要同步取回结果，可以继续使用请求级等待作为可选客户端便利，该调用只观察核心状态，不改变角色权限、任务状态或运行收割条件。角色语义接口与具体 CLI/RPC 命令名由设计阶段确定，不引入 MCP 服务器。</p>
+
+  <div class="info-box"><strong>与现有实现的关系。</strong>这一模型保留 <code>Registered</code>/<code>Watching</code> 的 <code>Drop</code> 清理、<code>swarm_wait</code> 的提交版本比较与 <code>core.changed</code> 通知机制；持久化记录是事实来源，内存订阅只负责实时提醒。拥有者终止或父终端退出时，等待登记与请求记录应按转换表取消、过期或按策略转交，不能留下无人读取的 <code>pending</code> 记录。</div>
+
+  <h3 class="section-title">3.3 无 wait 能力 agent 的接入（以 pi 为例）</h3>
+
+  <p>pi 的会话文档说明会话自动持久化，支持 <code>--continue</code>、<code>--resume</code>、<code>--session</code>、分支、自动压缩与恢复，默认不提供等待/搁置工具。对这类 agent，接入方案如下。</p>
+
+  <ul>
+    <li><strong>能力声明。</strong>扩展角色适配器能力描述（当前 <code>role_adapters</code> 只处理 pi 参数注入），声明三种能力：是否有内置等待工具、是否支持会话恢复、恢复时注入初始消息的方式。没有等待工具但支持会话恢复的 agent 走“登记并结束回合”路径；有内置等待工具且支持挂起恢复的 agent 可选择保持连接；一次性程序退出后由适配器恢复。未知 agent 保持现有行为。</li>
+    <li><strong>登记与结束回合。</strong>等待记录由会话适配器在 agent 表达提问、等待外部事件或等待条件后建立，角色指令不要求 agent 调用阻塞式 <code>torcho wait</code>；一次性 pi 进程随即正常结束回合或退出，交互式 pi 可以原地空闲。核心保存 <code>wait_id</code>、运行/任务绑定、会话标识（例如运行记录中的会话字段，或适配器从启动参数与环境记录的值）与投递目标。代理的最终输出仍按现有回合/结算捕获，不把等待登记伪装成最终报告。</li>
+    <li><strong>条件满足后的恢复。</strong>核心复核把登记置为 <code>satisfied</code> 并生成结构化投递内容（<code>wait_id</code>、原因、状态/事件引用、游标、摘要与读取命令）。适配器若检测到目标会话已经退出或处于空闲状态，就用 pi 支持的恢复方式以同一会话标识启动新回合，把投递作为输入消息，设置幂等请求 ID，并注入一条状态说明，要求代理读取持久化结果后继续。若目标会话仍在运行，适配器通过结构化消息通道排队，不直接向正在执行的终端写入字符，避免覆盖输入或破坏正在运行的程序。</li>
+    <li><strong>状态注入格式。</strong>投递消息使用固定信封，包含 <code>wait_id</code>、<code>run_id</code>/<code>task</code>、事件类型、事件序列或运行版本、结果摘要与完整结果的读取路径/查询命令。代理不需要依赖之前的上下文窗口记住等待条件；适配器也不解析模型的自由文本判断等待是否完成。恢复后的首条消息注明这是等待结果恢复，避免模型把重复投递当作新任务。</li>
+    <li><strong>失败与升级。</strong>会话无法恢复、启动超过重试上限或代理连续未确认时，核心保留 <code>failed</code> 或 <code>pending_delivery</code> 状态，并按策略升级为 <code>NeedsHuman</code> 或通知上层角色。恢复尝试与失败原因进入审计记录；重启后先按持久化结果与插话点去重，再决定是否重新投递。</li>
+  </ul>
+
+  <div class="info-box"><strong>边界提醒。</strong>恢复命令的具体参数组合（交互模式、打印模式或 RPC 模式）需要在实现前用隔离环境验证；本文只依据 pi 官方会话文档列出可用的会话恢复语义，不把某种未验证的参数拼写当作既定接口。若验证不可行，需要决定长驻 pi 的默认策略，或采用人工/上层重新派发。</div>
+
+  <h3 class="section-title">3.4 角色状态机与报告</h3>
+
+  <p>当前 torcho 的角色与生命周期实现与提案目标存在四处结构差异，需要与等待登记和通信记录一并设计。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>方面</th><th>现状与设计建议</th></tr></thead>
+      <tbody>
+        <tr><td>角色集合与权限</td><td>现行角色有 10 个，权限档位为 Coordinator / Planner / Reviewer / Worker。提案要求 8 个工作角色（Architect、Manager、Executor、Tester、Writer、Reviewer、Researcher、Explorer），删除 Coordinator 与 Worker，Planner 更名为 Manager。操作表需要重新分配 22 项现有操作，并加入等待、问答、范围调整、看板创建与成员管理等操作。角色准入后固化的不变量、profile 只能降权、能力令牌与租约绑定、运行内不读取用户凭据等规则需要保留。</td></tr>
+        <tr><td>生命周期与任务绑定</td><td>现行默认是 Planner / Architect / Coordinator 长驻（<code>never</code>/<code>independent</code>），其余角色一次性（<code>when_done</code>/<code>ephemeral_parent</code>）。提案要求执行层在仅完成部分任务时继续存活并接收 Manager 指示，被分配的全部任务完成后可收割；Manager 绑定完整 Change 或部分 Tasks，未全部完成前保持运行，全部完成后进入收割/结束判定；Architect 可并行管理多个 Manager。这里要区分运行记录的收割门禁与进程生命周期：一次性程序会在回合后退出，需要适配器按后续指示恢复会话；长驻程序可以保持终端存活。两种形态都应在运行记录中可观察，默认策略、panel 可见性与“一次性角色默认”仍属待确认项。</td></tr>
+        <tr><td>统一状态机与等待/问答的关系</td><td>任务状态以 OpenSpec 为真源，运行状态以 <code>Run</code> 转换表为真源，等待登记、问答请求与消息投递是附属记录或显式子状态，不应复制任务状态或让自由文本报告驱动转换。建议为等待登记与请求应答定义可校验的转换表（例如等待 <code>pending → satisfied | timed_out | cancelled | expired</code>，请求 <code>open → answered | closed | expired</code>），所有变化通过同一单写者提交，并在提交后触发复核与通知。<code>Run</code> 的转换保持独立，等待/请求的终态不自动改变任务完成状态；任务完成仍由 OpenSpec 证据与运行检查共同决定。</td></tr>
+        <tr><td>报告契约</td><td>共享三行报告契约继续保留作为给人阅读的结论格式，但进度、提问、阻塞、范围调整请求与回答需要结构化字段（例如 <code>kind</code> 取 <code>progress</code>、<code>blocked</code>、<code>ready</code>、<code>failed</code>、<code>dropped</code>、<code>attention</code>；并记录发送者、角色、绑定、目标、所属 Change/Tasks、请求-应答关联、时间、投递状态与确认状态），避免使用屏幕尾部文本或自由文本推断。报告捕获需要区分结算尾部报告、长驻回合捕获（最近 20 行、32 轮）与结构化运行报告；只有验收命令与证据记录能参与 <code>Verified</code> 判定。消息内容不能改变权限、写域或授权范围。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <h3 class="section-title">3.5 写域、租约与收割边界</h3>
+
+  <p>现行准入在创建运行前冻结 <code>ClaimSnapshot</code>，租约绑定具体 workspace/terminal/pid/generation，并由 <code>gate.rs</code> 在回收前核对证据、退出、工作树、租约与报告五项事实；物理工作树移除另由 <code>workspace preflight</code> 的六项门禁与 <code>workspace remove</code> 完成。提案引入 Manager 动态调整下层任务范围/写域后，需要把这套冻结模型与写域/租约工作项的更新机制衔接。</p>
+
+  <ul>
+    <li><strong>授权范围与审批上限。</strong>Manager 只能在自身绑定范围内调整下层的任务范围与写域；超出范围返回类型化错误，要求 Architect 重新授权或调整绑定。执行层拒绝自行扩权与超出授权的调整。</li>
+    <li><strong>调整前校验与审计。</strong>Manager 先通过 OpenSpec 工具调整任务结构（拆分、插入、范围变更），重新校验依赖、任务状态、已有证据归属、验收命令与写域冲突；校验失败不产生部分写入。调整记录操作者、原因、前后范围、受影响运行、校验结果与时间戳；写域与租约的版本更新由写域/租约工作项定义，旧运行在途任务的 claim 版本与过渡策略需要显式设计。</li>
+    <li><strong>部分完成期间的持有边界。</strong>执行层在部分完成并继续接收指示期间，运行记录保持活动；若仍需写入则继续持有写域/租约。Manager 的绑定范围完成判定只影响运行的可收割/关闭时机，不提前删除工作树或撤销其他运行的租约。全部任务完成后的“收割”包括关闭对应工作树上的 agents 与结算运行记录，物理合并、移除、部分检出与失败保留由写域/租约工作项与 <code>workspace preflight</code>/<code>workspace remove</code> 负责；<code>reap</code>/<code>close</code> 仍只结算记录，不直接执行 <code>git worktree remove</code>。</li>
+    <li><strong>孤儿与交接。</strong>父终端退出时的孤儿收敛、handover 元数据、启动恢复与租约清障继续保留；等待登记在拥有者终止或被接管时应按策略取消或转交，避免出现无人读取的等待记录。</li>
+    <li><strong>接口与手册同步。</strong>所有等待、通信与角色命令通过 <code>torcho</code>/CLI 直接调用，不新增 MCP 服务器。若新增或修改 RPC 参数、枚举或结构，实现时需重新生成 OpenRPC schema，并同步 CLI 帮助、<code>supervision.md</code>、<code>roles-and-profiles.md</code>、<code>capabilities-and-tokens.md</code>、<code>lifecycle-and-rounds.md</code>、<code>swarm.md</code>、<code>boundaries.org</code>、<code>skills/torcho/SKILL.md</code> 与相关测试。</li>
+  </ul>
+
+  <h3 class="section-title">3.6 分阶段方案、取舍与验收条件</h3>
+
+  <p>以下阶段按“先设计对齐、再记录与事件层、再通信与适配器、再角色与写域联动”的顺序推进。当前任务只产出调研与设计输入，不实施代码、不运行 Cargo。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>阶段与主要工作</th><th>验收条件</th></tr></thead>
+      <tbody>
+        <tr><td><strong>阶段 0：设计对齐与决策。</strong>把本报告的等待模型、角色映射、报告与写域边界带入角色系统重设计的 <code>design</code> 与规格，确认等待/请求/投递的记录所有权、转换表与清理条件；与统一状态机工作项和写域/租约工作项核对状态名、记录边界与旧运行过渡。</td><td>设计文档明确记录所有权、转换表与清理条件，以及 Manager 动态范围调整和收割触发顺序；未决项显式列出并给出待确认责任方。</td></tr>
+        <tr><td><strong>阶段 1：持久化等待登记与事件复核。</strong>在现有编排表中增加等待登记与索引，复用有序单写者与事件通知；实现运行收敛、回合结束、看板游标、超时、取消与拥有者终止的复核；重启后从持久化登记与事实恢复；实现投递确认与过期清理；每次等待不产生独立后台任务与轮询循环。</td><td>检查与等待之间发生的提交不会丢失；同一事件重复提交只唤醒一次；超时、取消、拥有者终止与核心重启都可观察且不泄漏订阅/记录；活动连接断开后登记不被错误删除；等待不依赖阻塞式 <code>torcho wait</code> 才能推进；<code>torcho wait</code>、<code>swarm wait</code> 与 <code>run.send --wait</code> 在迁移期保持兼容或提供明确版本语义。</td></tr>
+        <tr><td><strong>阶段 2：结构化提问、答复与进度通信。</strong>在等待登记之上建立请求-应答记录与投递状态，覆盖 Manager 与下层、Architect 与 Manager、执行层之间的授权内通信；类型包括 <code>ask</code>、<code>reply</code>、<code>progress</code>、<code>blocked</code>、<code>clarify</code>、<code>steer</code>、<code>complete</code>；消息先持久化后通知，发送者身份与任务/变更绑定进入审计；消息不能修改权限或越过写域/租约。</td><td>请求与应答可关联并在重启后恢复；并发请求与取消/超时按确定性规则处理；不会向正在执行的终端直接注入覆盖性输入；角色权限矩阵覆盖新操作；越权调整被类型化错误拒绝且无部分写入。</td></tr>
+        <tr><td><strong>阶段 3：pi 与无 wait 能力 agent 的适配器。</strong>扩展角色适配器能力描述与会话标识持久化；实现“登记等待后结束回合、条件满足后恢复会话并投递结构化事件”的链路；按 pi 官方会话语义验证恢复参数、重复投递去重、上下文注入与失败升级；保留交互式长驻终端的直接通道。</td><td>一次性 pi 运行结束后收到等待结果并继续同一会话；重复唤醒不重复执行已投递请求；恢复失败进入可观察的失败或人工状态；不会把终端屏幕文本解析为结构化结果。</td></tr>
+        <tr><td><strong>阶段 4：角色状态机、报告与生命周期。</strong>按提案重写 8 角色契约与权限矩阵，移除 Coordinator/Worker 并迁移 Planner；将 Manager 绑定完整 Change 或部分 Tasks 的完成判定，与执行层任务链、部分完成续作、全部完成收割接入运行状态；区分结算报告、回合捕获与结构化报告；保留验收与证据门禁；同步 <code>torcho role</code>、环境/标签/角色文件、手册与 OpenRPC schema。</td><td>8 角色权限与契约测试通过；部分完成与全部完成的转换及收割触发有真实隔离 PTY 测试；角色与子代理工具表不包含阻塞式等待工具；报告不会将未验证输出错误标为证据；旧角色与旧 profile 的处理符合已确认决策。</td></tr>
+        <tr><td><strong>阶段 5：写域/租约动态更新与收割联动。</strong>与写域/租约工作项对齐 Manager 授权内范围调整的写域/租约版本、更新、冲突校验、部分检出与失败保留；实现调整后的 OpenSpec 重新校验与审计；明确全部任务完成后关闭 agents、释放租约、结算记录与工作树 preflight/remove 的边界。</td><td>越权调整无部分写入并被类型化拒绝；调整后依赖、证据、验收与写域冲突重新校验；旧运行与新模型过渡有明确行为；工作树物理移除仍只在六项预检门禁通过后通过独立命令执行。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p><strong>主要取舍与风险。</strong></p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>取舍或风险</th><th>影响与应对</th></tr></thead>
+      <tbody>
+        <tr><td>持久化等待登记增加状态表与序列化成本</td><td>换来跨重启、断线与无 wait 能力 agent 的可恢复性；省略它会回到内存等待与屏幕抓取。需要为保留期、单运行/全局上限与审计裁剪定义策略。</td></tr>
+        <tr><td>事件复核遗漏状态转换</td><td>遗漏会产生永不唤醒的登记。需要用事实表与转换测试覆盖运行转换、回合结束、结算/报告处置、看板提交、请求答复、租约/工作区变化、恢复与终止等提交点。</td></tr>
+        <tr><td>会话恢复带来重复运行与上下文不一致</td><td>需要幂等键、投递确认与恢复说明；恢复前检查已投递/已确认记录，避免核心重启或重复事件启动两个回合；恢复失败按退避重试并升级。</td></tr>
+        <tr><td>结构化通信增加权限与审计字段</td><td>避免自由文本协调带来的越权与误判；消息不能授予权限，发送者身份、绑定与关联需进入审计；需要关注状态表增长与查询成本。</td></tr>
+        <tr><td>与统一状态机及写域工作项的接口尚未定稿</td><td>延迟实现动态写域更新比提前猜测状态名与版本语义风险更低；阶段 1 至 5 的具体接口需要在设计阶段与对应工作项确认。</td></tr>
+        <tr><td>公开与跨机等待需要认证、重连与多设备通知</td><td>这些能力不在首期范围内，需要独立设计；不把未实现的跨机能力作为当前承诺。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="info-box"><strong>建议纳入的运行评估指标。</strong>对 torcho 这类监督运行系统，评估至少应同时记录：任务验收结果、运行结束状态、报告与证据是否完整、等待登记从条件满足到唤醒的延迟、重复唤醒或丢失通知次数、会话恢复成功率、资源与 token 成本，以及写域/租约违规次数。验收命令通过只说明声明检查通过，系统需要用这些运行时观测补充判断。</div>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">结论</div>
+  <div class="ch-title">结论与待确认问题</div>
+
+  <p>DeepSeek Super-agent 文章给出了一套清晰的持续在线代理系统设计，其原型在领域授权、工单派工、事件订阅、持久化队列与提示约束方面提供了可读可查的实现样本。文章的实验、Watchdog、推测执行、跨设备执行分离与安全方案需要与已有实现分开看待，原型仓库和文章自身都说明了这些边界。</p>
+
+  <p>其他文献与开源实践把 harness 作为独立工程对象：工具接口、状态与记忆、事件恢复、权限强制、验证终止与过程评估共同决定系统可靠性；多代理拓扑本身不保证收益，失败往往来自规范、协作错位、验证与终止。对 torcho，最直接的改进是把等待从请求生命周期内的内存等待扩展为“持久登记 + 事件复核 + 幂等唤醒”，让没有 wait 工具的 agent 通过会话恢复接入；同时把角色生命周期、结构化报告与写域/租约/收割边界建立在现有事实记录上，并与统一状态机及写域工作项对齐。</p>
+
+  <div class="review-box">
+    <h3>仍需确认的问题</h3>
+    <ul>
+      <li><strong>状态机与记录边界。</strong>统一状态机工作项与写域/租约工作项的接口尚未定稿；等待登记、请求应答与投递是作为统一状态机的显式状态、附属记录还是独立转换表，需要以工作项最终词表确认。</li>
+      <li><strong>工具面命名与行为。</strong>是否扩展现有 <code>torcho</code> 命令或新增等待/提问/答复命令；请求超时、升级、保留上限，以及是否允许执行层之间直接对话和用户参与，都需要在设计阶段确定。明确的不变量是角色工具面没有阻塞等待工具，同步等待只作为外部客户端便利。</li>
+      <li><strong>pi 会话恢复可行性。</strong>需要在隔离环境验证 pi 在一次性/打印模式与交互模式下是否存在可恢复会话的标准入口、会话标识获取方式，以及恢复后如何接回 torcho 回合捕获；若不可行，需要决定长驻 pi 默认策略或人工/上层重新派发。</li>
+      <li><strong>完成状态集合与迁移。</strong>完成状态集合（done/aborted/cancelled/archive）、重叠绑定冲突规则、执行层默认生命周期与 panel、旧角色词/旧 profile/旧运行的处理方式、收割由谁触发与是否自动，都会影响状态机与测试预期。</li>
+      <li><strong>保留期限与资源上限。</strong>等待/请求记录在运行结束、取消或过期后保留多久，单运行/全局上限、投递重试上限与审计裁剪策略需要在设计中明确，避免新表无限增长。</li>
+    </ul>
+  </div>
+</div>
+
+<div class="sources">
+  <h3>参考来源</h3>
+
+  <h3>官方发布、源码与官方文档</h3>
+  <ul>
+    <li>DeepSeek Harness 团队（Yujia Qiao 实现并撰写），《Super-agent 设计探索：迈向更自主的 Agent 系统》，2026。<a href="https://zhuanlan.zhihu.com/p/2099987320443237060" target="_blank" rel="noopener">知乎原文</a> · <a href="https://x.com/i/article/2116829218935857152" target="_blank" rel="noopener">X 文章入口</a>。核验要点：五部分架构、四个特征、合成实验数据、开放问题与团队署名。</li>
+    <li><a href="https://github.com/deepseek-ai/dsh-superagent-prototype" target="_blank" rel="noopener">deepseek-ai/dsh-superagent-prototype</a>，提交 <code>8c32a9dc</code>，2026-10-31。核验要点：README 原型声明；领域、授权、执行、提示、持久化、面板与测试源码。</li>
+    <li>DeepSeek Harness <a href="https://www.deepseek.com/en/harness/" target="_blank" rel="noopener">官方页面</a> 与 <a href="https://github.com/deepseek-ai/deepseek-harness" target="_blank" rel="noopener">官方仓库</a>。核验要点：产品定位、插件架构、Cordis 论文链接与许可证。</li>
+    <li>Shi、Zhang、Cui，《A Programming Paradigm for Spatiotemporal Composability》，2026，<a href="https://arxiv.org/abs/2608.25512" target="_blank" rel="noopener">arXiv:2608.25512</a>。核验要点：Cordis 编程模型，DeepSeek Harness 产品页面的论文链接；并非 Super-agent 架构论文。</li>
+    <li>Anthropic，《Building effective agents》，2024-12-19，<a href="https://www.anthropic.com/engineering/building-effective-agents" target="_blank" rel="noopener">anthropic.com</a>。核验要点：简单可组合模式、Workflow 与 Agent 的区分。</li>
+    <li>Anthropic，《Effective context engineering for AI agents》，2025-09-29，<a href="https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents" target="_blank" rel="noopener">anthropic.com</a>。核验要点：上下文预算与按需组织。</li>
+    <li>Anthropic，《Scaling Managed Agents: Decoupling the brain from the hands》，2026-04-08，<a href="https://www.anthropic.com/engineering/managed-agents" target="_blank" rel="noopener">anthropic.com</a>。核验要点：无状态 harness、会话日志、执行环境解耦；延迟数字为自报。</li>
+    <li>OpenAI，《A practical guide to building agents》，2025，<a href="https://cdn.openai.com/business-guides-and-resources/a-practical-guide-to-building-agents.pdf" target="_blank" rel="noopener">PDF</a>。核验要点：单代理优先、多代理模式与分层守卫。</li>
+    <li>LangChain，LangGraph Persistence / Durable Execution 文档，<a href="https://docs.langchain.com/oss/python/langgraph/durable-execution" target="_blank" rel="noopener">docs.langchain.com</a>（访问于 2026-12-17）。核验要点：Checkpointer 与 Store、恢复与时间旅行。</li>
+    <li>Temporal，Use Cases and Design Patterns 文档，<a href="https://docs.temporal.io/evaluate/use-cases-design-patterns" target="_blank" rel="noopener">docs.temporal.io</a>（访问于 2026-12-17）。核验要点：长期工作流、Signal/Update、Continue-As-New。</li>
+    <li>Pi，Sessions and Context 文档，仓库 <a href="https://github.com/earendil-works/pi" target="_blank" rel="noopener">earendil-works/pi</a>（访问于 2026-12-17）。核验要点：会话持久化、<code>--continue</code>/<code>--resume</code>/<code>--session</code>、压缩与分支。</li>
+  </ul>
+
+  <h3>研究论文与预印本</h3>
+  <ul>
+    <li>Yao 等，《ReAct: Synergizing Reasoning and Acting in Language Models》，2022；ICLR 2023。<a href="https://arxiv.org/abs/2210.03629" target="_blank" rel="noopener">arXiv:2210.03629</a>。推理与动作交替，交互任务；同行评议。</li>
+    <li>Sumers 等，《Cognitive Architectures for Language Agents》，2023；TMLR 2024。<a href="https://arxiv.org/abs/2309.02427" target="_blank" rel="noopener">arXiv:2309.02427</a>。记忆、动作空间与决策框架；概念框架。</li>
+    <li>Shinn 等，《Reflexion: Language Agents with Verbal Reinforcement Learning》，2023；NeurIPS 2023。<a href="https://arxiv.org/abs/2303.11366" target="_blank" rel="noopener">arXiv:2303.11366</a>。语言化反思与情景记忆；同行评议。</li>
+    <li>Liu 等，《Lost in the Middle: How Language Models Use Long Contexts》，2023。<a href="https://arxiv.org/abs/2307.03172" target="_blank" rel="noopener">arXiv:2307.03172</a>。长上下文中间信息利用下降；受控实验。</li>
+    <li>Packer 等，《MemGPT: Towards LLMs as Operating Systems》，2023。<a href="https://arxiv.org/abs/2310.08560" target="_blank" rel="noopener">arXiv:2310.08560</a>。虚拟上下文与分层记忆；预印本与后续研究。</li>
+    <li>Park 等，《Generative Agents: Interactive Simulacra of Human Behavior》，2023。<a href="https://arxiv.org/abs/2304.03442" target="_blank" rel="noopener">arXiv:2304.03442</a>。记忆流、反思与计划；模拟环境研究。</li>
+    <li>Jimenez 等，《SWE-bench: Can Language Models Resolve Real-World GitHub Issues?》，2023；ICLR 2024。<a href="https://arxiv.org/abs/2310.06770" target="_blank" rel="noopener">arXiv:2310.06770</a>。2,294 个真实 GitHub 问题；基准。</li>
+    <li>Zhou 等，《WebArena》，2023。<a href="https://arxiv.org/abs/2307.13854" target="_blank" rel="noopener">arXiv:2307.13854</a>。真实网页环境代理基准。</li>
+    <li>Liu 等，《AgentBench》，2023。<a href="https://arxiv.org/abs/2308.03688" target="_blank" rel="noopener">arXiv:2308.03688</a>。多环境代理评估。</li>
+    <li>Xie 等，《OSWorld》，2024。<a href="https://arxiv.org/abs/2404.07972" target="_blank" rel="noopener">arXiv:2404.07972</a>。真实计算机环境中的开放式任务基准。</li>
+    <li>Hong 等，《MetaGPT》，2023；ICLR 2024。<a href="https://arxiv.org/abs/2308.00352" target="_blank" rel="noopener">arXiv:2308.00352</a>。角色 SOP 与结构化协作。</li>
+    <li>Wu 等，《AutoGen》，2023。<a href="https://arxiv.org/abs/2308.08155" target="_blank" rel="noopener">arXiv:2308.08155</a>。可对话多代理框架；GitHub 仓库在检查时归档。</li>
+    <li>Yang 等，《SWE-agent》，2024；NeurIPS 2024。<a href="https://arxiv.org/abs/2405.15793" target="_blank" rel="noopener">arXiv:2405.15793</a>。Agent-Computer Interface 与工具接口设计。</li>
+    <li>Wang 等，《Executable Code Actions Elicit Better LLM Agents》，2024。<a href="https://arxiv.org/abs/2402.01030" target="_blank" rel="noopener">arXiv:2402.01030</a>。代码动作；预印本。</li>
+    <li>Wang 等，《OpenHands》，2024；ICLR 2025。<a href="https://arxiv.org/abs/2407.16741" target="_blank" rel="noopener">arXiv:2407.16741</a>。平台、沙箱执行与多代理协调。</li>
+    <li>Yao 等，《τ-bench》，2024；ICLR 2025。<a href="https://arxiv.org/abs/2406.12045" target="_blank" rel="noopener">arXiv:2406.12045</a>。工具-代理-用户交互、pass^k 一致性。</li>
+    <li>Kapoor 等，《AI Agents That Matter》，2024；TMLR 2025。<a href="https://arxiv.org/abs/2407.01502" target="_blank" rel="noopener">arXiv:2407.01502</a>。成本、留出集与可复现性批评。</li>
+    <li>Xu 等，《TheAgentCompany》，2024。<a href="https://arxiv.org/abs/2412.14161" target="_blank" rel="noopener">arXiv:2412.14161</a>。模拟软件公司中的长时程任务，最强约 30%。</li>
+    <li>Debenedetti 等，《AgentDojo》，2024。<a href="https://arxiv.org/abs/2406.13352" target="_blank" rel="noopener">arXiv:2406.13352</a>。提示注入攻击与防御动态基准。</li>
+    <li>Wu 等，《LongMemEval》，2024。<a href="https://arxiv.org/abs/2410.10813" target="_blank" rel="noopener">arXiv:2410.10813</a>。长期交互记忆五类能力。</li>
+    <li>Cemri 等，《Why Do Multi-Agent LLM Systems Fail?》，2025；NeurIPS 2025。<a href="https://arxiv.org/abs/2503.13657" target="_blank" rel="noopener">arXiv:2503.13657</a>。1,600+ 轨迹、14 种失败模式、3 类原因。</li>
+    <li>Debenedetti 等，《Defeating Prompt Injections by Design》（CaMeL），2025。<a href="https://arxiv.org/abs/2503.18813" target="_blank" rel="noopener">arXiv:2503.18813</a>。控制/数据流隔离与能力约束；报告 77% vs 84%。</li>
+    <li>Shi 等，《Progent: Securing AI Agents with Privilege Control》，2025。<a href="https://arxiv.org/abs/2504.11703" target="_blank" rel="noopener">arXiv:2504.11703</a>。最小权限策略、SMT 验证与单调收缩。</li>
+    <li>Ning 等，《Code as Agent Harness》，2026。<a href="https://arxiv.org/abs/2605.18747" target="_blank" rel="noopener">arXiv:2605.18747</a>。综述：代码作为 harness 的三层视角。</li>
+    <li>Zhong 与 Zhu，《AI Harness Engineering: A Runtime Substrate for Foundation-Model Software Agents》，2026。<a href="https://arxiv.org/abs/2605.13357" target="_blank" rel="noopener">arXiv:2605.13357</a>。十一项 harness 职责与 H0–H3 阶梯。</li>
+    <li>Liu 等，《Auditing Agent Harness Safety》，2026。<a href="https://arxiv.org/abs/2605.14271" target="_blank" rel="noopener">arXiv:2605.14271</a>。轨迹级 harness 安全审计框架。</li>
+    <li>Macedo，《What makes a harness a harness: necessary and sufficient conditions for an agent harness》，2026。<a href="https://arxiv.org/abs/2606.10106" target="_blank" rel="noopener">arXiv:2606.10106</a>。概念分析、充要条件与六个实现检验。</li>
+    <li>Sghaier 等，《Don't Blame the Large Language Model: How Agent Harness Evolution Shapes Coding Agent Quality》，2026。<a href="https://arxiv.org/abs/2607.03691" target="_blank" rel="noopener">arXiv:2607.03691</a>。固定模型、35 个 harness 版本的纵向质量研究。</li>
+    <li>Li 等，《LoopsBench》，2026。<a href="https://arxiv.org/abs/2608.00267" target="_blank" rel="noopener">arXiv:2608.00267</a>。112 个依赖 DAG 任务，持续循环与回归义务。</li>
+    <li>Dhage，《Harness Engineering for Predictable Agentic Systems》，2026。<a href="https://arxiv.org/abs/2608.26197" target="_blank" rel="noopener">arXiv:2608.26197</a>。确定性约束与结构化计划的可复现性实验。</li>
+    <li>Ge 等，《Doc2Harness》，2026。<a href="https://arxiv.org/abs/2610.20344" target="_blank" rel="noopener">arXiv:2610.20344</a>。328 个测试用例的 harness 构建评估。</li>
+    <li>Zeng 等，《Async-RBench》，2026。<a href="https://arxiv.org/abs/2610.32429" target="_blank" rel="noopener">arXiv:2610.32429</a>。异步子任务结果与任务状态变化的基准。</li>
+    <li>Hasan 等，《Livelock in the Agent Harness: Delegation-Induced Liveness Failure in LLM Systems》，2026。<a href="https://arxiv.org/abs/2612.09306" target="_blank" rel="noopener">arXiv:2612.09306</a>。委托通道阈值造成验证活锁；安全预印本。</li>
+    <li>Sun 等，《Hinge》，2026。<a href="https://arxiv.org/abs/2612.23859" target="_blank" rel="noopener">arXiv:2612.23859</a>。压缩边界辅助长时程信用分配。</li>
+    <li>Husom 等，《Harness Matters: Code Execution versus Analytical Tools for Agentic Root Cause Analysis》，2026。<a href="https://arxiv.org/abs/2612.24182" target="_blank" rel="noopener">arXiv:2612.24182</a>。根因分析中 harness 与模型分工的受控比较。</li>
+    <li>Mao 等，《LifeArcBench》，2026。<a href="https://arxiv.org/abs/2612.26010" target="_blank" rel="noopener">arXiv:2612.26010</a>。600 回合、825 天的个人代理长期记忆与主动规划。</li>
+    <li>Liventsev 等，《Long-Horizon Security, Short-Horizon Benchmarks》，2026。<a href="https://arxiv.org/abs/2612.26529" target="_blank" rel="noopener">arXiv:2612.26529</a>。150 个安全基准的排名一致性与部署证据批评。</li>
+  </ul>
+
+  <h3>第三方解读</h3>
+  <ul>
+    <li>pi-shift-router issue #56，《research: what to borrow from DeepSeek's Super-agent design (and what not to)》，<a href="https://github.com/green-dalii/pi-shift-router/issues/56" target="_blank" rel="noopener">github.com/green-dalii/pi-shift-router</a>。第三方社区分析，非 DeepSeek 官方意见；对 token 成本、批处理适用负载与原型缺失模块的分析只用于对照。</li>
+  </ul>
+
+  <h3>站内相关报告</h3>
+  <ul>
+    <li><a href="reports/2026-12-17-torcho-guide/">torcho 工具解说：受监督的多 agent 运行、工作区与写租约</a>：说明 torcho 的现行命令、受监督运行、工作区租约与验收回收流程；本报告 Part 3 是设计建议，不替代该工具说明。</li>
+    <li><a href="reports/2026-12-17-openspec-guide/">OpenSpec 工具解说：规范驱动开发的工件、循环与 Org 任务</a>：说明 OpenSpec 工件、<code>tasks.org</code> 任务树与证据门禁。</li>
+  </ul>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">附录 B · 方法与限制</div>
+  <div class="ch-title">核验步骤、证据限制与设计边界</div>
+
+  <p>本文的核验步骤包括：直接阅读 <code>dsh-superagent-prototype</code> 的文档、提示、配置、核心与执行源码，统计源码行数并检索未实现模块；通过 GitHub API 核对仓库与提交元数据；直接读取知乎原文标题与正文，并核对 DeepSeek Harness 官方页面；通过 arXiv API 与 OpenAlex 核对论文作者、年份、标识符与部分发表 venue；对行业文档抓取原文并记录访问日期。X 文章在未登录状态下受登录墙限制，本文以知乎原文与 GitHub 源码作为主要核对对象，X 链接仅作为文章入口记录；分析与社区讨论中出现的中文转载只用于定位原文，不作为事实来源。</p>
+
+  <p>限制包括：DeepSeek 内部持续运行的 Super-agent 实例没有公开可核验的独立部署报告；所有 2026 年 harness 论文均为预印本，部分实验规模较小；行业文档中的性能数字属于自报；文献检索覆盖了主要主题与高相关来源，没有进行系统综述式的全库筛选与元分析。本文的 torcho 方案属于设计建议，尚需与项目所有者、统一状态机工作项与写域/租约工作项确认后进入设计与实现。</p>
+</div>
+
