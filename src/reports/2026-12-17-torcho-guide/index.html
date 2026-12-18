@@ -1,22 +1,22 @@
 ---
-title: "torcho 工具解说：受监督的多 agent 运行、工作区与写租约"
-description: "面向本机 torcho 0.1.23 的说明书：hc 终端运行时与 torcho 监督层的分工、run/workspace/lease/acceptance 模型、delegate 到 reap/close 的工作流、agent 汇报契约，以及仍在改的角色与派发方案边界。"
+title: "torcho 工具解说：受监督的多 agent 运行、统一状态机本体与写租约"
+description: "面向本机 torcho 0.1.23 与统一状态机开发分支的说明书：hc 终端运行时与 torcho 监督层的分工、run/workspace/lease/acceptance 模型、delegate 到 reap/close 的工作流、NodeInstance/AgentInstance/Assignment/Lease/Worktree 五类独立状态机、会话复用与 Harness 减法原则，以及仍在改的角色与工作树方案边界。"
 date: 2026-12-17
 toc: true
 css_modules: []
 hero_title: "torcho 工具解说"
-hero_sub: "受监督运行 · 工作区租约 · 验收与回收"
-hero_tagline: "核实口径：本机 torcho 0.1.23 的命令帮助与 --skill 手册，以及 gongshangzheng/torcho-core 仓库文档。"
+hero_sub: "受监督运行 · 统一状态机本体 · 写租约与验收"
+hero_tagline: "核实口径：本机 torcho 0.1.23 的命令帮助与 --skill 手册、gongshangzheng/torcho-core 仓库文档，以及 2026-12-18 核对的开发分支提交（统一状态机 b9522b2、角色重做 fe18e01）；分支能力与安装盘分别标注。"
 ---
 
 <div class="stats">
   <div class="stat"><span class="num">0.1.23</span><span class="label">本机 torcho / hc 版本</span></div>
-  <div class="stat"><span class="num">1</span><span class="label">创建运行的入口：torcho delegate</span></div>
+  <div class="stat"><span class="num">5</span><span class="label">独立状态机：NodeInstance、AgentInstance、Assignment、Lease、Worktree</span></div>
   <div class="stat"><span class="num">6</span><span class="label">工作区移除门禁</span></div>
   <div class="stat"><span class="num">3</span><span class="label">报告契约行：Conclusion / Evidence / Uncovered</span></div>
 </div>
 
-<div class="callout"><strong>范围与证据边界。</strong>本报告依据 2026-12-17 在本机核实的 <code>torcho --help</code>、各子命令帮助、<code>torcho --skill</code>、<code>torcho skill check --global</code>（通过，安装的手册与 0.1.23 二进制一致），以及 <a href="https://github.com/gongshangzheng/torcho-core" target="_blank" rel="noopener">gongshangzheng/torcho-core</a> 仓库的 README、<code>docs/</code>、<code>schema/</code> 与内嵌 skill 手册。仓库仍有未归档的 OpenSpec changes 与未完成任务，涉及角色契约、派发权限、按运行读写终端与 swarm 板，这些内容在第 7 章单独标注，不作为稳定发布承诺。</div>
+<div class="callout"><strong>范围与证据边界。</strong>本报告依据 2026-12-17 在本机核实的 <code>torcho --help</code>、各子命令帮助、<code>torcho --skill</code>、<code>torcho skill check --global</code>（通过，安装的手册与 0.1.23 二进制一致），以及 <a href="https://github.com/gongshangzheng/torcho-core" target="_blank" rel="noopener">gongshangzheng/torcho-core</a> 仓库的 README、<code>docs/</code>、<code>schema/</code> 与内嵌 skill 手册；统一状态机与角色部分另依据 2026-12-18 核对的开发分支：统一状态机（item 132）提交 <code>b9522b2</code> 已提交本体、生命周期、会话与最小上下文切片，角色重做（item 129）提交 <code>fe18e01</code> 部分完成角色类、launch 与 send 接线，工作树生命周期（item 130）仍处于设计与设计评审阶段。这些分支提交未合入公开主线，安装的 0.1.23 也不包含它们；未实现的运行时、Cargo 验证受阻与待定接口在第 7 章单独标注。</div>
 
 <div class="ch fade-in">
   <div class="ch-label">Part 1 · 定位与分层</div>
@@ -38,7 +38,7 @@ hero_tagline: "核实口径：本机 torcho 0.1.23 的命令帮助与 --skill �
 
   {{< mermaid >}}
   flowchart TD
-    C["协调者 / 协调终端"] --> G["torcho graph<br/>读取 OpenSpec 任务图"]
+    C["调用方 / 管理终端"] --> G["torcho graph<br/>读取 OpenSpec 任务图"]
     G --> D["torcho delegate<br/>准入并写入 Admitted 记录"]
     D --> W["工作区：独立分支 worktree"]
     D --> L["写租约 + 能力令牌代际"]
@@ -78,11 +78,30 @@ hero_tagline: "核实口径：本机 torcho 0.1.23 的命令帮助与 --skill �
     </table>
   </div>
 
+  <p>上表描述本机 0.1.23 可核实的运行模型，其中 Workspace 与 Run 是当前命令直接操作的对象。最新统一状态机设计（item 132，提交 <code>b9522b2</code> 已提交本体、生命周期与会话切片）把核心本体收敛为五个独立状态机：<code>NodeInstance</code>、<code>AgentInstance</code>、<code>Assignment</code>、<code>Lease</code> 与 <code>Worktree</code>，<code>Run</code> 变为可选聚合记录，独立的 <code>Workspace</code> 对象取消并统一为 <code>Worktree</code>。该设计目前只在分支上，安装盘的命令与表字段仍按当前模型工作。</p>
+
+  <div class="table-wrap wide wrap-table">
+    <table>
+      <thead><tr><th>本体对象</th><th>状态机与含义</th></tr></thead>
+      <tbody>
+        <tr><td><code>NodeInstance</code></td><td><code>pending/ready/active/waiting/verifying/completed/failed/cancelled</code>；节点实例与 Agent 实例分别演进，节点完成不结束 Agent。</td></tr>
+        <tr><td><code>AgentInstance</code></td><td><code>created/ready/active/idle/retiring/retired/failed/quarantined</code>；拥有自己的会话与生命周期，节点完成只把 Agent 转为 <code>idle</code> 并保留上下文。</td></tr>
+        <tr><td><code>Assignment</code></td><td><code>offered/bound/active/paused/completed/revoked/failed</code>；仅对显式 Agent 节点创建，确定性节点由 runtime 直接执行，不建 Assignment，也不组装模型上下文。</td></tr>
+        <tr><td><code>Lease</code></td><td><code>requested/effective/releasing/released/revoked/failed</code>；表示资源独占使用权，与表示责任与绑定协议的 Assignment 分离。</td></tr>
+        <tr><td><code>Worktree</code></td><td><code>planned/provisioned/attached/detached/removing/removed/failed</code>；取代独立 Workspace 对象，生命周期与物理清理由工作树设计（item 130）继续定义。</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <p>追加式记录承载协作与证据：<code>Artifact</code> 与 <code>Evidence</code> 只能追加新标识，不能覆盖历史；协作对象 <code>Group</code>（持久身份、成员与 ACL）与 <code>Board</code>（视图，不拥有任务事实）只有 <code>active</code> 与 <code>archived</code> 两态，归档后不可恢复；<code>Message</code> 在活动看板上按严格递增序号追加。状态是对象的属性，状态机是迁移规则，任务文档、运行实例与资源租约各有自己的真源。</p>
+
+  <p>责任与资源分离后，普通角色不手工切换 Assignment 或 Lease，由后台与运行时在准入、暂停、取消、恢复与交接时自动切换；权限、冲突校验、审批、恢复与审计在底层强制执行。节点完成后只结束对应 Assignment 并请求释放租约，Agent 保留可恢复上下文；任务取消与 Agent 崩溃分别转换，崩溃不自动释放未核清租约，也不把节点或任务伪报完成。</p>
+
   <h3 class="section-title">2.2 Workspace 与六项移除门禁</h3>
 
-  <p>创建工作区需要在 <code>~/.config/herdr-core/config.toml</code> 中设置 <code>worktree_root</code>，或者导出环境变量 <code>TORCHO_WORKTREE_ROOT</code>（环境变量优先）。两者都缺失时，<code>torcho workspace create</code> 与 <code>torcho delegate</code> 会以 <code>worktree_root_unconfigured</code> 拒绝，且不猜测路径；原因是猜测的根目录可能落在主检出或另一个写者的工作区内，破坏写租约要证明的单写者约束。普通的 <code>hc</code> 终端命令不受这条规则影响。</p>
+  <p>创建工作区需要在 <code>~/.config/herdr-core/config.toml</code> 中设置 <code>worktree_root</code>，或者导出环境变量 <code>TORCHO_WORKTREE_ROOT</code>（环境变量优先）。两者都缺失时，<code>torcho workspace create</code> 与 <code>torcho delegate</code> 会以 <code>worktree_root_unconfigured</code> 拒绝，且不猜测路径；原因是猜测的根目录可能落在主检出或另一个写者的工作区内，破坏写租约要证明的单写者约束。普通的 <code>hc</code> 终端命令不受这条规则影响。这一节描述的是安装盘 0.1.23 的 <code>workspace</code> 命令面；最新本体设计取消独立 Workspace 对象，统一用 <code>Worktree</code>，物理删除仍需经过同样的 preflight 与受权命令，item 130 的 Worktree 生命周期设计尚未实现。</p>
 
-  <p>工作区的物理删除是协调者的独立操作，与 run 记录的生命周期分开。<code>torcho workspace preflight &lt;workspace_id&gt; &lt;target&gt;</code> 以只读方式检查六项事实，<code>torcho workspace remove</code> 只会在六项全部通过时删除该 torcho 管理的工作区与已合并分支：</p>
+  <p>工作区的物理删除是调用方的独立操作，与 run 记录的生命周期分开。<code>torcho workspace preflight &lt;workspace_id&gt; &lt;target&gt;</code> 以只读方式检查六项事实，<code>torcho workspace remove</code> 只会在六项全部通过时删除该 torcho 管理的工作区与已合并分支：</p>
 
   <div class="table-wrap wide wrap-table">
     <table>
@@ -98,11 +117,13 @@ hero_tagline: "核实口径：本机 torcho 0.1.23 的命令帮助与 --skill �
     </table>
   </div>
 
-  <p>协调者负责移除工作树，worker 只报告分支、提交、修改文件、报告位置与未完成项并释放自己的租约。未跟踪的报告和交付物应保留在工作区之外（例如 <code>&lt;checkout&gt;/.torcho/planning/</code>）或提交进分支，因为它们虽然不计入验收的干净工作树检查，却会触发 preflight 的 <code>uncommitted</code> 门禁。Orca 管理的工作树只通过 Orca 自己的移除流程处理，两套元数据不应混合。</p>
+  <p>调用方（协调者或管理工具）负责移除工作树，worker 只报告分支、提交、修改文件、报告位置与未完成项并释放自己的租约。未跟踪的报告和交付物应保留在工作区之外（例如 <code>&lt;checkout&gt;/.torcho/planning/</code>）或提交进分支，因为它们虽然不计入验收的干净工作树检查，却会触发 preflight 的 <code>uncommitted</code> 门禁。Orca 管理的工作树只通过 Orca 自己的移除流程处理，两套元数据不应混合。</p>
 
   <h3 class="section-title">2.3 Lease 与准入冲突</h3>
 
   <p>写租约的能力由准入时铸造的 <code>TORCHO_LEASE_TOKEN</code> 与单调递增的 <code>TORCHO_LEASE_GENERATION</code> 组成，并注入运行终端环境。租约表由 <code>torcho lease list --workspace-id &lt;id&gt;</code> 查看，持有者可以 heartbeat 或 release。协调者凭证来自环境变量 <code>TORCHO_COORDINATOR_TOKEN</code> 或文件 <code>${XDG_CONFIG_HOME:-$HOME/.config}/torcho/coordinator.token</code>（文件权限为 <code>0600</code>）；运行终端内的 <code>torcho</code> 只提交自身的运行能力令牌，不读取协调者令牌；终端与 exec 子进程也不继承协调者令牌。有效的 run capability 优先于协调者令牌，单独的 <code>--caller</code> 地址不授予任何权限。</p>
+
+  <p>在最新本体设计中，<code>Lease</code> 表示资源独占使用权，而 <code>Assignment</code> 表示节点对 Agent 的责任与绑定协议，两者是独立状态机。普通角色不手工切换 Assignment 或 Lease；准入、暂停、取消、恢复与交接由后台与运行时自动转换，权限交集、冲突校验、审批、恢复与审计在底层强制执行。</p>
 
   <p>准入时会检查 OpenSpec 任务图中的就绪状态、写入范围与资源令牌冲突，并按宿主剩余资源计算并发窗口。叶子任务的 <code>:FILES:</code> 给出写入声明，省略时不声明写入域，也就不与其他写入作用域冲突；声明如果包含绝对路径、越过仓库、空段、卷前缀、NUL 或 <code>!</code> 排除前缀，则按整个仓库处理并与所有其他叶子冲突。<code>:RESOURCES:</code> 令牌在任何情况下都互斥。资源窗口按可用内存与空闲 CPU 计算：内存保留 2 GiB 安全余量并按每个新增 worker 预留 1 GiB；CPU 保留 10% 安全余量并按每个新增 worker 预留 1000 毫核；窗口取两者中的较小值。负载均值只记录用于观察，不参与准入。</p>
 
@@ -165,7 +186,7 @@ torcho report "$RUN" preserved --location "$REPORT_PATH"
 torcho reap "$RUN"
 torcho close "$RUN"
 
-# 7. 合并后由协调者检查六项门禁并移除工作区
+# 7. 合并后由调用方检查六项门禁并移除工作区
 torcho workspace merge "$WS" "$CHECKOUT"
 torcho workspace preflight "$WS" "$TARGET"
 torcho workspace remove "$WS" "$TARGET"</code></pre>
@@ -211,7 +232,7 @@ torcho role planner --json</code></pre>
 
   <p>项目与用户 profile 是 Markdown 文件，位置为 <code>&lt;checkout&gt;/.torcho/roles/&lt;role&gt;.md</code> 与 <code>$XDG_CONFIG_HOME/torcho/roles/&lt;role&gt;.md</code>（未设置时使用 <code>$HOME/.config/torcho/roles/&lt;role&gt;.md</code>），项目级覆盖用户级。profile 的前置元数据只识别 <code>permission</code> 与 <code>skills</code> 两个键；未知键、非法权限、高于角色上限的权限或无效技能条目都会 fail-closed 为 <code>invalid_role_profile</code>。profile 只能把权限降到角色上限以下，不能提高；它的正文作为 <code>## Profile supplement</code> 追加在 torcho-core 拥有的内置角色契约之后，不能替换契约或删除其中的禁止事项。对于 <code>pi</code> adapter，torcho 会在模板或 argv 首位为 <code>pi</code> 时注入去重的 <code>--skill</code> 参数与 <code>--append-system-prompt &lt;role_file&gt;</code>，<code>--no-skills</code> 或 <code>-ns</code> 可跳过技能注入。</p>
 
-  <div class="callout"><strong>角色契约与派发矩阵仍在校准。</strong>上面描述的角色输出、内置契约、profile 合并与委派矩阵在本机 0.1.23 的命令中已经可用，但对应的 <code>torcho-role-calibration</code>、<code>torcho-planner-dispatch</code> 与 <code>torcho-architect-researcher-delegation</code> changes 在仓库中仍未完成或未归档。角色文本、子角色上限与网关判定属于在改内容，不应被当作最终稳定的权限契约。</div>
+  <div class="callout"><strong>角色契约与派发矩阵仍在校准。</strong>上面描述的角色输出、内置契约、profile 合并与委派矩阵在本机 0.1.23 的命令中已经可用，但对应的 <code>torcho-role-calibration</code>、<code>torcho-planner-dispatch</code> 与 <code>torcho-architect-researcher-delegation</code> changes 在仓库中仍未完成或未归档。角色重做（item 129）的开发分支（提交 <code>fe18e01</code> 等）已把角色改为 8 个内置工作类：Architect、Manager、Executor、Writer、Reviewer、Explorer、Tester、Researcher，删除 Coordinator、Worker 与旧 Planner 契约；默认启动改为 <code>normal</code> 单 Agent 加 Skills，角色类只在显式选择时作为权限、生命周期与可选策略包络生效，不再强制组织图、中间 Reviewer 或固定微步骤。Architect 与 Manager 在授权、写域、租约、副作用、审批和预算范围内可以直接编辑与运行，限制靠核心机制校验而非流程文字；角色 instruction、状态卡、模板与 skills 只保留当前任务最小切片，Harness 减法、最小权限、内部架构与状态机说明只放在仓库设计文档，不注入 Agent 上下文。这些改动仅部分完成：角色解析、launch 规划与统一消息目标已接入，其余接口与 Cargo 验证仍待完成，尚未合入公开主线。</div>
 
   <h3 class="section-title">5.3 三段式报告契约</h3>
 
@@ -220,6 +241,18 @@ torcho role planner --json</code></pre>
   <h3 class="section-title">5.4 运行中的提醒与轮次</h3>
 
   <p>对仍在执行的本地运行，<code>torcho read &lt;run_id&gt; [--lines N]</code> 读取原终端屏幕或历史，<code>torcho send &lt;run_id&gt; &lt;text&gt;</code> 向原终端输入提醒或下一轮提示。<code>send</code> 支持 <code>--if idle|working</code> 按发送时状态决定是否输入、<code>--wait</code> 等待本轮结束、<code>--timeout</code> 设置检查间隔，以及只在明确需要回答阻塞对话框时使用的 <code>--force</code>。交互式 <code>pi</code> 会把回合中的输入当作 steering 排队；一次性程序（<code>pi -p</code>、脚本、构建命令）不能在中途接收输入。两条命令都要求运行处于 <code>Executing</code> 且绑定的原程序被证实仍存活；<code>send</code> 还需要协调者令牌。长驻运行的轮次以程序的 OSC 7501 状态离开 <code>working</code> 进入 <code>done</code> 或 <code>idle</code> 为边界，守护进程把该轮终端尾部捕获进 <code>rounds[]</code> 并向父终端回传带标记的笔记，轮次结束不会触发验收或使运行进入 <code>Verified</code>。</p>
+
+  <h3 class="section-title">5.5 Harness 减法与角色包络</h3>
+
+  <p>最新设计把角色与流程做了减法。默认路径是 <code>normal</code> 单 Agent 加 Skills；角色类只在显式选择时提供权限、生命周期与可选策略包络，不强制组织图、固定阶段、中间 Reviewer 或委派链，小任务直接完成。角色说明、状态卡、模板与技能只保留当前任务的最小切片：目标、验收引用、可用动作、有效范围、真实时间与预算、硬停止信号、待决策或等待的问题及必要职责。实现原则、内部架构、状态机、租约、outbox 与审计说明不进入 Agent 上下文，只保留在仓库的设计与文档中。</p>
+
+  <p>这一原则也决定了职责边界：后台与运行时自动完成客观验收与证据记录、schema 与 lint 检查、测试与 CAS 校验、权限与租约检查、工具参数校验、资源与超时控制、重试与限流、编排等待与恢复、通信 ACL 与游标去重、Worktree 保留与清理、工具前后检与敏感信息脱敏以及状态投影。Agent 与人只需处理目标、拆解、取舍、语义验收和风险授权等需要判断的工作。</p>
+
+  <h3 class="section-title">5.6 会话复用、最小上下文与后台验证</h3>
+
+  <p>会话与 token 复用在最新设计中是默认路径。连续相关节点默认复用同一个持久 Agent 会话，每个节点结果到达后立即持久化，不等整批或整轮结束；仅在并行收益、上下文隔离、权限或沙箱、模型边界、预算或上下文超限、会话陈旧或不可恢复时才 fork 或新建会话，新会话只携带最小交接引用。稳定前缀保持不变，动态节点状态按单调序号追加，检查点压缩并把事实外链；运行时逐节点记录真实输入、缓存读、缓存写与输出 token，以及重读引用数和时延，用量按节点累计并防止重放重复计费。成本策略放在调度器与适配器，不注入 Agent 上下文，也不要求每个节点都新建 subagent。</p>
+
+  <p>该切片在本体分支的 <code>state/session.rs</code>、<code>state/context.rs</code> 与 <code>state/lifecycle.rs</code> 中已实现为类型与纯函数：会话复用判定、稳定前缀哈希、逐节点幂等持久化、用量记账、最小上下文卡片及其内部术语拒绝校验均有测试用例；但 Cargo 测试因 item 85 占用评测窗口尚未运行，持久事件、等待与守护进程接线仍是后续任务，尚未合入主线。</p>
 </div>
 
 <div class="ch fade-in">
@@ -232,10 +265,11 @@ torcho role planner --json</code></pre>
       <li><strong>torcho 与 core 的运行权限。</strong>core 以当前账号权限运行程序，能连接其 API 的客户端就能以该权限运行命令、读写文件并控制终端。Unix 上 core 监听本地 Unix socket，不开放公网 TCP；不要把 core 以 root 或管理员身份运行。</li>
       <li><strong>令牌是准入边界。</strong>协调者令牌文件应为 <code>0600</code>；<code>--caller</code> 地址只用于归因，不构成凭据。运行终端与 exec 子进程不继承协调者令牌，运行终端内的 <code>torcho</code> 只使用自身运行能力。同用户进程仍可主动读取用户拥有的令牌文件，因此这套机制无法在同一用户模型内替代操作系统级隔离。</li>
       <li><strong>验收失败保持可见。</strong>没有声明 <code>--accept</code>、命令集合为空、命令超时、被跟踪工作树变脏或验收期间 head 移动都会进入 <code>NeedsHuman</code>；系统不以沉默代替通过的证据。验收忽略未跟踪文件，但未跟踪文件会阻塞 preflight 并导致工作区无法移除。</li>
-      <li><strong>记录清理不删除磁盘资源。</strong><code>reap</code>、<code>close</code> 与 <code>when_done</code> 回收策略只处理记录；物理工作树与分支的删除只通过 <code>torcho workspace preflight</code> 与 <code>torcho workspace remove</code> 完成，且由协调者执行。</li>
+      <li><strong>记录清理不删除磁盘资源。</strong><code>reap</code>、<code>close</code> 与 <code>when_done</code> 回收策略只处理记录；物理工作树与分支的删除只通过 <code>torcho workspace preflight</code> 与 <code>torcho workspace remove</code> 完成，且由协调者执行。最新本体设计取消独立 Workspace 对象并把该职责归入 <code>Worktree</code>，工作树生命周期（item 130）目前只有设计讨论，尚未实现。</li>
       <li><strong>工作区根目录必须显式配置。</strong>未配置 <code>worktree_root</code> 或 <code>TORCHO_WORKTREE_ROOT</code> 时相关命令 fail-closed 为 <code>worktree_root_unconfigured</code>；这是防止工作区落进主检出或他人工作树的设计，不应通过猜测路径绕过。</li>
       <li><strong>会话边界必须一致。</strong>日常监督在 Herdr Desktop 的 main core 会话（名为 <code>default</code>）中运行。调用方归属检查使用 <code>HC_TERMINAL_SOCKET</code>，另起不同 <code>HC_SESSION</code> 的旁路 core 执行 <code>torcho delegate</code> 会丢失终端的父级归属，并使侧边栏分组分离。</li>
       <li><strong>在改命令需按变更核对。</strong><code>torcho role</code>、<code>torcho read/send</code> 与 <code>torcho swarm</code> 等命令已出现在 0.1.23 的帮助中，但对应 OpenSpec changes 尚未归档，参数、权限判定与契约可能继续调整。使用前以 <code>torcho &lt;command&gt; --help</code> 与 <code>torcho --skill</code> 为准。</li>
+      <li><strong>分支设计与安装盘存在代差。</strong>统一状态机本体（item 132，提交 <code>b9522b2</code>）、角色重做（item 129，提交 <code>fe18e01</code>）与工作树生命周期（item 130，设计评审中）都只在开发分支或规划文档里，尚未合入公开主线；安装的 0.1.23 仍按当前的 Run、Workspace 与 10 角色模型运行。本体与角色分支的 Rust 测试还没有在 Cargo 中完成验证（132 因 item 85 占用评测窗口阻塞，129 剩余接口与 Cargo 仍待验证），不能把它们当作已上线能力。</li>
     </ul>
   </div>
 </div>
@@ -244,22 +278,23 @@ torcho role planner --json</code></pre>
   <div class="ch-label">Part 7 · 当前状态</div>
   <div class="ch-title">已核实可用的命令与仍在改的方案</div>
 
-  <p>下表把 2026-12-17 安装盘可验证的能力与仓库中未归档的 OpenSpec changes 分开。判断依据是 0.1.23 的命令帮助、<code>torcho skill check --global</code> 的全文件匹配结果，以及公开仓库 gongshangzheng/torcho-core 的 <code>openspec/changes/</code> 与任务状态。</p>
+  <p>下表把 2026-12-17 安装盘可验证的能力、开发分支上已提交的切片与尚未实现的规划分开。判断依据是 0.1.23 的命令帮助、<code>torcho skill check --global</code> 的全文件匹配结果，以及公开仓库 gongshangzheng/torcho-core 的 <code>openspec/changes/</code>、任务证据与分支提交（统一状态机 <code>b9522b2</code>、角色重做 <code>fe18e01</code>、工作树生命周期设计讨论）。</p>
 
   <div class="table-wrap wide wrap-table">
     <table>
-      <thead><tr><th>能力域</th><th>在 0.1.23 安装盘中可核实</th><th>仍在改或被影响的部分</th></tr></thead>
+      <thead><tr><th>能力域</th><th>在 0.1.23 安装盘中可核实</th><th>最新状态、仍在改或未实现的部分</th></tr></thead>
       <tbody>
         <tr><td>运行生命周期</td><td><code>delegate</code>（OpenSpec 叶子与 <code>--direct</code>）、<code>ls</code>、<code>get</code>、<code>wait</code>、<code>decide</code>、<code>report</code>、<code>reap</code>、<code>close</code>、<code>resume</code>、<code>kill</code>、<code>recover</code>、<code>doctor</code>、<code>graph</code></td><td><code>add-torcho-run-terminal-io</code>：按运行 ID 的 <code>read</code>/<code>send</code> 已出现在帮助中，change 任务仍为 TODO，绑定与权限细节可能调整</td></tr>
-        <tr><td>工作区与租约</td><td><code>workspace create/ls/preflight/merge/remove</code>；<code>lease list/heartbeat/release/clear-barrier</code>；六项预检门禁；能力令牌与代际校验</td><td>无已确认的替代方案；删除门禁与令牌边界按当前手册执行</td></tr>
-        <tr><td>角色与委派</td><td><code>torcho role</code> 离线列出 10 个角色与权限、生命周期、profile、委派矩阵；<code>delegate --role</code>；内置角色契约</td><td><code>torcho-role-calibration</code>（0/5 叶子，TODO）：角色契约与 profile 合并校准；<code>torcho-planner-dispatch</code>（0/4 叶子，TODO）：planner/architect 子代理派发与网关收紧；<code>torcho-architect-researcher-delegation</code>（0/4，TODO）：architect 全角色派发与 researcher 只读</td></tr>
+        <tr><td>统一状态机本体（item 132）</td><td>—（安装盘不含）</td><td>开发分支提交 <code>b9522b2</code> 已实现 <code>NodeInstance</code>、<code>AgentInstance</code>、<code>Assignment</code>、<code>Lease</code>、<code>Worktree</code> 五个独立本体与状态机，以及 <code>Artifact/Evidence/Group/Board/Message</code> 追加式记录；确定性节点拒绝 Assignment，节点完成只结束 Assignment 并保留 Agent 会话；<code>state/session.rs</code>、<code>state/context.rs</code> 实现会话复用判定、稳定前缀、逐节点幂等记账与最小上下文卡片。静态检查与 <code>openspec validate --strict</code> 通过，Cargo 测试因 item 85 占用评测窗口尚未运行；持久事件、等待与守护进程接线仍为 TODO，尚未合入主线。</td></tr>
+        <tr><td>工作区与租约</td><td><code>workspace create/ls/preflight/merge/remove</code>；<code>lease list/heartbeat/release/clear-barrier</code>；六项预检门禁；能力令牌与代际校验</td><td>最新本体设计取消独立 Workspace 对象，统一为 <code>Worktree</code>；工作树生命周期（item 130）仍处于设计评审，未进入实现。安装盘仍按当前 workspace 命令工作。</td></tr>
+        <tr><td>角色与委派（item 129）</td><td><code>torcho role</code> 离线列出 10 个角色与权限、生命周期、profile、委派矩阵；<code>delegate --role</code>；内置角色契约</td><td>开发分支提交 <code>5f2b780</code>、<code>ac6f327</code>、<code>67ec223</code>、<code>fe18e01</code>：8 个内置工作类，删除 Coordinator/Worker/旧 Planner；默认 <code>normal</code> 单 Agent + Skills，角色类作为权限与生命周期包络；Architect/Manager 在授权内可直接编辑与运行，最小上下文不注入实现原则；已接入角色解析、launch 规划与统一消息目标。剩余接口与 Cargo 验证仍待完成，尚未合入主线。</td></tr>
         <tr><td>多 agent 协同</td><td>已出现在 0.1.23 帮助中的 <code>torcho swarm join/roster/state/post/wake/wait/monitor</code> 与 <code>torcho role</code> 离线读取</td><td><code>native-torcho-swarm</code>（任务处于 DOING）：roster、消息持久化、定向唤醒、等待与 stall monitor 的契约仍在实现与验收中，不作为稳定发布承诺</td></tr>
-        <tr><td>与 OpenSpec 的衔接</td><td><code>torcho graph</code> 通过 <code>openspec</code> CLI 读取任务图；torcho 不直接解析 Org、不写任务状态</td><td><code>torcho-openspec-org</code>（工作树中未提交的 change）：处理 Org 默认格式的小修复；其内容不属于已发布能力</td></tr>
+        <tr><td>与 OpenSpec 的衔接</td><td><code>torcho graph</code> 通过 <code>openspec</code> CLI 读取任务图；torcho 不直接解析 Org、不写任务状态</td><td>item 132 设计改由 Torcho 编译已校验的 <code>workflow-v1</code> 快照并承担图/波次计算，验收后经投影写回 OpenSpec；OpenSpec 侧的 <code>task snapshot</code>、<code>task project</code> 在 openspec 的 workflow-v1 分支，尚未合入主线；Torcho 侧读取与写回接线仍待实现</td></tr>
       </tbody>
     </table>
   </div>
 
-  <p>表中的角色、派发、批量协同与 terminal I/O 方案都处于维护者定义的 OpenSpec 变更流程中。它们的命令可以试用，但接口名称、权限边界与返回字段仍可能变化；生产流程如果需要固定契约，应先锁定对应版本与 <code>torcho --skill</code> 手册，并在升级后重新运行 <code>torcho skill check --global</code>。</p>
+  <p>表中的角色、派发、批量协同、统一状态机与 terminal I/O 方案都处于维护者定义的 OpenSpec 变更流程或开发分支中。安装盘命令可以试用，但接口名称、权限边界与返回字段仍可能变化；分支切片不能当作已发布能力。生产流程如果需要固定契约，应先锁定对应版本与 <code>torcho --skill</code> 手册，并在升级后重新运行 <code>torcho skill check --global</code>。</p>
 </div>
 
 <div class="ch fade-in">
@@ -284,7 +319,11 @@ torcho role planner --json</code></pre>
     </ul>
     <h3>相关报告</h3>
     <ul>
-      <li><a href="reports/2026-12-17-openspec-guide/">OpenSpec 工具解说：规范驱动开发的工件、循环与 Org 任务</a>：说明 OpenSpec 的工件、任务树与证据门禁；torcho 通过其 CLI 读取任务图。</li>
+      <li><a href="reports/2026-12-17-openspec-guide/">OpenSpec 工具解说：规范驱动开发的工件、循环与 workflow-v1 任务</a>：说明 OpenSpec 的工件、workflow-v1 节点契约与投影写回；安装盘 torcho 通过其 CLI 读取任务图，最新设计改为消费 <code>TaskDefinitionSnapshot</code> 并经受 CAS 的投影写回提交结果。</li>
+    </ul>
+    <h3>设计与分支状态</h3>
+    <ul>
+      <li>统一状态机（item 132，提交 <code>b9522b2</code>）、角色重做（item 129，提交 <code>fe18e01</code>）与工作树生命周期（item 130）仍为开发分支与设计讨论，未合入公开主线；本报告正文已标明它们与 0.1.23 安装盘的差异，具体接口以合入后的发布为准。</li>
     </ul>
   </div>
 </div>
