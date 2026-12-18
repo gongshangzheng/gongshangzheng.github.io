@@ -28,7 +28,7 @@ trigger: 用户明确要求快速读/快读/简记 / blog-drafts paper-note 流�
 cd ~/gongshangzheng.github.io
 mkdir -p /tmp/doc-intake-arxiv/<slug>/sources
 deepxiv paper <arxiv-id> --raw > /tmp/doc-intake-arxiv/<slug>/sources/<slug>.md
-~/.venv/bin/python3 ~/.agents/skills/doc-intake/scripts/doc_intake.py \
+~/.venv/bin/python3 ~/.agents/skills/doc-tools/tools/fetch_arxiv_source.py \
   arxiv <arxiv-id> --slug <slug> --assets-only
 ```
 

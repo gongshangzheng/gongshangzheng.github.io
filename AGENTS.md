@@ -7,27 +7,17 @@
 ## Durable knowledge and skills
 
 - Keep project-specific facts and workflow decisions in this `AGENTS.md`, not the central personal memory store.
-- Project skills live only in `.agents/skills/<name>/SKILL.md`; never create copies under `.Codex/` or `.codex/`. Same-named entries in tool skill dirs (for example `.pi/skills/`) must be symlinks to `../../.agents/skills/<name>`; `tests/agent-text.test.js` enforces this and the skill-description budget.
+- Project skills live only in `.agents/skills/<name>/SKILL.md`; never create copies under `.Codex/` or `.codex/`. Same-named entries in tool skill dirs must be symlinks to `../../.agents/skills/<name>`; `tests/agent-text.test.js` enforces this and the skill-description budget.
 - Write `AGENTS.md` instructions in English; keep examples in their original language when needed.
 
-## Reports
 
-- Use `.agents/skills/site-report/SKILL.md` for every report or brief (investigation, comparison, audit, review, proposal, results, synthesis), even when the user does not say “report”, “HTML”, or `src/reports/`. Choose or combine body templates there.
-- Deliver `src/reports/<YYYY-MM-DD-topic>/index.html` with a concise chat summary and a file or verified preview link; use `docs/REPORTS.md` for the build contract and global `report-figures` for figures. Respect read-only, chat-only, private, and alternative-format requests.
-- The coordinating agent verifies and synthesizes worker notes into the final page. Reports are publicly reachable and listed at `/reports/`, outside article discovery; link-only distribution has no access control.
-
-## Architecture and visual changes
-
-- Before editing `build.js`, `lib/`, `src/templates/`, `assets/`, or `scripts/`, read `.agents/skills/site-dev/SKILL.md` and the tests for the area.
-- After changing `assets/css/`, page templates, or a page's visual structure, run `node build.js` and check with the impeccable detector: `IMPECCABLE_BROWSER="/Applications/ego lite.app/Contents/MacOS/ego lite" ~/.agents/skills/impeccable/scripts/impeccable detect http://localhost:4000/<page>`.
-- Quantitative floors live in `.agents/skills/site-design-language/SKILL.md`; cite them instead of re-deriving. Detector ignores go in tracked `.impeccable/config.json` with a documented reason, never in `config.local.json`.
 
 ## Research delegation
 
 - Delegate token-intensive material collection (literature search, official model/version checks, paper downloads/extraction, original figures, note inventories) to subagents with model `magpie/auto/gpt-6-luna` (`agent: "worker"` in Pi; bare `gpt-6-luna` is not registered).
 - Give each subagent explicit responsibility and separate output paths; tell them others are working in the repository and must preserve others' edits.
 - The primary agent checks evidence and version boundaries and owns the argument, mathematical reasoning, draft, and OpenSpec consistency.
-- Follow the `read-article` extraction workflow for papers. Record official URLs and figure locations; distinguish original architecture diagrams from capability examples, and record gaps instead of inventing them.
+- Use the global `doc-tools` skill for paper extraction and recording official URLs and figure locations; distinguish original architecture diagrams from capability examples, and record gaps instead of inventing them.
 
 ## Research materials
 

@@ -115,33 +115,11 @@ function isArchitecture(file) {
 
 function skillsForFile(file) {
   const skills = new Set();
-  const add = (...s) => s.forEach((x) => skills.add(x));
-
-  if (/^lib\/(shortcodes\/|replace\.js|parser\.js)/.test(file)) {
-    add('blog-syntax', 'site-dev');
-  } else if (/^lib\/(taxonomy\.js|article-slugs\.js)/.test(file)) {
-    add('blog-categories', 'site-dev');
-  } else if (/^lib\/toc\.js$/.test(file)) {
-    add('site-dev');
-  } else if (/^lib\//.test(file)) {
-    add('site-dev');
-  } else if (/^assets\/js\/runtime\/search\.js$/.test(file)) {
-    add('blog-search', 'site-dev');
-  } else if (/^assets\/js\//.test(file)) {
-    add('site-dev');
-  } else if (/^assets\/css\//.test(file)) {
-    add('site-design-language', 'site-dev');
-  } else if (/^src\/templates\//.test(file)) {
-    add('site-design-language', 'site-dev');
-  } else if (file === 'data/category-names.json') {
-    add('blog-categories');
-  } else if (/^\.agents\/skills\//.test(file)) {
+  if (/^lib\/(shortcodes\/|replace\.js|parser\.js)/.test(file)) skills.add('blog-syntax');
+  if (/^lib\/(taxonomy\.js|article-slugs\.js)/.test(file) || file === 'data/category-names.json') skills.add('blog-categories');
+  if (/^\.agents\/skills\//.test(file)) {
     const name = file.slice('.agents/skills/'.length).split('/')[0];
     if (name) skills.add(name);
-  } else {
-    // build.js, config.json, scripts/, tests/, docs/, .github/workflows/,
-    // package.json, lockfiles, githooks/ …
-    add('site-dev');
   }
   return skills;
 }

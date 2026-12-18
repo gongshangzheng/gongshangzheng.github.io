@@ -5,7 +5,7 @@ description: |
   .md 可选），frontmatter + 正文，记录目标位置、进度、状态。通过 git 跟踪草稿版本，
   对照已发布文章判断需要回补哪些信息。脚本在 `.agents/skills/blog-drafts/scripts/`（draft.py 做
   new/list/show/set/set-all/archive/delete/factcheck，draft-convert.py 做 md↔org 互转）。
-  不直接写 HTML——写正文交给 read-article / html-blog / academic-survey 等上游 skill。
+  不直接写 HTML——写正文交给 html-blog。
   草稿目录不进 build.js，不部署到 gh-pages。
 ---
 
@@ -15,9 +15,9 @@ description: |
 
 ## 用户草稿先于 OpenSpec 文章大纲
 
-要在 OpenSpec `design.md` 规划文章章节，必须先有用户本人撰写的实质草稿（空白模板、只有标题、原文摘录、agent 代写提纲都不算）。没有草稿时可先读资料、核对引用并给「候选大纲 · 供更新草稿」，不替用户改草稿。Design、正文写作与审校持续对照草稿；规则见 [`../blog-rules/references/openspec-gate.md`](../blog-rules/references/openspec-gate.md)。
+要在 OpenSpec `design.org` 规划文章章节，必须先有用户本人撰写的实质草稿（空白模板、只有标题、原文摘录、agent 代写提纲都不算）。没有草稿时可先读资料、核对引用并给「候选大纲 · 供更新草稿」，不替用户改草稿。Design、正文写作与审校持续对照草稿；规则见 [`../blog-rules/references/openspec-gate.md`](../blog-rules/references/openspec-gate.md)。
 
-撰写或修改草稿标题前读 [`../blog-rules/references/title-style.md`](../blog-rules/references/title-style.md)；授权共写论文/方法时读 [`../blog-rules/references/method-explanation.md`](../blog-rules/references/method-explanation.md) 与 `read-article` 的 `draft` 模式。用户要求参考具体论文原文时先调用 `read-article`（先整理原文再写草稿）。带大纲草稿共写默认逐段审核：一次只写一个小节，等用户确认后再继续，除非用户明确要求一次写完。
+撰写或修改草稿标题前读 [`../blog-rules/references/title-style.md`](../blog-rules/references/title-style.md)；授权共写论文/方法时读 [`../blog-rules/references/method-explanation.md`](../blog-rules/references/method-explanation.md)。带大纲草稿共写默认逐段审核：一次只写一个小节，等用户确认后再继续，除非用户明确要求一次写完。
 
 ## 资产与模板
 
@@ -53,6 +53,6 @@ $D $S/draft-convert.py <slug> --to org|md [--replace] [--dry-run]
 
 ## 发布交接与论文笔记
 
-按 `type` 交接：`paper-reading` → `read-article`；`survey-chapter` / `original` / `translation` → `html-blog`；`course-note` → `course-notes`。把 `slug` / `target_alias` / `target_sub_id` / `tags` / `pin` / `target_hub` / `source_url` 作为 frontmatter 输入；写完 `src/pages/<slug>.html` 后用 `draft.py set <slug> status=published progress=100 published_at=... published_file=src/pages/<slug>.html` 回填。草稿不删，保留归档。
+按 `type` 交接：`survey-chapter` / `original` / `translation` / `paper-reading` / `course-note` 均通过 `html-blog` 发布（论文原文提取用全局 `doc-tools` skill）。把 `slug` / `target_alias` / `target_sub_id` / `tags` / `pin` / `target_hub` / `source_url` 作为 frontmatter 输入；写完 `src/pages/<slug>.html` 后用 `draft.py set <slug> status=published progress=100 published_at=... published_file=src/pages/<slug>.html` 回填。草稿不删，保留归档。
 
-论文笔记默认 `paper-reading-deep.org`（通过 `read-article` `draft` 模式分段共写）；仅用户明确说快读/简记时用 `paper-note`，流程见 `subagents/paper-note.md`。草稿操作只用脚本；新建草稿默认 `.org`，仅显式 `--format md` 才生成 markdown；不要手动编辑 frontmatter；`drafts/_template.md` 已废弃。
+论文笔记默认 `paper-reading-deep.org` 分段共写；仅用户明确说快读/简记时用 `paper-note`，流程见 `subagents/paper-note.md`。草稿操作只用脚本；新建草稿默认 `.org`，仅显式 `--format md` 才生成 markdown；不要手动编辑 frontmatter；`drafts/_template.md` 已废弃。

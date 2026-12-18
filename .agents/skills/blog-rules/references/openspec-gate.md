@@ -1,6 +1,6 @@
 # OpenSpec 门禁（内容类产出）
 
-> 本文件是内容类 change 门禁流程的**唯一事实来源**。各内容类 skill 只保留 3-5 行指针，不复制本文正文；要改流程只改这里。
+> 本文件是内容类 change 门禁流程的**唯一事实来源**。
 
 ## 何时必须建 change
 
@@ -121,5 +121,5 @@ openspec instructions <artifact> --change "<name>" --json
 
 - 模板：`templates/content-change/{proposal,design,tasks}.org`
 - 草稿入口：`blog-drafts`
-- 适用内容 skill：`read-article` / `academic-survey` / `historical-narrative` / `course-notes` / `github-repo-read` / `html-blog`
+- 适用内容 skill：`html-blog` / `blog-drafts`
 - OpenSpec 入口：`openspec` skill 与 `openspec` CLI（`new change` / `status` / `instructions` / `task` / `validate` / `archive`）

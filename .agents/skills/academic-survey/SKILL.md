@@ -26,7 +26,7 @@ metadata:
 | `revision` | 升级或修复已有综述 HTML | 旧文核查 + Stage 3–4 | 更新后的 HTML 与构建校验 |
 
 **共享引用**（按需读取）：
-- 检索入口与记录规范：[`references/scholarly-search.md`](references/scholarly-search.md)（学术检索由全局 `~/.agents/skills/academic-research/SKILL.md` 负责，库内 `arxiv-paper-digest` 补充 arXiv 字段检索）
+- 检索入口与记录规范：[`references/scholarly-search.md`](references/scholarly-search.md)（学术检索由全局 `~/.agents/skills/academic-research/SKILL.md` 负责；arXiv 检索用其脚本或全局 `web-search`）
 - 单篇深读规范：[`../read-article/SKILL.md`](../read-article/SKILL.md)（Stage 2 使用其 `collect` 模式）
 - 库内检索、草稿与 OpenSpec 门禁、系列、配图与发布：[`pre-generation-search.md`](../blog-rules/references/pre-generation-search.md)、[`openspec-gate.md`](../blog-rules/references/openspec-gate.md)、[`series-rules.md`](../blog-rules/references/series-rules.md)、[`image-priority.md`](../blog-rules/references/image-priority.md)、[`publishing.md`](../blog-rules/references/publishing.md)
 - 分类与 `sub_id`：[`../blog-categories/SKILL.md`](../blog-categories/SKILL.md)；HTML 组件与写入：[`../html-blog/SKILL.md`](../html-blog/SKILL.md)
@@ -36,18 +36,7 @@ metadata:
 ## Stage 1 · 多源检索与论文池
 
 1. **前置查库与旧文盘点**：按 `pre-generation-search.md` 检索站内已有文章、草稿及 WeKnora `研究素材`/`论文库`。若属于综述更新（`revision` 或升级旧文），先读取旧文提取可保留数据与结构缺口，并牢记硬约束：**旧文盘点、写作策略与升级对比只留在内部工作区，最终 HTML 直接面向完全不知旧文的新读者论述主题本身**。
-2. **多源检索**：按全局 `academic-research` 的 `pubmed.py`、DeepXiv、`s2.py`、`openalex.py`、Google Scholar 与 `arxiv-paper-digest` 组合检索 检索核心综述、里程碑工作与最新代表作，记录检索式与日期。
-   ```bash
-   cd ~/gongshangzheng.github.io/.agents/skills/arxiv-paper-digest && \
-   .venv/bin/python -c '
-   from src.arxiv_search import Query, Taxonomy, search_arxiv
-   kw = "your topic keywords"
-   for tag, q, n in [("S", Query.title(["survey","review","tutorial"]) & Query.abstract(kw) & Query.category(Taxonomy.cs), 10),
-                     ("R", Query.abstract(kw) & ~Query.title(["survey","review"]) & Query.category(Taxonomy.cs), 20)]:
-       for p in search_arxiv(q, max_results=n, sort_by="relevance" if tag=="S" else "submitted"):
-           print(f"{tag} | {p.arxiv_id.split(\"/\")[-1]} | {p.title}")
-   '
-   ```
+2. **多源检索**：按全局 `academic-research` 的 `pubmed.py`、DeepXiv、`s2.py`、`openalex.py`、Google Scholar 与 arXiv 检索组合检索核心综述、里程碑工作与最新代表作，记录检索式与日期。
 3. **分层论文池**：输出 `/tmp/doc-intake-survey/<topic>/paper-pool.md`，分四层标注并同步建论文级 todo：
    - `core-survey`（3–5 篇高质量综述）
    - `must-read-paper`（领域基石、里程碑与关键 SOTA）

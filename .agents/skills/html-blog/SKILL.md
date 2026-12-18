@@ -2,8 +2,8 @@
 name: html-blog
 description: |
   管理并发布静态 HTML 博客文章到 ~/gongshangzheng.github.io。
-  本 skill 是所有博客 HTML 生成的唯一入口，负责创建、frontmatter 规范和发布流程。
-  上游 skill（academic-survey、arxiv-paper-digest、course-notes、github-repo-read、historical-narrative、read-article）通过本 skill 发布文章。
+  本 skill 是博客 HTML 生成的唯一入口，负责创建、frontmatter 规范和发布流程。
+  其他内容工作流通过本 skill 发布文章。
   MANDATORY TRIGGERS: 发布到博客, 写博客, 同步到博客, 更新博客, blog, 博客, post article, write blog, publish blog, 生成 HTML, 发布 HTML
 version: 3.2.0
 category: html-generation
@@ -50,4 +50,4 @@ Hub 页（同一专题 ≥5 篇文章的索引页）使用 `--hub` 模板 `templ
 
 1. 每完成或实质改写一篇，运行 `node lib/lint-html.js src/pages/<slug>.html` 并核对输出的元素统计。
 2. 运行 `node build.js` 验证构建；发布流程与 `notify` 邮件通知见 [`blog-rules/references/publishing.md`](../blog-rules/references/publishing.md)。
-3. 上游 skill 发布时：用 `capture.js` 建骨架，frontmatter 以本 skill 为准，组件以 blog-syntax 为准；`papers` / `repos` 按文章类型填入；系列文章保持同一 `aliases` 路径与核心 tag，导航与 `sub_id` 规则见 blog-categories。手动维护的 Hub 页在分类路径新增文章时需同步更新卡片/列表并重新构建。
+3. 内容发布时：用 `capture.js` 建骨架，frontmatter 以本 skill 为准，组件以 blog-syntax 为准；`papers` / `repos` 按文章类型填入；系列文章保持同一 `aliases` 路径与核心 tag，导航与 `sub_id` 规则见 blog-categories。手动维护的 Hub 页在分类路径新增文章时需同步更新卡片/列表并重新构建。

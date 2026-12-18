@@ -43,7 +43,7 @@ description: |
 
 ## 写作与交付
 
-1. 读 `docs/REPORTS.md`、`src/reports/_template/index.html` 和一份相关报告。新页面只复制公共模板的 frontmatter，填写实际标题、日期、摘要和所需选项，替换示例正文；不用模板中的演示素材。沿用现有报告时保留路径和原始日期，注明修订时间。只交付 `src/reports/<YYYY-MM-DD-topic>/index.html` 及必要附件，构建后访问 `/reports/<slug>/`。构建行为以 `lib/reports.js` 和 `tests/reports.test.js` 为准。
+1. 读 `src/reports/_template/index.html` 和一份相关报告；构建契约以 `lib/reports.js` 与 `tests/reports.test.js` 为准。新页面只复制公共模板的 frontmatter，填写实际标题、日期、摘要和所需选项，替换示例正文；不用模板中的演示素材。沿用现有报告时保留路径和原始日期，注明修订时间。只交付 `src/reports/<YYYY-MM-DD-topic>/index.html` 及必要附件，构建后访问 `/reports/<slug>/`。构建行为以 `lib/reports.js` 和 `tests/reports.test.js` 为准。
 2. 写作前读[内容规范](references/writing.md)与[证据和引用](references/evidence.md)。简报可直接从结论开始；研究方案再展开科学问题与推导。按实际内容选择章节、脚注和图表，不给非科研报告强加实验或网络结构。涉及绘图、公式、媒体或复杂组件时读[页面与制图](references/visualization.md)，制图用 `report-figures`。
 3. 依据[验收清单](references/verification.md)检查每个变动页面。聊天只给可用链接、关键结论和仍会影响判断的限制。预览已关闭时给出文件路径；未经授权不提交、不部署。
 
