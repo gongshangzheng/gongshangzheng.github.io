@@ -2,7 +2,7 @@
 name: site-design-language
 description: |
   本仓库静态博客站点的设计语言规范。用于修改页面模板、CSS 模块、索引页、专题页、卡片、导航、分类页等视觉与交互时，先对齐 Thus Spoke Zachary 的整体风格。
-  触发场景：站点美化、页面改版、CSS 调整、模板设计、分类页/标签页/索引页视觉收敛、博客站设计语言统一。
+  触发场景：站点美化、页面改版、CSS 调整、模板设计、组件样式、排版配色、对比度与字号检查、亮暗主题适配、分类页/标签页/索引页视觉收敛、博客站设计语言统一。
 version: 1.0.0
 category: site-development
 tags: [design-system, css, static-blog, visual-style]
@@ -44,7 +44,7 @@ tags: [design-system, css, static-blog, visual-style]
 - **卡片里不要再放卡片。** 组件内部用 `.table-wrap` 承担横向滚动时不要它再画边框与圆角，否则就是卡片套卡片。
 - **行内公式同受 11px 下限约束。** MathJax `mjx-container` 没有显式字号时渲染出的数字会低于 11px，需要给 `.math-inline mjx-container` 一个略大于 1 的相对字号。
 
-布局类两个已知陷阱：
+布局类已知陷阱：
 
 - **flex 项写 `min-width` 会让它收缩到该值以下**（覆盖 `min-content` 下限）。日期、计数这类 `white-space: nowrap` 的元信息必须同时写 `flex: 0 0 auto`，否则文字溢出行宽。
 - **`h2`/`h3` 会被 TOC 流程改写**（`lib/toc.js` 给 `h2` 加 `.ch-title`、`h3` 加 `.section-title`）。新增生成式标题时，若要保持原有视觉，需要在对应模块里锁回字号、内边距、下划线颜色，不能只改标签名。
@@ -101,9 +101,9 @@ IMPECCABLE_BROWSER="/Applications/ego lite.app/Contents/MacOS/ego lite" \
 - **浏览器**：检测器的 URL 扫描要 Chromium 系浏览器。本机没有 Chrome，用 `ego lite` 并通过 `IMPECCABLE_BROWSER` 指定，否则报 “No Chrome … found”。
 - **主题**：检测器跟随系统/浏览器当前配色，一次只测一种。暗色、亮色各测一遍；系统外观变了会导致两次结果不可比，对比前后一定要确认测的是同一主题。
 - **视口**：桌面默认 1280×800；窄屏加 `--viewport 390x844`。
-- **执行时机**：改 `assets/css/modules/*` 后必须重新 `node build.js`，因为 构建产物 `hugo-theme.css`（位于 `public/`）是构建期合并产物，增量复用按源文件哈希判断。
+- **执行时机**：改 `assets/css/modules/*` 后必须重新 `node build.js`，因为 构建产物 `hugo-theme.css`（位于 `public/assets/css/hugo-theme.css`）是构建期合并产物，增量复用按源文件哈希判断。
 
-共享 ignore 在 `.impeccable/config.json`（纳入版本控制）。目前两条，理由如下（该版本的 `add-rule` 不存理由字段，所以理由写在这里）：
+共享 ignore 在 `.impeccable/config.json`（纳入版本控制）。目前三条，理由如下（该版本的 `add-rule` 不存理由字段，所以理由写在这里）：
 
 | 规则 | 为什么忽略 |
 |---|---|

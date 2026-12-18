@@ -56,9 +56,9 @@ See `followup-prune.md` for the recency correction that restored 4 skills.
 
 ## Context cost
 
-- Tracked repo skill descriptions injected into every pi session: 6721 chars before → 2950 chars after.
-- Tracked SKILL.md bytes: 332845 → 72647 (10 skills remain).
-- All skill markdown bytes: 744421 → 310917.
+- Tracked repo skill descriptions injected into every pi session: 6721 chars before → 2976 chars after.
+- Tracked SKILL.md bytes: 332845 → 72744 (10 skills remain).
+- All skill markdown bytes: 744421 → 311014.
 - AGENTS.md: 8753 → 3459 bytes; docs: 34603 → 0 bytes.
 - Eval-measured system prompt (same flags): A 13540+17020 chars; B_T1/B_T2 intermediate; C 10444+8435=21356 chars.
 - Post-audit measured pi system prompt (same flags, cwd repo): project_context 12045 + skills 14828 = 26873 chars, down from pre-audit 16945 + 23671 = 40616 chars (-13743 chars, ~3.4k tokens per session).

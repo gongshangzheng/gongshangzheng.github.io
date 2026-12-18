@@ -33,17 +33,12 @@ function skillDirs() {
     .sort();
 }
 
-// Paths in skills that intentionally point at another repository's example tree.
-const EXAMPLE_SKILLS = new Set(['github-repo-read', 'arxiv-paper-digest']);
 // Generated cache that is gitignored but referenced by category instructions.
 const GENERATED_REFS = new Set(['data/taxonomy-slugs.json']);
 
 function agentTextFiles() {
   const files = [path.join(ROOT, 'AGENTS.md'), path.join(ROOT, 'openspec', 'config.yaml')];
-  for (const f of walk(path.join(SKILLS), '.md')) {
-    const rel = path.relative(SKILLS, f);
-    if (!EXAMPLE_SKILLS.has(rel.split(path.sep)[0])) files.push(f);
-  }
+  for (const f of walk(path.join(SKILLS), '.md')) files.push(f);
   for (const f of walk(path.join(ROOT, 'docs'), '.md')) files.push(f);
   return files.filter((f) => fs.existsSync(f));
 }
