@@ -22,7 +22,7 @@ description: |
 | `references/publishing.md` | 单页语法检查与统计、`build.js` + `git push` 发布流程、邮件通知 | 所有发布 HTML 的 skill |
 | `references/pre-generation-search.md` | 生成前库内检索（新建 / 扩充 / 接力草稿判定） | 所有内容生成类 skill |
 | `references/openspec-gate.md` | 内容类产出的 OpenSpec 门禁（草稿前的资料提取与候选大纲、何时建 change、草稿先行、正式审批与豁免） | 所有内容类 skill 与博客定制 `openspec-*` |
-| `templates/content-change/` | 内容类 change 的 `proposal.md` / `design.md` / `tasks.md` 模板 | 创建内容类 OpenSpec change 时 |
+| `templates/content-change/` | 内容类 change 的 `proposal.org` / `design.org` / `tasks.org` 模板 | 创建内容类 OpenSpec change 时 |
 
 ## 全局 Skill 与库内 Skill 边界速查
 
@@ -35,9 +35,9 @@ description: |
 | 文档解析、arXiv 源码资产、PDF 高清裁图、LaTeX 表格渲染 | 全局 | `~/.agents/skills/doc-intake/SKILL.md` 与 `mineru` |
 | 科研制图、手写可编辑 SVG（含信号流/布局/动画）、Mermaid 静态渲染、Matplotlib 数据图 | 全局 | `~/.agents/skills/report-figures/SKILL.md` |
 | 真实浏览器自动化与视觉质量检测 | 全局 | `~/.agents/skills/ego-browser/` 与 `~/.agents/skills/impeccable/` |
-| OpenSpec MCP 工具操作协议（`openspec_rules` / `openspec_task_editor`） | 全局 | `~/.agents/skills/openspec-workflow/SKILL.md` |
-| 博客内容类 OpenSpec 门禁（草稿准备、实质草稿与正式大纲审批） | 库内 | `.agents/skills/openspec-{explore,propose,apply-change,update-change,archive-change,sync-specs}/` |
-| 博客基础规范、内容生产管线、站点开发与媒体清理 | 库内 | 本仓库 `.agents/skills/` 其余 15 个博客专属 skill |
+| OpenSpec 操作入口 | 库内 | `.agents/skills/openspec/SKILL.md` + `openspec` CLI |
+| 博客内容类 OpenSpec 门禁（草稿准备、实质草稿与正式大纲审批） | 库内 | `.agents/skills/blog-rules/references/openspec-gate.md` + `openspec/config.yaml` |
+| 博客基础规范、内容生产管线、站点开发与媒体清理 | 库内 | 本仓库 `.agents/skills/` 其余博客专属 skill |
 
 ## 统一资产与知识归属边界
 

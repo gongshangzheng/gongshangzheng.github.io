@@ -61,12 +61,12 @@ cp "第一讲1.pdf" "$BLOG_MEDIA/dsp/"
 **当前工作机专属**：在 tangwen 当前工作机上，允许用 `~/.venv` + `PyMuPDF` 导出指定页。这是当前机器配置，不是通用环境假设。
 
 ```bash
-BLOG_IMG=media/images/course-topic
+BLOG_IMG=media/images/<course-slug>
 mkdir -p "$BLOG_IMG"
 ~/.venv/bin/python - <<'PY'
 import fitz, pathlib
 pdf = '第一讲1.pdf'
-out = pathlib.Path.home() / 'gongshangzheng.github.io/media/images/course-topic'
+out = pathlib.Path.home() / 'gongshangzheng.github.io/media/images/<course-slug>'
 doc = fitz.open(pdf)
 page_no = 21
 pix = doc[page_no - 1].get_pixmap(matrix=fitz.Matrix(3, 3), alpha=False)
@@ -78,7 +78,7 @@ PY
 通用可选方案：如果机器有 `pdftoppm`，可使用：
 
 ```bash
-BLOG_IMG=media/images/course-topic
+BLOG_IMG=media/images/<course-slug>
 mkdir -p "$BLOG_IMG"
 pdftoppm -png -r 300 -f 21 -l 21 "第一讲1.pdf" "$BLOG_IMG/convolution-def"
 # 输出: $BLOG_IMG/convolution-def-21.png
@@ -87,7 +87,7 @@ pdftoppm -png -r 300 -f 21 -l 21 "第一讲1.pdf" "$BLOG_IMG/convolution-def"
 
 ```html
 <div class="photo">
-  <img src="media/images/course-topic/convolution-def-21.png" alt="卷积和定义" loading="lazy">
+  <img src="media/images/<course-slug>/<figure>.webp" alt="卷积和定义" loading="lazy">
   <div class="cap">图：卷积和定义与四步法（课件第 21 页）</div>
 </div>
 ```
@@ -98,7 +98,7 @@ pdftoppm -png -r 300 -f 21 -l 21 "第一讲1.pdf" "$BLOG_IMG/convolution-def"
 
 ```html
 <div class="photo">
-  <img src="media/images/dsp-fft/fft-butterfly-radix2.png" alt="蝶形结构" loading="lazy">
+  <img src="media/images/<course-slug>/<figure>.webp" alt="蝶形结构" loading="lazy">
   <div class="cap">说明</div>
 </div>
 ```

@@ -34,7 +34,7 @@
 
 ```org
 #+CAPTION: 表 1：图像微调策略比较。根据 VideoCrafter2 原论文 Table 3 的 LaTeX 源码渲染。
-[[file:../../media/images/videocrafter2/videocrafter2-table-03.webp]]
+[[file:../../media/images/<slug>/<table>.webp]]
 ```
 
 ## B. 手工整理为 Markdown / Org 表格

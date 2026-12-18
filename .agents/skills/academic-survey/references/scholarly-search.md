@@ -2,7 +2,7 @@
 
 ## 工具分工
 
-论文检索与引文追踪按全局 `~/.agents/skills/academic-research/SKILL.md`。通用网页找官方来源用 `~/.agents/skills/web-search/SKILL.md`；需要 arXiv 字段布尔检索时用本库 `arxiv-paper-digest` 的 `src/arxiv_search.py`。找到开放全文后交给本库 `read-article`，不要以元数据代替原文。
+论文检索与引文追踪按全局 `~/.agents/skills/academic-research/SKILL.md`。通用网页找官方来源用 `~/.agents/skills/web-search/SKILL.md`；需要 arXiv 字段布尔检索时用本库 `arxiv-paper-digest` 的 `.agents/skills/arxiv-paper-digest/src/arxiv_search.py`。找到开放全文后交给本库 `read-article`，不要以元数据代替原文。
 
 上述检索方法只负责候选发现与文献核验；本项目的草稿先行、OpenSpec 审批、学术禁止 AI 生图和原图/SVG 并列规则仍然适用。检索不自动授权发布、付费查询或生成额外文章。
 

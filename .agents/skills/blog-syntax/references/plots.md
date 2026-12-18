@@ -1016,11 +1016,11 @@ b.create('text', [0.1, 2.7, function(){ return 'n = ' + Math.round(s.Value()); }
 博客仓库：`~/gongshangzheng.github.io`
 
 - Shortcode 模块：`lib/shortcodes/plots.js`
-- 按需资产注入：`lib/plot-assets.js`
+- 按需资产注入：`lib/shortcodes/plots.js` 与 `config.json` 的 `shortcode_deps`
 - JSXGraph runtime：`assets/js/jsxgraph-runtime.js`
 - functionplot runtime（旧）：`assets/js/functionplot-runtime.js`
-- 共享样式：`assets/css/plots.css`
-- 测试：`tests/plot-assets.test.js`、`tests/replace.test.js`
+- 共享样式：`assets/css/modules/plots.css`
+- 测试：`tests/replace.test.js`
 
 ---
 

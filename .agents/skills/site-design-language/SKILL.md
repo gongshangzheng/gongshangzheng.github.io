@@ -101,7 +101,7 @@ IMPECCABLE_BROWSER="/Applications/ego lite.app/Contents/MacOS/ego lite" \
 - **浏览器**：检测器的 URL 扫描要 Chromium 系浏览器。本机没有 Chrome，用 `ego lite` 并通过 `IMPECCABLE_BROWSER` 指定，否则报 “No Chrome … found”。
 - **主题**：检测器跟随系统/浏览器当前配色，一次只测一种。暗色、亮色各测一遍；系统外观变了会导致两次结果不可比，对比前后一定要确认测的是同一主题。
 - **视口**：桌面默认 1280×800；窄屏加 `--viewport 390x844`。
-- **执行时机**：改 `assets/css/modules/*` 后必须重新 `node build.js`，因为 `assets/css/hugo-theme.css` 是构建期合并产物，增量复用按源文件哈希判断。
+- **执行时机**：改 `assets/css/modules/*` 后必须重新 `node build.js`，因为 构建产物 `hugo-theme.css`（位于 `public/`）是构建期合并产物，增量复用按源文件哈希判断。
 
 共享 ignore 在 `.impeccable/config.json`（纳入版本控制）。目前两条，理由如下（该版本的 `add-rule` 不存理由字段，所以理由写在这里）：
 

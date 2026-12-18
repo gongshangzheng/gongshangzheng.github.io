@@ -14,14 +14,6 @@ metadata:
   default-enabled: true
   replaces: [capture-and-summarize, article-research]
 ---
-## Python 环境
-
-需要运行 Python 脚本或安装 Python 包时，默认使用全局虚拟环境：
-
-- Python: `~/.venv/bin/python`
-- Pip: `~/.venv/bin/pip`
-
-除非用户明确要求使用其他环境，或正在检查系统 Python，否则不要使用裸 `python`、`python3`、`pip` 或 `pip3`。
 
 # Read Article — 单篇论文深度阅读
 
@@ -93,7 +85,7 @@ metadata:
    - 先检索 `drafts/` 确认存在用户实质草稿（非空白模板或原文摘录）。若尚未就绪，先交付提取素材、答疑与候选大纲，请用户更新草稿后再建正式大纲。
    - 运行 `openspec new change "<slug>"`（多篇用主题名），按 [`templates/content-change/`](../blog-rules/templates/content-change/) 填写 `proposal.md` / `design.md` / `tasks.md`。
    - `design.md` 的「核心问题与解法速览」和「文章内容大纲」是唯一规划载体：写清问题—动机—缺口、按数据流梳理的主要模块与原文定位、逐节结构、必备公式/表格/配图计划。区分论文事实与编辑归纳，避免把代理指标夸大为真实语义能力。
-   - 经用户 Q&A 并正式确认 `design.md` 后再写入 `src/pages/`；若用户确认后结构有实质调整，先跑 `openspec-update-change`。（上游综述 change 已批复或用户明确豁免确认时，仍须建 change 且保留 Stage 3 审校。）
+   - 经用户 Q&A 并正式确认 `design.md` 后再写入 `src/pages/`；若用户确认后结构有实质调整，先回写 OpenSpec change。（上游综述 change 已批复或用户明确豁免确认时，仍须建 change 且保留 Stage 3 审校。）
 2. **可选辅助 lane**：仓库复现细节丰富时按需委派 `subagents/code-analysis.md`（先在隔离环境装最小依赖并做 smoke test，未通过不得写为已验证实现）；多图需专门裁选时委派 `subagents/image-collection.md`。
 3. **撰写完整 HTML**（进入前必读 `~/gongshangzheng.github.io/.agents/skills/html-blog/SKILL.md` 与 [`phases/html-writing.md`](phases/html-writing.md)）：
    - 运行 `node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> --notify` 生成 `src/pages/<slug>.html` 骨架。

@@ -189,7 +189,7 @@ citation.js 的 `slugifyKey()` 将 `<cite>` 文本转为匹配用的 key（保�
 构建时转换为：
 ```html
 <div class="image">
-  <img loading="lazy" src="media/images/filename" alt="filename" width="400" />
+  <img loading="lazy" src="media/images/<slug>/<file>.webp" alt="filename" width="400" />
   <p class="caption">织田信长</p>
 </div>
 ```

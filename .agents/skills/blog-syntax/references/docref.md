@@ -1,7 +1,7 @@
 # 本地课件引用：docref / docpage / docpages
 
 > 从 `syntax.md` 拆分。所有课件 PDF/PPT 引用相关语法集中在此。
-> 详细语法基于 `lib/shortcodes/docref.js` 的实际实现。
+> 详细语法基于 `lib/replace.js` 的实际实现。
 
 ---
 

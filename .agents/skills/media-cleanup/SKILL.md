@@ -89,7 +89,7 @@ npm run build
 
 ```bash
 # 示例：删除多个路径
-# git filter-repo --path media/pdf/old.pdf --path media/videos/old.mp4 --invert-paths
+# git filter-repo --path media/pdf/<old>.pdf --path media/videos/<old>.mp4 --invert-paths
 # git reflog expire --expire=now --all
 # git gc --prune=now --aggressive
 ```

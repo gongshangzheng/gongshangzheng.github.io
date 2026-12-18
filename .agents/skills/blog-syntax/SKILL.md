@@ -10,14 +10,6 @@ version: 1.0.0
 category: blog-syntax
 tags: [blog, syntax, html, components, reference]
 ---
-## Python 环境
-
-需要运行 Python 脚本或安装 Python 包时，默认使用全局虚拟环境：
-
-- Python: `~/.venv/bin/python`
-- Pip: `~/.venv/bin/pip`
-
-除非用户明确要求使用其他环境，或正在检查系统 Python，否则不要使用裸 `python`、`python3`、`pip` 或 `pip3`。
 
 
 # 博客语法规范参考库

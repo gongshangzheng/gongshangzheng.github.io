@@ -71,7 +71,7 @@ loads only when the built page contains its marker:
 | Mechanism    | Author writes                                   | Detected marker |
 |--------------|--------------------------------------------------|-----------------|
 | Mermaid      | `{{< mermaid >}}…{{< /mermaid >}}` or `<div class="mermaid">` | `class="mermaid"` |
-| three.js     | `<div data-threejs-demo="assets/demos/x/index.html">` | `data-threejs-demo=` |
+| three.js     | `<div data-threejs-demo="reports/<slug>/assets/demo/index.html">` | `data-threejs-demo=` |
 | functionplot | `{{< functionplot … >}}`                          | `data-functionplot` |
 | jsxgraph     | `{{< jsxgraph … >}}`                              | `data-jsxgraph` |
 | draw.io      | `<div data-drawio="…svg">`                        | `data-drawio=` |
