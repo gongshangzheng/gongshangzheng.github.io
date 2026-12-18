@@ -66,6 +66,7 @@ src/
     _footer.html          # 页脚（不含重复 #back-to-top）
   media/                  # 媒体（新建媒体放这里，页面用 media/... 相对路径引用）
   pages/                  # 博客源页面（*.html / *.md）
+  presentations/          # 独立网页 PPT 源码（<slug>/index.html + images/，直拷至 public/presentations/，可通过 frontmatter `ppt` 链接）
   slides/                 # 独立幻灯片源码
 assets/
   css/
@@ -90,7 +91,7 @@ tests/
 1. **`data/media-variants.json`（长期方案）**：`仓库路径 → [已发布档位]`，由变体脚本写入、随派生图同一次提交发布。清单内容参与全局指纹（见「增量构建与全局指纹」），所以「只发布派生图、不改正文」也会让全部页面重建。清单命中的路径输出**自有 CDN 绝对 URL**，host 与 ref 直接取自 `src`（当前 `@main`），因此一条 `<img>` 里不会混两个 ref。构建只读清单，不探测网络。文件缺失/损坏/非对象一律读成空清单，构建行为退回到第 2 条。
 2. **`publicDir`（过渡期）**：清单未覆盖的路径，才回到「派生图文件真实存在于 `public/` 才声明」的站点侧 `media/...w960.webp` 候选。这是 3 个页面（`agent-tutorial`、`determinant-linear-algebra`、`kv-cache-fundamentals`）当前的来源，不要为了「干净」删掉。
 
-共同约束：档位由 `plannedVariantWidths(dim, widths)` 决定（原图更宽才出档），同一档位不重复，原图始终作为上界候选，`sizes` 固定为 `IMG_SIZES`。测试用 `MEDIA_VARIANTS_FILE` 指向 fixture 清单，见 `tests/media-srcset.test.js`。
+共同约束：档位由 `plannedVariantWidths(dim, widths)` 决定（原图更宽才出档），同一档位不重复，原图始终作为上界候选，`sizes` 固定为 `IMG_SIZES`。矢量 `.svg`（含 `.drawio.svg`）在 `lib/media-images.js` 中不生成位图派生档位与 `srcset`。基于这一构建行为，`scripts/check-perf-budget.js` 在检查超过 `1600px` 的 `<img>` 时豁免 `.svg` 文件，对其余位图继续强制要求多档 `srcset`。测试用 `MEDIA_VARIANTS_FILE` 指向 fixture 清单，见 `tests/media-srcset.test.js`。
 
 ---
 
@@ -297,10 +298,13 @@ date = 2025-01-01
 
 ## 测试约定
 
+`node scripts/check-perf-budget.js --check` 按 gzip 体积检查构建产物：普通 HTML 页上限 40 KB（40,960 字节，2% 迟滞带），首页 15 KB，模板 12 KB。`data/perf-heavy-pages.txt` 中的正文特重页低于预算的 98% 时须移除豁免；模板开销仍须达标。
+
 - 测试文件在 `tests/*.test.js`，由 `node tests/run.js` 自动发现并运行
 - `lint-html.test.js` 覆盖 Frontmatter、标签/Shortcode 闭合、图片格式，以及单页/批量模式下的 `collectPageStats` 元素统计
 - `toc.test.js` 和 `parser.test.js` 直接 require `lib/` 模块；`replace.test.js` 为自运行式
-- `processHeadings` 先处理 `.ch-title` 再处理 `h2-h6`，headings 数组顺序是处理顺序而非文档顺序
+- `processHeadings` 用一个合并正则按**文档顺序**同时处理 `.ch-title` / `.ch-subtitle` / `.section-title` 与 `h2–h6`，headings 数组就是文档顺序
+- `processHeadings` 的**标签归一**与 **TOC 层级**分开算：标签上移到「第一个正文标题 = h2」以满足大纲不跳级；TOC 层级另算——页面用 `.ch-title` 当章（本身 level 2）时正文标题从 level 3 起（`tocLevelFor`），否则会被压成 level 2、与章标题撞级而让目录平铺。计算偏移前先剔除 `info-box`/`sources` 等容器，否则卡片里的 h3 会把整页 h3 压到 level 2。回归测试在 `tests/toc.test.js` 的两个 `sources box` / `h4 sections` 用例
 - slugify 保留大小写（`Section` 不是 `section`）
 - 新增功能必须加对应测试
 

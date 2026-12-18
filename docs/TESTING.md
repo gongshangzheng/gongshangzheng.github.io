@@ -38,25 +38,28 @@ module.exports = { tests, name: 'mymodule' };
 | File | Tests |
 |------|-------|
 | build-fingerprint | 11 |
+| footnotes | 7 |
 | generator | 88 |
+| img-zoom.test.js | 0 |
 | lint-html | 28 |
 | media-images | 1 |
 | media-srcset | 13 |
 | parser | 28 |
-| perf-budget | 19 |
+| perf-budget | 20 |
 | post-graph-db | 7 |
 | preview | 1 |
 | properties | 7 |
 | replace | 52 |
 | repo-invariants | 3 |
-| reports | 11 |
+| reports | 13 |
 | Slides | 1 |
+| svg-theme | 1 |
 | taxonomy-alias-redirect | 2 |
-| toc | 35 |
+| toc | 37 |
 | transform-safety | 5 |
 
 ## Coverage
 
-**Total:** 312 tests across 17 modules.
+**Total:** 325 tests across 20 modules.
 
 See `docs/coverage.md` for per-module breakdown.

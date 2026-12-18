@@ -32,7 +32,7 @@ gongshangzheng.github.io/
 │   │   └── _footer.html
 │   ├── assets/
 │   │   ├── css/modules/ + css-manifest.json  # always/optional CSS modules → hugo-theme.css
-│   │   └── js/runtime/  # table-wrap, math-wrap, nav, theme, music, toc, mobile-toc, search
+│   │   └── js/runtime/  # table-wrap, math-wrap, img-zoom, nav, theme, music, toc, mobile-toc, search
 │   └── pages/          # Source files: .html (pre-rendered) and .md (markdown)
 └── public/             # Build output
 ```
@@ -69,6 +69,7 @@ gongshangzheng.github.io/
 |--------|----------------|
 | `table-wrap.js` | Wrap <table> in scrollable containers |
 | `math-wrap.js` | Wrap MathJax display formulas for horizontal scroll |
+| `img-zoom.js` | Click-to-zoom overlay for article images (Escape or click closes) |
 | `nav.js` | Responsive nav-brand sizing |
 | `theme.js` | Dark-mode toggle, hamburger, back-to-top, fade-in, Prism highlight |
 | `music.js` | Background music toggle |

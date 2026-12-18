@@ -203,6 +203,7 @@ function buildCss() {
 const RUNTIME_BUNDLE_SOURCES = [
   'runtime/table-wrap.js',
   'runtime/math-wrap.js',
+  'runtime/img-zoom.js',
   'runtime/nav.js',
   'runtime/theme.js',
   'runtime/music.js',
@@ -531,6 +532,7 @@ async function build() {
   });
 
   buildSlides(PATHS, buildContext);
+  const presentationStats = buildPresentations();
   // Link-only report pages under src/reports/<slug>/index.html — never listed,
   // reachable only by direct link (see docs/REPORTS.md).
   const reportStats = buildReports(PATHS, allPosts, buildContext, {
@@ -639,6 +641,7 @@ async function build() {
   logSummary('posts', { total: allPosts.length });
   logSummary('category tree', `${categoryTree.count} top-level, ${(categoryTree.bytes / 1024).toFixed(0)}KB, v=${categoryTree.version}`);
   logSummary('articles', { built: articleStats.built, reused: articleStats.reused, total: articleStats.total });
+  logSummary('presentations', presentationStats);
   logSummary('reports', reportStats);
   logSummary('posts listing', postsPageStats);
   logSummary('taxonomy', { built: taxonomyStats.built, reused: taxonomyStats.reused, total: taxonomyStats.total });
@@ -675,6 +678,27 @@ async function build() {
       console.log('  Auto-fix: ~/.venv/bin/python3 scripts/fix-article.py <file> --dry-run\n');
     }
   } catch(e) {}
+}
+
+function buildPresentations() {
+  if (!fs.existsSync(PATHS.presentations)) return { copied: 0 };
+  const files = walkFiles(PATHS.presentations).filter(
+    (file) => !path.relative(PATHS.presentations, file).split(path.sep).some((part) => part.startsWith('.'))
+  );
+  let copied = 0;
+  for (const file of files) {
+    const rel = path.relative(PATHS.presentations, file).split(path.sep).join('/');
+    const outRel = 'presentations/' + rel;
+    if (/\.html?$/i.test(file)) {
+      writePublic(PATHS.public, outRel, fs.readFileSync(file, 'utf8'));
+    } else {
+      const target = path.join(PATHS.public, outRel);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.copyFileSync(file, target);
+    }
+    copied++;
+  }
+  return { copied };
 }
 
 build().catch((err) => {

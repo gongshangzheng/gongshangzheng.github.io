@@ -274,6 +274,25 @@ const tests = {
     assert(out.includes('class="ch-section"'));
   },
 
+  'processHeadings: chapter + section titles stay 2/3 when a sources box opens the page': () => {
+    // Regression: the sources box's <h3> used to be read as "document's first heading",
+    // shifting every h3 to level 2 and flattening the TOC against .ch-title.
+    const html = `<div class="sources"><h3>参考来源</h3></div>` +
+      `<div class="ch-title">章一</div><h3 class="section-title">节一</h3><h4>小节一</h4>`;
+    const { headings, html: out } = processHeadings(html);
+    assert.deepEqual(headings.map((h) => [h.text, h.level]), [
+      ['章一', 2], ['节一', 3], ['小节一', 4],
+    ]);
+    // 标签仍要上移，否则检测器判 h1→h3 跳级；排版由 data-outline-from 锁回原层级
+    assert(out.includes('<h2 class="section-title" data-outline-from="3"'), out);
+  },
+
+  'processHeadings: chapter titles plus h4 sections still land sections on level 3': () => {
+    const html = `<div class="ch-title">章一</div><h4>节一</h4>`;
+    const { headings } = processHeadings(html);
+    assert.deepEqual(headings.map((h) => [h.text, h.level]), [['章一', 2], ['节一', 3]]);
+  },
+
   'buildTocSidebar: sidebar contains closing aside tag': () => {
     const { sidebar } = buildTocSidebar([{ level: 2, text: 'Test', id: 'Test' }]);
     assert(sidebar.includes('</aside>'), 'sidebar should be properly closed');

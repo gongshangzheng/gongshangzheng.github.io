@@ -7,6 +7,49 @@
   var toggleBtn = document.getElementById('theme-toggle');
   var themeIcon = document.getElementById('theme-icon');
 
+  var svgThemeCache = Object.create(null);
+
+  function syncThemedSvgs() {
+    if (typeof fetch !== 'function' || typeof Blob !== 'function' || typeof URL === 'undefined' || !URL.createObjectURL) {
+      return;
+    }
+    var mode = html.classList.contains('dark') ? 'dark' : 'light';
+    var imgs = document.querySelectorAll('img');
+    for (var i = 0; i < imgs.length; i++) {
+      (function(img) {
+        var orig = img.getAttribute('data-svg-orig-src');
+        if (!orig) {
+          var rawSrc = img.getAttribute('src') || '';
+          if (!/\.svg(?:[?#]|$)/i.test(rawSrc)) return;
+          orig = img.src || rawSrc;
+          img.setAttribute('data-svg-orig-src', orig);
+        }
+        var entry = svgThemeCache[orig];
+        if (!entry) {
+          entry = {
+            raw: fetch(orig).then(function(res) {
+              return res.ok ? res.text() : '';
+            }).catch(function() { return ''; }),
+            light: null,
+            dark: null
+          };
+          svgThemeCache[orig] = entry;
+        }
+        entry.raw.then(function(svgText) {
+          if (!svgText || !/color-scheme\s*:\s*light\s+dark/i.test(svgText)) return;
+          var currentMode = html.classList.contains('dark') ? 'dark' : 'light';
+          if (!entry[currentMode]) {
+            var patched = svgText.replace(/color-scheme\s*:\s*light\s+dark/gi, 'color-scheme: ' + currentMode);
+            entry[currentMode] = URL.createObjectURL(new Blob([patched], { type: 'image/svg+xml;charset=utf-8' }));
+          }
+          if (img.src !== entry[currentMode]) {
+            img.src = entry[currentMode];
+          }
+        });
+      })(imgs[i]);
+    }
+  }
+
   function updateIcon() {
     var isDark = html.classList.contains('dark');
     if (themeIcon) {
@@ -17,6 +60,7 @@
   function toggleTheme() {
     html.classList.toggle('dark');
     updateIcon();
+    syncThemedSvgs();
     localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
   }
 
@@ -44,6 +88,12 @@
       html.classList.remove('dark');
       updateIcon();
     }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', syncThemedSvgs);
+  } else {
+    syncThemedSvgs();
   }
 
   // Hamburger menu toggle

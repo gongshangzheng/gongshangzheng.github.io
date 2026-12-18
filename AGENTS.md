@@ -7,6 +7,13 @@
 - `.agents/skills/` is the single source of truth for every tool. Tool-specific skill dirs that a writer insists on (for example `.pi/skills/`) must be symlinks to `../../.agents/skills/<name>`, never real copies. Pi and Codex resolve these symlinks to the same real path, so duplicate-name collisions disappear and the tracked `.agents` edition (including the blog gates) always wins. OpenSpec regenerates `.pi/skills/openspec-*`, so re-check the symlinks after `openspec update`.
 - Write `AGENTS.md` instructions in English. Keep examples in their original language when needed to preserve their meaning.
 
+## Reports
+
+- Use `.agents/skills/site-report/SKILL.md` for every kind of report or brief, regardless of topic or length, including standalone investigations, comparisons, audits, reviews, proposals, results, and multi-agent syntheses. Infer the deliverable from the user's intent even when they do not say “report”, “HTML”, or `src/reports/`. Choose or combine body templates from that skill.
+- The coordinating agent verifies and synthesizes worker notes into the final page. Temporary Markdown, logs, and chat summaries are intermediate material. When asked to fold findings into an existing report, update the relevant claims and cross-link any companion brief. Respect explicit read-only, chat-only, private, and alternative-format requests; do not turn a simple answer or an internal worker handoff into a public page.
+- Deliver the complete report as `src/reports/<YYYY-MM-DD-topic>/index.html`, with a concise chat summary and a file or verified preview link. Use `docs/REPORTS.md` for the build contract and the global `report-figures` skill for figures.
+- Reports are publicly reachable by direct link and listed at `/reports/`, while remaining outside article discovery surfaces. Link-only distribution provides no access control.
+
 ## Architecture navigation contract
 
 - **Consult before editing**: Before adding, moving, deleting, or rewiring `build.js`, `lib/` generators/helpers, `src/templates/`, `assets/`, or `scripts/` utilities, read `.agents/skills/site-dev/SKILL.md`.

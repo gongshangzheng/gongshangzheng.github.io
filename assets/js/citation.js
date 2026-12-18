@@ -44,6 +44,8 @@
   function buildPreview(referenceEl) {
     if (!referenceEl) return '';
     var clone = referenceEl.cloneNode(true);
+    var backrefs = clone.querySelectorAll('.fn-backref');
+    for (var i = 0; i < backrefs.length; i++) backrefs[i].remove();
     var text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
     return text;
   }
@@ -63,6 +65,12 @@
     pop.className = 'cite-popover';
     pop.hidden = true;
     document.body.appendChild(pop);
+    pop.addEventListener('mouseenter', function () {
+      window.clearTimeout(pop.__hideTimer);
+    });
+    pop.addEventListener('mouseleave', function () {
+      hidePopoverSoon(pop);
+    });
     return pop;
   }
 
@@ -114,12 +122,6 @@
     if (!cites.length) return;
 
     var pop = ensurePopover();
-    pop.addEventListener('mouseenter', function () {
-      window.clearTimeout(pop.__hideTimer);
-    });
-    pop.addEventListener('mouseleave', function () {
-      hidePopoverSoon(pop);
-    });
 
     cites.forEach(function (citeEl) {
       var key = extractKey(citeEl.textContent);
@@ -180,9 +182,100 @@
     });
   }
 
-  if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', enhanceCitations);
-  } else {
+  function hashFragmentId(linkEl) {
+    var raw = linkEl.getAttribute('href') || '';
+    var hashIndex = raw.indexOf('#');
+    if (hashIndex < 0) return '';
+    var fragment = raw.slice(hashIndex + 1);
+    try { fragment = decodeURIComponent(fragment); } catch (e) { /* keep raw fragment */ }
+    return fragment;
+  }
+
+  function findHashTarget(linkEl) {
+    var id = hashFragmentId(linkEl);
+    if (!id) return null;
+    return document.getElementById(id);
+  }
+
+  function scrollToHashTarget(linkEl) {
+    var target = findHashTarget(linkEl);
+    if (!target) return false;
+    target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    target.classList.add('fn-highlight');
+    window.clearTimeout(target.__fnHighlightTimer);
+    target.__fnHighlightTimer = window.setTimeout(function () {
+      target.classList.remove('fn-highlight');
+    }, 1800);
+    if (history && history.replaceState) {
+      history.replaceState(null, '', '#' + (target.id || hashFragmentId(linkEl)));
+    }
+    return true;
+  }
+
+  function renderFootnotePopover(pop, linkEl, targetEl) {
+    var label = (linkEl.textContent || '').replace(/\s+/g, ' ').trim() || (targetEl.id || '');
+    var preview = buildPreview(targetEl);
+    var escapedLabel = label.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    var escapedPreview = preview.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    pop.innerHTML = '' +
+      '<div class="cite-popover-key">' + escapedLabel + '</div>' +
+      (escapedPreview ? '<div class="cite-popover-text">' + escapedPreview + '</div>' : '');
+    pop.hidden = false;
+    placePopover(pop, linkEl);
+  }
+
+  function enhanceFootnotes() {
+    var refLinks = document.querySelectorAll('.fn-ref a[href*="#fn-"], a.fn-ref[href*="#fn-"]');
+    var backrefs = document.querySelectorAll('.fn-backref[href*="#"]');
+    if (!refLinks.length && !backrefs.length) return;
+
+    var pop = ensurePopover();
+
+    refLinks.forEach(function (linkEl) {
+      linkEl.addEventListener('mouseenter', function () {
+        var target = findHashTarget(linkEl);
+        if (!target) return;
+        window.clearTimeout(pop.__hideTimer);
+        renderFootnotePopover(pop, linkEl, target);
+      });
+      linkEl.addEventListener('mouseleave', function () {
+        hidePopoverSoon(pop);
+      });
+      linkEl.addEventListener('focus', function () {
+        var target = findHashTarget(linkEl);
+        if (!target) return;
+        window.clearTimeout(pop.__hideTimer);
+        renderFootnotePopover(pop, linkEl, target);
+      });
+      linkEl.addEventListener('blur', function () {
+        hidePopoverSoon(pop);
+      });
+      linkEl.addEventListener('click', function (event) {
+        if (scrollToHashTarget(linkEl)) {
+          event.preventDefault();
+          pop.hidden = true;
+        }
+      });
+    });
+
+    backrefs.forEach(function (linkEl) {
+      linkEl.addEventListener('click', function (event) {
+        if (scrollToHashTarget(linkEl)) {
+          event.preventDefault();
+          pop.hidden = true;
+        }
+      });
+    });
+  }
+
+  function init() {
     enhanceCitations();
+    enhanceFootnotes();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
   }
 })();

@@ -133,9 +133,9 @@ function analyzeImgTags(html) {
     const tag = m[0];
     stats.count++;
     if (/loading="lazy"/i.test(tag)) stats.withLazy++;
+    const src = (tag.match(/\bsrc="([^"]*)"/i) || [])[1] || '(no src)';
     if (/\bwidth="\d+"/i.test(tag) && /\bheight="\d+"/i.test(tag)) stats.withWidthHeight++;
     else {
-      const src = (tag.match(/src="([^"]*)"/i) || [])[1] || '(no src)';
       // External or missing files have no knowable intrinsic size; report them
       // separately from "local image that should have been annotated".
       const local = src.startsWith('media/') || src.startsWith('./media/');
@@ -146,11 +146,11 @@ function analyzeImgTags(html) {
     const srcsetMatch = /\bsrcset="([^"]*)"/i.exec(tag);
     if (srcsetMatch) stats.withSrcset++;
     const widthMatch = /\bwidth="(\d+)"/i.exec(tag);
-    // Images wider than the largest derivative must ship multiple candidates.
-    if (widthMatch && Number(widthMatch[1]) > 1600) {
+    // Raster images wider than the largest derivative must ship multiple candidates;
+    // vector SVGs (.svg / .drawio.svg) do not produce raster srcset variants.
+    if (widthMatch && Number(widthMatch[1]) > 1600 && !/\.svg(?:$|[?#])/i.test(src)) {
       const candidates = srcsetMatch ? srcsetMatch[1].split(',').filter(Boolean).length : 0;
       if (candidates < 2) {
-        const src = (tag.match(/src="([^"]*)"/i) || [])[1] || '(no src)';
         stats.largeWithoutSrcset.push(`${src} (${candidates} candidates)`);
       }
     }
@@ -517,4 +517,4 @@ function main() {
 
 if (require.main === module) main();
 
-module.exports = { BUDGETS, BAND, collectMetrics, runChecks, reportMarkdown, fmtBytes, hasMathMarkup, hasCodeBlock };
+module.exports = { BUDGETS, BAND, collectMetrics, runChecks, reportMarkdown, fmtBytes, analyzeImgTags, hasMathMarkup, hasCodeBlock };

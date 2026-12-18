@@ -48,6 +48,7 @@ tags: [design-system, css, static-blog, visual-style]
 
 - **flex 项写 `min-width` 会让它收缩到该值以下**（覆盖 `min-content` 下限）。日期、计数这类 `white-space: nowrap` 的元信息必须同时写 `flex: 0 0 auto`，否则文字溢出行宽。
 - **`h2`/`h3` 会被 TOC 流程改写**（`lib/toc.js` 给 `h2` 加 `.ch-title`、`h3` 加 `.section-title`）。新增生成式标题时，若要保持原有视觉，需要在对应模块里锁回字号、内边距、下划线颜色，不能只改标签名。
+- **侧边栏目录的层级阶梯固定**（`assets/css/modules/toc.css` 的 `#toc-nav a[data-level]`）：level 2 = 13.5px / 650 / `--text-heading` / 无缩进；level 3 = 12.5px / 500 / `--text-muted` / 14px；level 4–6 = 12px / `--text-muted` / 20px。字色只用主题变量，两套主题各自达标（亮 5.40:1、暗 5.29:1）；不要再硬编码灰色，也不要靠 `opacity` 再压弱一级（那样会跌到 4.1:1）。
 - **正文大纲由构建期归一。** 作者可以继续用 `###` 写节、`####` 写小节：`lib/toc.js` 会按「文档第一个 `h2`–`h6`」算偏移，把整页标题平移到合法层级（首个正文章节落到 `h2`），卡片组件内部的标题也一并平移但不进 TOC。平移只改标签，排版由 `typography.css` 末尾的补偿规则按 `data-outline-from` / `data-outline-in` 记录的原层级还原。新增标题样式时，如果它依赖具体标签（`.foo h3`），必须同时覆盖归一后的标签（`.foo h2`），否则会在归一页面上失效。
 
 ## 色彩规则

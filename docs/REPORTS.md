@@ -1,8 +1,9 @@
-# Reports — link-only pages
+# Reports — direct links and the reports directory
 
-Reports are rich HTML pages the bot (tortor) publishes under `src/reports/<slug>/index.html`
-(or `.md`). They build to `public/reports/<slug>/index.html` and are reachable **only by
-direct link** — they never appear on the home page, posts list, RSS feed, taxonomy pages,
+Reports are rich HTML pages authored under `src/reports/<slug>/index.html`.
+Use `.agents/skills/site-report/SKILL.md` for report writing and verification, and the global
+`report-figures` skill for diagram and plot production. The current report builder requires
+`index.html` as its entry point. Reports build to `public/reports/<slug>/index.html`, are publicly accessible by URL and listed at `/reports/`. They never appear on the home page, posts list, RSS feed, taxonomy pages,
 search index (`search-index.json`), post index, post graph, or sitemap. `_template/` and any
 dot/underscore-prefixed directory under `src/reports/` is skipped by the build.
 
@@ -10,7 +11,7 @@ dot/underscore-prefixed directory under `src/reports/` is skipped by the build.
 
 ```
 src/reports/
-  _template/                     ← copy this directory to start a new report (never built)
+  _template/                     ← frontmatter and component examples (never built)
     index.html
     arch.example.svg
   2026-12-09-cyberverse-dpo-duplex/
@@ -41,18 +42,23 @@ reports run the full body pipeline, including `[[slug]]` xrefs).
 
 ## How to add one
 
-1. `cp -r src/reports/_template src/reports/<YYYY-MM-DD-topic>`
+1. For a new report, create `src/reports/<YYYY-MM-DD-topic>/index.html` using the frontmatter from `src/reports/_template/index.html`. Choose or combine body fragments from [the site-report templates](../.agents/skills/site-report/templates/). Replace all writing prompts; do not copy the demo assets. A short brief uses the same build as a long research report. Worker notes remain intermediate material.
 2. Edit `index.html`: frontmatter (`title`, `description`, `date`, `toc: true`,
    `mathjax: true` only when the page really has math), hero fields, body.
 3. Figures: prefer site media (`media/images/<topic>/fig.webp` — gets WebP variants,
    srcset, width/height automatically). For report-local files use
    `reports/<slug>/assets/fig.png` and write `width`/`height` yourself — that folder is
    copied verbatim, not converted or registered anywhere.
-4. Architecture diagrams: static SVG is the baseline — a `.drawio.svg` (draw.io export
-   with embedded XML) or plain `.svg` is referenced with a normal `<img
-   src="media/images/.../arch.svg">`. The image pipeline never converts SVG to WebP
-   (`IMAGE_EXT` excludes it) and never attaches srcset to it; dimensions are still
-   measured (`DIMENSION_EXT` includes svg) so width/height injection works.
+4. Architecture diagrams: static `.drawio.svg` via `<img>` is the offline-safe baseline
+   for multi-module system architectures, multi-stage dataflows, and streaming timelines
+   (authored via `report-figures` `drawio_tools.py`, keeping `.spec.json` and
+   `.drawio.svg` in `assets/` or `media/images/`). For other diagram types, reserve Mermaid
+   for simple linear flows, sequences, and Gantt charts, and reserve `three.js`
+   (`data-threejs-demo`) for 3D geometric, spatial, or pose interactive demos. When
+   comparing prior papers whose original figures exist in WeKnora assets or `media/`,
+   embed those figures directly. At build time, the image pipeline skips WebP conversion
+   and `srcset` generation for SVG (`IMAGE_EXT` excludes it), while still measuring SVG
+   dimensions (`DIMENSION_EXT` includes `svg`) so `width` and `height` injection works.
 5. `node build.js` — the report is picked up automatically; no registration anywhere.
 
 ## Optional mechanisms (load only when used)
@@ -95,10 +101,12 @@ use the interactive viewer only when zoom/layer-collapse is needed.
 ### JSON Canvas (.canvas)
 
 JSON Canvas is the Obsidian open canvas format (`{nodes, edges}`, nodes of type
-`text | file | link | group`). Use it when a report needs free-form layout, references to
-site files, or a canvas the reader can keep editing in Obsidian. For the canonical
-flow/relation diagrams in prose, mermaid remains the default — a `.canvas` under
-`assets/` is the escape hatch, not the default.
+`text | file | link | group`). Use it under `assets/` when a report needs free-form
+layout, references to site files, or a board that readers can continue editing in
+Obsidian. Outside those specialized boards, select diagram formats by role: static
+`.drawio.svg` via `<img>` is the baseline for multi-module system architecture diagrams,
+Mermaid is for simple linear prose flows and sequences, and `three.js`
+(`data-threejs-demo`) is for 3D geometric, spatial, or pose interactive demos.
 
 `<div data-json-canvas="reports/<slug>/assets/board.canvas"></div>` loads
 `assets/js/jsoncanvas-runtime.js` (only on pages with the marker). The runtime
@@ -122,7 +130,7 @@ SVG (with the site's `marked`) and injects it **inside** `<noscript>` together
 with a readable outline (nodes/edges as text), so no-JS readers still see the
 canvas and its contents.
 
-## Never listed — enforced
+## Excluded from article discovery — enforced
 
 `src/reports/` is walked only by `lib/reports.js` (called from `build.js` right after
 `buildSlides`). `collectPosts`, the posts page, taxonomy pages, feeds, search index,

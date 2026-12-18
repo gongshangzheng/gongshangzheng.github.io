@@ -15,6 +15,7 @@ const {
   BAND,
   collectMetrics,
   runChecks,
+  analyzeImgTags,
   hasMathMarkup,
   hasCodeBlock,
 } = require('../scripts/check-perf-budget');
@@ -243,6 +244,29 @@ const tests = {
     const entry = html.match(/\bdata-threejs-demo="([^"]+)"/);
     assert.ok(entry, 'The determinant lesson is missing the Three.js entry');
     assert.ok(fs.existsSync(path.join(publicDir, entry[1])), `Missing published Three.js entry: ${entry[1]}`);
+  },
+
+  'perf: analyzeImgTags 豁免 >1600px 的 .svg，但仍拦截无 srcset 的 >1600px 位图': () => {
+    const svgOnly = analyzeImgTags(
+      '<img src="reports/x/assets/arch.drawio.svg" width="1780" height="830" alt="arch">'
+    );
+    assert.deepEqual(svgOnly.largeWithoutSrcset, []);
+
+    const svgWithQuery = analyzeImgTags(
+      '<img src="media/images/demo/arch.svg?v=2" width="1920" height="1080" alt="arch">'
+    );
+    assert.deepEqual(svgWithQuery.largeWithoutSrcset, []);
+
+    const largeWebp = analyzeImgTags(
+      '<img src="media/images/demo/fig.webp" width="1780" height="830" alt="fig">'
+    );
+    assert.equal(largeWebp.largeWithoutSrcset.length, 1);
+    assert.match(largeWebp.largeWithoutSrcset[0], /fig\.webp \(0 candidates\)/);
+
+    const largeWebpWithSrcset = analyzeImgTags(
+      '<img src="media/images/demo/fig.webp" srcset="media/images/demo/fig.w960.webp 960w, media/images/demo/fig.webp 1780w" width="1780" height="830" alt="fig">'
+    );
+    assert.deepEqual(largeWebpWithSrcset.largeWithoutSrcset, []);
   },
 
   'detect: hasCodeBlock 只认带 language- 的代码块': () => {
