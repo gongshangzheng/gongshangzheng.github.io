@@ -1,0 +1,307 @@
+---
+title: "全双工语音基座推理状态机：EdgeIn-Omni-2B 与 AmphionLive"
+description: "以固定官方源码为依据，整理 EdgeIn-Omni-2B 与 AmphionLive-1.0 的官方推理状态机、状态与转移表、CyberVerse 插件包装层边界，以及会话 36872cba 回声自触发 bug 的状态机视角分析。"
+date: 2026-12-18
+toc: true
+mathjax: false
+css_modules: []
+hero_title: "全双工语音基座推理状态机"
+hero_sub: "EdgeIn-Omni-2B · AmphionLive-1.0"
+hero_tagline: "官方语义与 CyberVerse 包装层分开标注；状态机推导来自静态源码与事件级重放。"
+---
+
+<div class="stats">
+  <div class="stat"><span class="num">2</span><span class="label">官方语音基座</span></div>
+  <div class="stat"><span class="num">5 状态 / 17 转移</span><span class="label">EdgeIn-Omni-2B 官方状态机</span></div>
+  <div class="stat"><span class="num">3</span><span class="label">AmphionLive 官方状态机图</span></div>
+  <div class="stat"><span class="num">63 步 / 3 违规</span><span class="label">回声自触发回归重放</span></div>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 1 · 范围与证据口径</div>
+  <div class="ch-title">先把“官方语义”和“插件扩展”分开</div>
+
+  <p>本页按“全双工语音基座推理状态机”这一主题，整理两个语音基座在官方推理进程内的真实状态语义。EdgeIn-Omni-2B 部分以官方运行时 <code>edgeinstant/runtime/duplex.py</code> 与实时协议层 <code>edgeinstant/server/realtime.py</code> 为唯一依据，固定提交为 <code>ce60d86f8f25127a1659fc9dfb05f5825c7750f4</code>。AmphionLive-1.0 部分以 <code>AmphionTeam/AmphionLive@10ce4f88448a1263c779f763344a7fa9c535eff2</code> 的 <code>model_serving/amphionlive1/</code> 与官方前端参考 <code>harness/provider/amphionlive1/src/frontend.ts</code> 为依据。</p>
+
+  <p>CyberVerse 的 <code>inference/plugins/voice_llm/edgein_omni_duplex.py</code> 与 <code>inference/plugins/voice_llm/amphionlive_duplex.py</code> 在官方运行时外面又包了一层，把它们替换 WebSocket 或 gRPC 传输、增加回声门控、按服务端时钟估算播放状态、在本地取消回复。这些行为属于 CyberVerse 包装层，本页在边界章节单独列出，不计入官方能力。</p>
+
+  <div class="info-box">
+    <strong>证据口径。</strong>两份状态机推导都来自对固定官方源码与插件源码的静态阅读，没有在 pet 上运行模型推理，也没有占用 GPU 或连接推理服务。回声自触发部分另外使用一个无权重、无 GPU 的确定性事件级 oracle 重放日志模式；oracle 验证的是状态转移与事件顺序，不能替代真实模型推理质量或声学回声测量。
+  </div>
+
+  <p>所有图件的可编辑源为 Mermaid <code>.mmd</code>，同目录同时提供渲染后的 <code>.svg</code> 与 <code>.png</code>。图源与渲染图放在同一提交里，修改图时只改 <code>.mmd</code> 再重新导出，不手改 SVG 或 PNG。</p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 2 · EdgeIn-Omni-2B</div>
+  <div class="ch-title">五状态运行时：候选、回复、播放中候选与停止确认</div>
+
+  <p>EdgeIn-Omni-2B 的状态机分布在两层。运行时层 <code>DuplexSession</code> 维护会话、候选决策、回复生成、播放进度与停止请求；协议层 <code>_Playback</code> 按服务端时钟提交 <code>ack</code> 并在停止时安排 <code>truncate</code> 回退。两层合起来有五个运行时状态：<code>idle</code>、<code>candidate</code>、<code>responding</code>、<code>candidate_playback</code> 与 <code>stopping</code>。</p>
+
+  <div class="photo" role="figure">
+    <img src="reports/2026-12-18-duplex-speech-state-machines/assets/edgein-fsm-official.svg" width="1600" height="563" loading="lazy" alt="EdgeIn-Omni-2B 官方推理状态机：idle、candidate、responding、candidate_playback 与 stopping 五状态及转移">
+    <div class="cap">图 1：EdgeIn-Omni-2B 官方推理状态机（源码 <code>edgeinstant/runtime/duplex.py</code> 与 <code>edgeinstant/server/realtime.py</code>）。<a href="reports/2026-12-18-duplex-speech-state-machines/assets/edgein-fsm-official.mmd">可编辑源 edgein-fsm-official.mmd</a> · <a href="reports/2026-12-18-duplex-speech-state-machines/assets/edgein-fsm-official.svg">SVG</a></div>
+  </div>
+
+  <h3 class="section-title">2.1 状态定义</h3>
+
+  <table>
+    <thead><tr><th>状态</th><th>含义</th><th>进入方式</th></tr></thead>
+    <tbody>
+      <tr><td><code>idle</code></td><td>无活跃回复、无候选，等待麦克风起音或文本输入。</td><td>初始状态；候选被忽略；回复正常收尾或被直接取消。</td></tr>
+      <tr><td><code>candidate</code></td><td>已记录一次语音候选，尚未生成回复。</td><td><code>feed</code> 收到 speaking 帧，建立 onset，且 <code>due(playing=False)</code> 成立。</td></tr>
+      <tr><td><code>responding</code></td><td>活跃回复：持续发出文本与音频块，并接收播放确认。</td><td>候选决策为 <code>answer</code>，或文本输入请求回复。</td></tr>
+      <tr><td><code>candidate_playback</code></td><td>播放期间的插话候选，绑定当前 <code>reply.number</code>。</td><td>回复活跃时 <code>feed</code> 收到 audible 帧且 <code>due(playing=True)</code> 成立。</td></tr>
+      <tr><td><code>stopping</code></td><td>已发出 <code>stop_requested</code>，等待客户端确认或截断。</td><td><code>_request_stop</code> 且 <code>played &lt; emitted</code>；或播放中候选判定 <code>yield</code>；或首音前连续两帧 speaking。</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="section-title">2.2 状态转移表</h3>
+
+  <table>
+    <thead><tr><th>转移</th><th>条件</th><th>动作与事件</th><th>备注</th></tr></thead>
+    <tbody>
+      <tr><td><code>idle → candidate</code></td><td><code>feed</code> 收到 speaking 帧；onset 建立且 <code>due(playing=False)</code> 成立</td><td>设置内部候选 <code>(observation, None)</code></td><td>仅入队候选，尚未生成回复</td></tr>
+      <tr><td><code>candidate → responding</code></td><td><code>tick</code> 进入 <code>_service_mic</code>，<code>decision.evaluate</code> 返回 <code>answer</code></td><td><code>_start</code>，发出 <code>start(turn)</code>；turn 递增</td><td><code>_start</code> 清空 onset、<code>_last_decision</code>、<code>_last_yield</code> 与候选</td></tr>
+      <tr><td><code>candidate → idle</code></td><td>决策为 <code>ignore</code></td><td>提交截至 <code>end</code> 的麦克风范围，清空 onset</td><td>不产生 turn</td></tr>
+      <tr><td><code>candidate → idle</code></td><td>决策为 <code>yield</code> 且 <code>reply=None</code></td><td>空操作</td><td>无回复可让出</td></tr>
+      <tr><td><code>idle → responding</code></td><td>文本输入 <code>user(text, respond=True)</code> 或 <code>begin_response</code></td><td><code>_start</code>，发出 <code>start(turn)</code></td><td>文本通道不经过麦克风 VAD</td></tr>
+      <tr><td><code>responding → responding</code></td><td><code>tick</code> 且 <code>voice_ready</code></td><td>推进语音阶段，输出 <code>text</code> 与 <code>audio</code> 块，<code>emitted</code> 增长</td><td>播放领先量达到上限时暂停生成</td></tr>
+      <tr><td><code>responding → responding</code></td><td>客户端 <code>acknowledge(turn, end)</code>，且 <code>end</code> 在 <code>[played, emitted]</code> 内</td><td><code>played=end</code>，发出 <code>playback_ack</code>，调用 <code>_settle</code></td><td><code>end</code> 越界触发 <code>InvalidInput</code></td></tr>
+      <tr><td><code>responding → idle</code></td><td><code>_settle</code> 满足 <code>stop_reason is None</code>、<code>voice.done</code> 且 <code>played==emitted</code></td><td>发出 <code>end(turn, played_samples, text)</code>，清空 reply</td><td>正常收尾路径</td></tr>
+      <tr><td><code>responding → stopping</code></td><td><code>_request_stop(reason)</code> 且 <code>played &lt; emitted</code></td><td>设置 <code>stop_reason</code>，发出 <code>stop_requested</code></td><td><code>tick</code> 不再生成文本或音频</td></tr>
+      <tr><td><code>responding → idle</code></td><td><code>_request_stop(reason)</code> 且 <code>played == emitted</code></td><td>直接 <code>_cancel(reason)</code>，发出 <code>stop</code></td><td>不经过 <code>stop_requested</code> 与 truncate</td></tr>
+      <tr><td><code>responding → candidate_playback</code></td><td><code>feed</code> 中 audible 且 <code>due(playing=True)</code> 成立</td><td>设置候选，携带当前 <code>reply.number</code></td><td>用于播放中插话判定</td></tr>
+      <tr><td><code>responding → stopping</code></td><td>连续两帧 speaking 且首音尚未播出</td><td><code>_request_stop("speech_before_playback")</code></td><td>首音前的抢先打断</td></tr>
+      <tr><td><code>candidate_playback → stopping</code></td><td><code>tick</code> 判定 <code>yield</code></td><td><code>_request_stop("yield")</code></td><td>播放中用户语音打断主路径</td></tr>
+      <tr><td><code>candidate_playback → responding</code></td><td><code>tick</code> 判定 <code>ignore</code></td><td>保持当前回复</td><td>候选不成立</td></tr>
+      <tr><td><code>stopping → stopping</code></td><td><code>stop_reason</code> 已设置时继续 <code>feed</code> 或 <code>tick</code></td><td><code>_consider</code> 直接返回</td><td>阻断停止确认前开启新 turn</td></tr>
+      <tr><td><code>stopping → idle</code></td><td><code>confirm_stop(turn, end)</code></td><td><code>_acknowledge</code> 后 <code>_cancel</code>，发出 <code>stop</code></td><td>客户端确认路径</td></tr>
+      <tr><td><code>stopping → idle</code></td><td><code>truncate(turn, end)</code></td><td>必要时先 <code>interrupt</code> 产生 <code>stop_requested</code>，将 <code>end</code> 夹到 <code>[played, emitted]</code>，再 <code>confirm_stop</code>，发出 <code>stop</code></td><td>协议层截断与 0.3 s 回退路径</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="section-title">2.3 playing 是播放态估计，不是生命周期状态</h3>
+
+  <p><code>playing</code> 不出现在上面的状态集合里，它是由 <code>_Playback</code> 按服务端时钟计算的外部输入。音频块在发送后经过 <code>PLAYBACK_LEAD=0.05</code> 秒开始播放，并在服务端估算的块时长结束时调度 <code>ack</code>；只要任一已发送块满足 <code>begin &lt;= now &lt; finish</code>，<code>playing</code> 就为真。官方运行时只通过 <code>detector.feed(frame, playing)</code> 与候选选择使用这个值：空闲候选使用 <code>due(playing=False)</code>，播放中的插话候选使用 <code>due(playing=True)</code> 选择 <code>playback_interval</code> 与 <code>playback_trigger</code>。</p>
+
+  <p>这个定义的直接后果在于，<code>playing</code> 描述的是服务端估算的发送窗口，而不是浏览器扬声器或耳机实际出声的窗口。<code>_Playback.stop(turn)</code> 会立即清空该 turn 的块与 ACK 定时器，因此下一次 <code>feed(playing=...)</code> 会马上看到 <code>playing=False</code>。服务端估算与物理出声之间的时间差，就是 Part 6 回声自触发分析的关键前提。</p>
+
+  <h3 class="section-title">2.4 barge-in 的完整路径与 speech_started 去重</h3>
+
+  <p>播放中的用户打断在官方运行时里是一段需要确认的流程。运行时先因 <code>yield</code> 或 <code>speech_before_playback</code> 发出 <code>stop_requested</code> 并进入 <code>stopping</code>；<code>_Playback.stop(turn)</code> 随后取消本地 ACK 定时器。如果已有音频块发给客户端，协议层在 <code>TRUNCATE_WAIT=0.3</code> 秒后以服务端估算的 <code>played</code> 主动提交 <code>truncate(turn, played)</code>；没有已发块时立即提交。客户端也可以先发 <code>conversation.item.truncate</code>，协议层按 <code>item_id</code> 找到 turn，把 <code>audio_end_ms</code> 转为 <code>sample_end</code> 并提交同一个 <code>truncate</code> 命令。只有 <code>confirm_stop</code> 或 <code>truncate</code> 之后，状态才经 <code>stop</code> 回到 <code>idle</code>，且 <code>stopping</code> 期间不会启动新 turn。</p>
+
+  <p>用户语音事件在运行时与协议层各做一次去重。运行时 <code>_feed</code> 用连续两帧 speaking 读数做边沿检测，通过 <code>_speech_open</code> 保证每次 utterance 只发出一次 <code>speech_started</code> 与一次 <code>speech_stopped</code>。协议层 <code>Protocol</code> 再维护 utterance 级状态：没有活跃回复时立即发出 <code>input_audio_buffer.speech_started</code>；回复活跃时先暂存，等到 <code>stop_requested</code> 或 <code>stop</code> 的原因属于 <code>SPEECH_STOPS={"yield", "speech_before_playback"}</code> 时才报告。<code>speech_stopped</code> 时若该 utterance 已报告，则发出 <code>input_audio_buffer.speech_stopped</code> 并清空 utterance 记录。</p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 3 · AmphionLive-1.0</div>
+  <div class="ch-title">三张官方状态机图：会话、单帧 Thinker 与 Talker 收尾</div>
+
+  <p>AmphionLive-1.0 的官方推理进程围绕单会话 WebSocket 服务、每 80 ms 麦克风块推进一帧的 Thinker 循环，以及独立的 Talker 合成与播放反馈构建。下面按三个层次依次给出图、状态与转移；官方默认开启的输入调度机制（空闲暂停、工具事件保持与结果取代）放在 3.4 节单独说明。</p>
+
+  <h3 class="section-title">3.1 服务端会话生命周期</h3>
+
+  <p>官方 <code>Server</code> 默认单会话串行，<code>self.busy</code> 互斥锁在 <code>server.py:270</code> 创建，连接处理在 <code>handle</code>（<code>server.py:342-350</code>）中非阻塞获取锁。获取失败时服务端发送 <code>{"type":"error","message":"another session is running"}</code> 并关闭 WebSocket。</p>
+
+  <div class="photo" role="figure">
+    <img src="reports/2026-12-18-duplex-speech-state-machines/assets/01-server-session-lifecycle.svg" width="1445" height="1589" loading="lazy" alt="AmphionLive 官方服务端会话生命周期状态机：NoClient、AwaitStart、BusyRejected、Starting、Open、Fatal 与 Closing">
+    <div class="cap">图 2：AmphionLive 官方服务端会话生命周期（<code>model_serving/amphionlive1/server.py</code>）。<a href="reports/2026-12-18-duplex-speech-state-machines/assets/01-server-session-lifecycle.mmd">可编辑源 .mmd</a> · <a href="reports/2026-12-18-duplex-speech-state-machines/assets/01-server-session-lifecycle.svg">SVG</a> · <a href="reports/2026-12-18-duplex-speech-state-machines/assets/01-server-session-lifecycle.png">PNG</a></div>
+  </div>
+
+  <table>
+    <thead><tr><th>转移</th><th>条件</th><th>动作与输出</th></tr></thead>
+    <tbody>
+      <tr><td><code>NoClient → AwaitStart</code></td><td>收到 WebSocket 连接且 <code>busy</code> 锁可用</td><td>等待首帧 JSON</td></tr>
+      <tr><td><code>AwaitStart → Rejected</code></td><td>首帧不是 <code>session.start</code>，或 <code>mode</code> 不在 <code>('qa','delegation')</code></td><td>回 <code>error</code> 帧并返回，释放 <code>busy</code>（<code>server.py:352-357</code>）</td></tr>
+      <tr><td><code>AwaitStart → BusyRejected</code></td><td>另一会话已持有 <code>busy</code> 锁</td><td>发送 <code>error</code> 并 <code>ws.close()</code>（<code>server.py:343-345</code>）</td></tr>
+      <tr><td><code>AwaitStart → Starting</code></td><td><code>session.start</code> 合法</td><td>构造 <code>session_context</code> 的 system、tools、memories，调用 <code>new_session</code>（<code>server.py:362-377, 314-340</code>）</td></tr>
+      <tr><td><code>Starting → Open</code></td><td>会话工作线程与发送任务启动</td><td>发送 <code>session.ready</code>：输入 16 kHz、输出 48 kHz、80 ms 帧（<code>server.py:408-420</code>）</td></tr>
+      <tr><td><code>Open → Open</code></td><td>接收二进制 16 kHz 单声道 PCM16、<code>input.text</code>（role 为 user 或 tool）、<code>playback_feedback=true</code> 时的 <code>playback.drained</code>、<code>session.update</code></td><td>音频入队；文本入 pending 队列；<code>session.update</code> 一律回 <code>error code=session_update_unsupported</code>，会话继续（<code>server.py:449-474</code>）</td></tr>
+      <tr><td><code>Open → Fatal</code></td><td>模型步或推帧异常</td><td>发送 <code>error(_fatal=true)</code>，发送器以 <code>ws.close(1011, "model step failed")</code> 结束（<code>server.py:496-503, 664-683</code>）</td></tr>
+      <tr><td><code>Open → Closing</code></td><td>收到 <code>session.end</code>、客户端断连或致命错误</td><td>工作队列放入 <code>('close',)</code></td></tr>
+      <tr><td><code>Closing → NoClient</code></td><td><code>finally</code> 清理</td><td>输出 <code>reply.done(session_end)</code>；<code>worker.join()</code>、取消 sender、关闭可选 ASR 与 recorder、<code>del session</code>、<code>torch.cuda.empty_cache()</code>、释放 <code>busy</code>（<code>server.py:476-490</code>）</td></tr>
+    </tbody>
+  </table>
+
+  <p>模型与 Talker 由服务进程常驻，<code>close()</code> 只产出关闭事件，显存回收发生在服务端 <code>finally</code> 的 <code>del session</code> 与 <code>empty_cache()</code>。默认 <code>--idle-pause</code> 开启时，回复结束并静音 3 秒后模型步进会暂停；客户端显式停音在官方协议里只有 <code>session.end</code> 一种方式，状态机不存在客户端 interrupt 或 truncate 消息。</p>
+
+  <h3 class="section-title">3.2 单帧 Thinker 状态机（80 ms 槽位）</h3>
+
+  <p>官方推理以 16 kHz、1280 样本的麦克风块为时钟，<code>LiveDuplexSession._step</code>（<code>engine.py:723-929</code>）每帧完成预填、Thinker 前向、token 决策、yield 判定、回复文本记录与工具调用解码。图 3 把单帧内的状态展开为监听槽、回复头、文本生成、文本结束、yield 消费与重放、工具解码及非法恢复七类。</p>
+
+  <div class="photo" role="figure">
+    <img src="reports/2026-12-18-duplex-speech-state-machines/assets/02-thinker-frame-loop.svg" width="1600" height="1481" loading="lazy" alt="AmphionLive 单帧 Thinker 状态机：Listening、Header、ReplyWriting、TextFinished、YieldSlot、ReplaySlots、ToolDecode 与 Rejected">
+    <div class="cap">图 3：AmphionLive 单帧 Thinker 状态机（<code>model_serving/amphionlive1/engine.py</code>、<code>deferred_listening.py</code>）。<a href="reports/2026-12-18-duplex-speech-state-machines/assets/02-thinker-frame-loop.mmd">可编辑源 .mmd</a> · <a href="reports/2026-12-18-duplex-speech-state-machines/assets/02-thinker-frame-loop.svg">SVG</a> · <a href="reports/2026-12-18-duplex-speech-state-machines/assets/02-thinker-frame-loop.png">PNG</a></div>
+  </div>
+
+  <table>
+    <thead><tr><th>状态</th><th>判定依据</th><th>输出与出口</th></tr></thead>
+    <tbody>
+      <tr><td><code>Listening</code></td><td><code>reply is None</code>、<code>is_open=False</code>、<code>in_header=False</code>、<code>consumed=False</code>、<code>prev==tok_pad</code></td><td>无输出；采到 <code>token==im_start</code> 或被 <code>_force_reply</code> 强制时进入 <code>Header</code></td></tr>
+      <tr><td><code>Header</code></td><td>已见 <code>im_start</code>，<code>in_header=True</code></td><td>逐 token 生成直到 <code>header_last</code>，其间发 <code>reply.started</code> 并进入 <code>ReplyWriting</code>；首 token 为 <code>im_end</code> 时立即 <code>reply.done(eos)</code>；<code>decision_with_word</code> 首 token 为 <code>tool_open</code> 时进入 <code>ToolDecode</code></td></tr>
+      <tr><td><code>ReplyWriting</code></td><td>存在 reply 且 <code>not text_finished</code></td><td>发 <code>reply.text</code> 增量；<code>token==tool_open</code> 时暂停文本转 <code>ToolDecode</code>；<code>token==im_end</code> 时置 <code>text_finished</code> 并通知 Talker <code>finished</code>，进入 <code>TextFinished</code>；yield 触发时转 <code>YieldSlot</code></td></tr>
+      <tr><td><code>TextFinished</code></td><td><code>reply.text_finished=True</code>，Talker 仍在合成或播放</td><td>继续发 Talker 的 <code>audio</code> 事件；Talker 返回 <code>done eos</code> 时发 <code>reply.done(eos)</code> 回 <code>Listening</code>；yield 触发时转 <code>YieldSlot</code></td></tr>
+      <tr><td><code>YieldSlot</code></td><td>yield 触发帧执行 <code>_interrupt_playback</code>（<code>engine.py:289-299</code>）</td><td>发 <code>yield</code> 事件；存在 <code>playback_deadline</code> 时附带 <code>audio_complete=true</code> 并立即 <code>reply.done(yield)</code>。下一帧以 <code>YIELD_SLOT</code> 控件嵌入</td></tr>
+      <tr><td><code>ReplaySlots</code></td><td>与 <code>YieldSlot</code> 同帧，且开启 <code>replay_barge_in</code>、非 <code>playback_only</code></td><td>重放插话起点的用户音频，最多 <code>replay_max_frames=25</code> 帧（2 秒），只取 <code>reply.start_f</code> 之后、插话起点到当前帧的未关闭槽位；重放后 <code>consumed</code> 清零回 <code>Listening</code></td></tr>
+      <tr><td><code>ToolDecode</code></td><td>当前 token 为 <code>tool_open</code> 且非 <code>consumed</code></td><td>合法时发 <code>tool_call</code>（<code>engine.py:883-925</code>），上限 <code>max_tool_tokens=512</code>；无进行中回复的纯工具调用结束后回 <code>Listening</code>；非法转 <code>Rejected</code></td></tr>
+      <tr><td><code>Rejected</code></td><td><code>decode_tool_call_tokens</code> 或 <code>checked_session_call</code> 抛出 <code>InvalidGeneratedToolCall</code></td><td>发 <code>tool_call.rejected {reason,tokens}</code>（<code>engine.py:705-720</code>）；向 <code>pending</code> 追加恢复消息 <code>[tool_close, im_end, INVALID_TOOL_RESULT]</code>，发 <code>reply.done(tool_rejected)</code>，下一帧预填后回 <code>Listening</code></td></tr>
+      <tr><td><code>Prefill</code></td><td>帧开始前存在 <code>pending</code> 插入（<code>engine.py:548-553</code>）</td><td>作为帧前额外槽位写入 Thinker，再执行本帧普通槽位</td></tr>
+    </tbody>
+  </table>
+
+  <p>yield 判定与强制回复决定了这个状态机什么时候从生成切到让出。yield 概率由 yield head 读出，在最近 <code>yield_window</code>（默认 3）帧上聚合为 <code>1 - prod(1 - p)</code> 并在回复说话中达到阈值时触发；官方预设 <code>v3</code> 的阈值为 0.25、<code>v4.1</code> 为 0.005，后者另需 <code>min_user_speech_frames=3</code> 的连续语音块门控。强制让出参数 <code>force_yield_after&gt;0</code> 可在用户连续说话达到对应块数时绕过分数；<code>_force_reply</code> 则在用户打字请求回复、后端结果读完且安静超过 <code>force_result_after</code>（默认 1.5 秒）、或用户说话超过 <code>force_min_speech</code> 后静音超过 <code>force_reply_after</code>（默认 1.6 秒）时把 <code>tok_pad</code> 改为 <code>im_start</code>，且 <code>reply.started</code> 带 <code>forced=true</code>。</p>
+
+  <h3 class="section-title">3.3 Talker、播放反馈与回复收尾</h3>
+
+  <p>一个回复（rid）在 Talker 侧与引擎侧各有独立生命周期。引擎在 <code>header_last</code> 发出 <code>reply.started</code> 并通知 Talker <code>prepare</code>；Talker 保持静默直到首个文本 token 到达才释放 <code>start</code> 与 <code>token</code>，纯工具调用回复则直接收到 <code>end</code> 而无声。</p>
+
+  <div class="photo" role="figure">
+    <img src="reports/2026-12-18-duplex-speech-state-machines/assets/03-reply-talker-playback.svg" width="1600" height="1430" loading="lazy" alt="AmphionLive Talker 与播放反馈状态机：NoReply、Prepared、Speaking、TextFinished、AwaitPlayback、Draining、Yielded 与 Closed">
+    <div class="cap">图 4：AmphionLive Talker、播放反馈与回复收尾状态机（<code>talker.py</code>、<code>engine.py</code>、官方前端 <code>frontend.ts</code>）。<a href="reports/2026-12-18-duplex-speech-state-machines/assets/03-reply-talker-playback.mmd">可编辑源 .mmd</a> · <a href="reports/2026-12-18-duplex-speech-state-machines/assets/03-reply-talker-playback.svg">SVG</a> · <a href="reports/2026-12-18-duplex-speech-state-machines/assets/03-reply-talker-playback.png">PNG</a></div>
+  </div>
+
+  <table>
+    <thead><tr><th>状态</th><th>判定</th><th>转移与输出</th></tr></thead>
+    <tbody>
+      <tr><td><code>NoReply</code></td><td>无进行中回复</td><td>引擎在 <code>header_last</code> 发 <code>reply.started</code> 并调用 <code>_tell('start', rid, f)</code>，Talker 先收到 <code>prepare</code> 进入 <code>Prepared</code>（<code>engine.py:853, 871-872</code>）</td></tr>
+      <tr><td><code>Prepared</code></td><td>已分配 Talker 轮次，未发首个文本 token</td><td>首 token 到达释放 <code>start</code> 与 <code>token</code>，进入 <code>Speaking</code>；<code>end</code> 或纯工具调用时静默关闭进入 <code>Closed</code></td></tr>
+      <tr><td><code>Speaking</code></td><td>文本流已开始，按框架到期输出 160 ms <code>audio</code> patch</td><td>收到 <code>finished</code> 进入 <code>TextFinished</code>；新回复以 <code>next_reply</code> 到达且处于 <code>queue</code> 重叠模式、用户未在旧回复期间说满 3 块时进入 <code>Draining</code>，否则旧回复被切；yield 事件进入 <code>Yielded</code></td></tr>
+      <tr><td><code>TextFinished</code></td><td><code>reply.text_finished=True</code></td><td>Talker <code>done eos</code> 时 <code>reply.done(eos)</code> 进入 <code>Closed</code>；开启 <code>playback_feedback</code> 且 Talker 产出 <code>audio_complete</code> 时发 <code>audio.end{id,samples,finish_samples}</code> 进入 <code>AwaitPlayback</code>（<code>engine.py:226-252</code>）</td></tr>
+      <tr><td><code>AwaitPlayback</code></td><td>已发 <code>audio.end</code>，<code>playback_deadline=now+30 s</code></td><td>客户端播放到文本预算终点时发 <code>playback.drained{id}</code>（<code>frontend.ts:405-480</code>）；<code>talker_done</code> 与 <code>playback_drained</code> 同时满足或 30 秒超时后由 <code>release_playback</code> 提交 <code>reply.done(eos)</code> 进入 <code>Closed</code>（<code>engine.py:253-274</code>）</td></tr>
+      <tr><td><code>Draining</code></td><td>旧回复因新回复入队而继续说完</td><td>旧回复 <code>done</code> 后 <code>reply.done</code> 进入 <code>Closed</code>，随后 Talker 间隔 <code>reply_gap_ms=200</code> 启动等待回复；yield 时 <code>_stop_draining('yield')</code> 立即停止全部等待与在播回复</td></tr>
+      <tr><td><code>Yielded</code></td><td>yield 触发（<code>_interrupt_playback</code>，<code>engine.py:289-299</code>）</td><td>有 <code>playback_deadline</code> 时发 <code>yield audio_complete=true</code> 并立即 <code>reply.done(yield)</code>；否则告知 Talker 停止在播回复并丢弃 <code>waiting</code> 回复，各发 <code>done yield</code>；开启 <code>playback_feedback</code> 时后续音频被丢弃（<code>engine.py:685-704</code>）</td></tr>
+      <tr><td><code>Closed</code></td><td>已发 <code>reply.done</code>，reason 取 <code>eos/yield/next_reply/tool_rejected/session_end</code></td><td>会话继续；仅当收到 <code>session.close()</code> 时以 <code>session_end</code> 收尾（<code>engine.py:603-605, 659-675</code>）</td></tr>
+    </tbody>
+  </table>
+
+  <p>官方 Talker 还包含两条与客户端打断容易混淆的官方语义。同一用户轮次且文本与上次播出的完整形式相同时，Talker 会通过 <code>mute_repeat</code> 抑制本次语音并以 <code>done reason=repeat</code> 结束；若回复在播放前被撤回，则产出 <code>retract</code>（<code>talker.py:507-509, 693-741</code>）。这两项属于官方行为，不等同于本仓插件的本地取消。</p>
+
+  <h3 class="section-title">3.4 官方输入调度：帧循环之上的连接层规则</h3>
+
+  <p>在 80 ms 帧循环之前，官方服务端还实现了一组输入调度规则，它们本身不在状态图里，却直接决定事件什么时候进入 Thinker。默认开启的 <code>PostReplyIdle</code> 在回复结束且麦克风静音 3 秒后暂停模型步进，新语音或输入插入时先保留最多 2 块（160 ms）预卷再唤醒（<code>idle.py:39-146</code>，<code>server.py:402</code>，<code>long_session.py:605</code>）。<code>ToolHold</code> 在用户说话期间保持后端工具事件，默认等待 600 ms 安静、上限 <code>max_hold_ms=6000</code>，并在用户开始新轮次后保持到模型回答或超过等待上限（<code>tool_hold.py:60-220</code>）。<code>SpokenTurns</code> 用 640 ms 连续语音确认用户发话起点，起点晚于工具调用帧时旧结果不再插入并发出 <code>input.deferred role=tool reason=new_user_turn</code>（<code>tool_turn.py:25-50</code>）。</p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 4 · 对照</div>
+  <div class="ch-title">两个官方状态机在打断与播放确认上的结构差异</div>
+
+  <p>把两套状态机并排后，最需要先分清的是“谁有权宣布一次打断结束”。EdgeIn-Omni-2B 把停止做成显式的 <code>stopping</code> 状态，并等待客户端通过 <code>truncate</code> 或 <code>confirm_stop</code> 回报真实播放停止位置；AmphionLive-1.0 没有面向客户端的打断命令，停止由模型侧 yield 决策触发，播放确认则以可选的 <code>playback_feedback</code> 开关连接官方前端。</p>
+
+  <table>
+    <thead><tr><th>维度</th><th>EdgeIn-Omni-2B 官方</th><th>AmphionLive-1.0 官方</th></tr></thead>
+    <tbody>
+      <tr><td>最细时间粒度</td><td>事件级 <code>feed</code>、<code>tick</code>、<code>acknowledge</code> 驱动</td><td>80 ms 麦克风块推进的 Thinker 帧</td></tr>
+      <tr><td>候选与让出结构</td><td><code>candidate</code> 选 <code>ignore/answer/yield</code>；<code>candidate_playback</code> 只处理播放中插话</td><td>yield head 帧概率聚合加用户语音门控；<code>force_yield_after</code> 可绕过分数</td></tr>
+      <tr><td>播放位置来源</td><td>客户端 <code>acknowledge(turn, end)</code> 推进 <code>played</code>；越界为 <code>InvalidInput</code></td><td>可选 <code>playback_feedback</code>：客户端 <code>playback.drained</code> 加 <code>audio.end</code>，30 秒超时由服务端释放</td></tr>
+      <tr><td>播放中打断</td><td>运行时 <code>_request_stop</code> 进入 <code>stopping</code>，等待 <code>truncate</code> 或 <code>confirm_stop</code></td><td>模型 yield 触发 <code>_interrupt_playback</code>，Talker 停止并丢弃等待回复；yield 后可重放插话音频最多 25 帧</td></tr>
+      <tr><td>客户端打断入口</td><td>有：<code>conversation.item.truncate</code></td><td>无；显式停音只有 <code>session.end</code></td></tr>
+      <tr><td>停止确认回退</td><td>已发音频块时 <code>TRUNCATE_WAIT=0.3 s</code> 后由协议层按估算 <code>played</code> 提交 <code>truncate</code></td><td>无独立停止确认；播放反馈 30 秒超时后 <code>release_playback</code></td></tr>
+      <tr><td>会话终止</td><td>运行时关闭与取消；会话由上层管理</td><td><code>session.end</code>、断连或致命错误进入 <code>Closing</code>，<code>ws.close(1011)</code> 与显存释放</td></tr>
+    </tbody>
+  </table>
+
+  <p>这张对照表也解释了为什么两个基座在 CyberVerse 里的适配思路不同。EdgeIn-Omni-2B 官方已经定义了客户端截断与确认协议，插件只需把 gRPC 事件翻译成相同的 <code>ack</code>、<code>truncate</code> 与 <code>interrupt</code> 调用；AmphionLive-1.0 官方没有客户端打断入口，插件在 <code>session.cancelled</code> 时本地发出 <code>barge_in</code> 并丢弃下一回复前的输出，只能算包装层扩展。</p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 5 · CyberVerse 包装层</div>
+  <div class="ch-title">插件扩展改动了什么，没有改动什么</div>
+
+  <h3 class="section-title">5.1 EdgeIn-Omni-2B 插件包装层：echo_guard、播放态估算与事件去重</h3>
+
+  <p>CyberVerse 的 <code>edgein_omni_duplex.py</code> 在进程内复用官方 <code>DuplexSession</code>，用 gRPC 流替换 WebSocket，并镜像官方 <code>realtime._Playback</code> 的服务端时钟估算。它没有改动官方 <code>idle → candidate → responding → stopping → idle</code> 的转移集合，而是在进入官方运行时之前与输出翻译阶段增加了三项扩展。</p>
+
+  <table>
+    <thead><tr><th>扩展</th><th>官方语义</th><th>CyberVerse 插件实现</th></tr></thead>
+    <tbody>
+      <tr><td>播放尾音回声门控 <code>echo_guard</code></td><td>官方没有该项；<code>playing</code> 仅由服务端播放时钟估算</td><td><code>_Playback.guarding()</code> 在 <code>started_at</code> 已设置、当前不在 <code>playing()</code> 且 <code>now &lt; echo_until</code> 时为真；<code>echo_until</code> 取该 turn 最后可闻块结束时刻加 <code>ECHO_TAIL_SECONDS=0.5</code>。<code>_generate</code> 在 <code>guarding()</code> 为真时把真实麦克风帧替换为 <code>silence_frame</code> 再调用 <code>live.feed</code>，原始帧 RMS 与 voiced 只计入诊断，并记录 <code>gated</code> 与 <code>echo_guard active</code> 状态转换日志</td></tr>
+      <tr><td>播放态估算</td><td><code>_Playback</code> 按 <code>PLAYBACK_LEAD=0.05</code> 秒与块时长在服务端时钟上判定 <code>playing</code> 并调度 <code>ack</code></td><td>插件镜像同一套估算，并在门控判断中用 <code>playback.playing()</code>；活跃播放期间仍送入真实帧且保持 <code>playing=True</code>，以保留真实用户 barge-in</td></tr>
+      <tr><td>用户语音事件去重</td><td>官方 <code>Protocol._speech</code> 每个 utterance 只报告一次，回复活跃期间不向前端报告 <code>speech_started</code></td><td><code>process_events</code> 维护 utterance 级 <code>speech_active</code> 与 <code>speech_reported</code>，同一 utterance 只报告一次 <code>user_speech started/stopped</code>，并在 <code>stop_requested</code> 的 <code>SPEECH_STOPS</code> 原因上报告被中断的语音；<code>suppress_barge</code> 与 <code>barge_in_turns</code> 防止重复输出 barge-in 事件</td></tr>
+    </tbody>
+  </table>
+
+  <p>回声门控的作用范围写在一个明确条件里：只在播放结束后的 0.5 秒尾窗内生效。活跃播放期间的帧照常进入运行时，因此状态机仍能识别 <code>speech_before_playback</code> 与 <code>candidate_playback → stopping</code> 这类真实打断；尾窗内即使存在回声，<code>speaking</code> 与 <code>audible</code> 也不会建立，<code>idle → candidate</code> 的 <code>onset &amp;&amp; due(playing=False)</code> 条件无法成立。这个门控由插件做出，官方源码与官方状态转移没有变化。</p>
+
+  <h3 class="section-title">5.2 AmphionLive 插件包装层：十二项边界核对</h3>
+
+  <p>CyberVerse 的 <code>AmphionLiveDuplexPlugin</code> 直接进程内嵌入官方 <code>LiveDuplexSession</code> 与 <code>MimoSessionLayout</code>，以 gRPC 事件流替换官方 WebSocket（<code>amphionlive_duplex.py:493-688</code>）。当前实现已接通会话参数、工具事件与播放反馈基础路径，下表逐项标注与官方语义的差异；核对基线为插件提交 <code>5777c548</code>。</p>
+
+  <table>
+    <thead><tr><th>项目</th><th>官方语义</th><th>CyberVerse 插件实现</th><th>分类</th></tr></thead>
+    <tbody>
+      <tr><td>会话与传输</td><td>WebSocket 单会话、首帧 <code>session.start</code>、<code>session.ready</code>、<code>busy</code> 互斥失败回 error（<code>server.py:342-420</code>）</td><td>gRPC 流内建会话，进程内 <code>LiveDuplexSession</code>；<code>_session_lock</code> 串行化（<code>amphionlive_duplex.py:208, 518</code>），无 <code>session.start/ready</code> 握手与 busy error；启动时先发 <code>model_status loading/ready</code></td><td>CyberVerse 传输适配，非官方协议</td></tr>
+      <tr><td>会话配置</td><td><code>session.start</code> 支持 mode、voice、voice_sample、instructions、base_prompt、memories、prompt_language、session_tools、without_tools、show_prompt、greeting、decode</td><td>通过插件参数与 <code>VoiceLLMSessionConfig</code> 映射常用字段；未实现 <code>show_prompt</code>、<code>greeting</code>、<code>decode</code> 的逐会话覆盖</td><td>官方支持项部分接通</td></tr>
+      <tr><td>帧循环与强制回复</td><td><code>push_audio</code> 驱动 80 ms 帧；<code>_force_reply</code> 含打字回复、<code>force_result_after</code> 与 <code>force_reply_after</code>（<code>engine.py:334-362</code>）</td><td>直接调用 <code>live.push_audio</code>；<code>event.text</code> 与 <code>tool_result</code> 直接 <code>live.insert</code>；未设置 <code>typed_reply_pending</code>，未实现 <code>ToolHold</code> 与 <code>SpokenTurns</code> 的结果保持与取代判定</td><td>官方支持项未完全接通；输入调度为 CyberVerse 简化</td></tr>
+      <tr><td>yield 判定与 barge-in</td><td>yield head 聚合、<code>min_user_speech_frames</code>、<code>force_yield_after</code>、<code>replay_barge_in</code> 与最多 25 帧重放（<code>engine.py:382-404, 590-600</code>）</td><td>从官方 <code>decode_presets</code> 取阈值传入会话，<code>replay_barge_in=True</code>、<code>force_yield_after=0.0</code>；yield 事件映射为 <code>barge_in=true</code> 并带 <code>audio_complete</code>（<code>amphionlive_duplex.py:106-131, 388-426</code>）</td><td>官方语义已接通</td></tr>
+      <tr><td>客户端本地取消</td><td>官方无客户端 interrupt、truncate 或 confirm_stop；停音只能靠模型 yield 或 <code>session.end</code>（<code>server.py:30-35</code>）</td><td><code>session.cancelled</code> 时插件本地发一次 <code>barge_in</code>，置 <code>dropping_interrupted_reply</code> 与 <code>suppress_next_yield</code>，丢弃下一回复开始前的 audio、reply.text 与 reply.done，并吞掉下一个 yield 事件（<code>amphionlive_duplex.py:598-606, 106-131, 659-689</code>）；未调用官方停止 API</td><td>CyberVerse 扩展，非官方能力</td></tr>
+      <tr><td>播放反馈 ACK</td><td><code>playback_feedback=true</code> 时发 <code>audio.end</code>，等待客户端 <code>playback.drained</code> 或 30 秒超时后提交 <code>reply.done(eos)</code>（<code>engine.py:226-274</code>）</td><td>透传 <code>audio.end</code> 为 <code>task_event</code>；开启时按发包墙钟加音频时长估算到期并调用 <code>live.ack_playback</code> 与 <code>live.release_playback</code>（<code>amphionlive_duplex.py:74-83, 134-163, 641-642</code>），不读取真实客户端播放队列状态；默认关闭</td><td>以估算替代客户端 ACK，属近似适配</td></tr>
+      <tr><td>工具调用输出</td><td><code>tool_call</code> 与 <code>tool_call.rejected</code> 事件（<code>engine.py:883-925, 705-720</code>）</td><td>映射为 <code>VoiceLLMOutputEvent.tool_calls</code> 与 <code>task_event</code>（<code>amphionlive_duplex.py:85-102</code>）</td><td>官方语义已接通</td></tr>
+      <tr><td>输入模态</td><td>仅 16 kHz PCM16 二进制音频与 <code>input.text</code>（role 为 user 或 tool）；无图像与视频输入（<code>server.py:30-33</code>）</td><td>仅消费 <code>event.audio</code>、<code>event.text</code>、<code>event.tool_result</code>；不处理图像与视频（<code>amphionlive_duplex.py:611-619</code>）</td><td>与官方能力范围一致</td></tr>
+      <tr><td>采样率</td><td>固定 16 kHz 输入、48 kHz 输出；插件校验 <code>layout</code> 常量（<code>server.py:88</code>）</td><td>输出标注 48000（<code>amphionlive_duplex.py:27-47</code>）；输入依赖 gRPC 层不携带采样率的 16 kHz 约定</td><td>官方契约已对齐；输入采样率元数据缺失属 gRPC 承载边界</td></tr>
+      <tr><td>用户语音字幕</td><td><code>--user-asr</code> 开启时发送 <code>user.text{delta,final}</code> 字幕，不送入 Thinker（<code>server.py:45-46</code>）</td><td>通过 <code>user_asr</code> 参数接入 Nemotron RNNT，直接返回 <code>user_transcript</code>，仅透传 <code>final=true</code> 事件（<code>amphionlive_duplex.py:359-379, 549-582, 635-640</code>）</td><td>官方支持项已接通，保留终态与非官方合并方式</td></tr>
+      <tr><td>空闲暂停与长会话</td><td><code>PostReplyIdle</code> 默认开启（<code>server.py:402</code>）；<code>--continuation</code> 默认关闭（<code>long_session.py:609</code>）</td><td>插件未挂载 <code>PostReplyIdle</code>，即无 3 秒静音暂停；未接入 <code>SingleLongSession</code> 续接</td><td>官方默认行为未接通；续接为官方可选未启用</td></tr>
+      <tr><td>错误与资源释放</td><td>异常发 <code>error(_fatal=true)</code> 并 <code>ws.close(1011)</code>；<code>finally</code> 中 join、<code>del session</code>、<code>empty_cache</code>（<code>server.py:476-503, 664-683</code>）</td><td>EOF 时 <code>live.close()</code> 输出收尾事件与 <code>is_final</code>；异常路径 <code>finally</code> 补调 <code>live.close()</code> 并取消输入任务；<code>shutdown</code> 清空引用、移除 <code>sys.path</code>、<code>empty_cache</code>；错误以异常向 gRPC 抛出，未映射官方 <code>error</code> 事件</td><td>官方支持项部分接通；错误事件映射未接通</td></tr>
+    </tbody>
+  </table>
+
+  <p>表中最容易在报告或复盘中写错的是本地取消与播放反馈两项。官方 AmphionLive-1.0 既没有客户端打断消息，也没有按发送墙钟估算的 ACK；它们都来自 CyberVerse 包装层，并且默认关闭播放反馈估算。除此之外，未挂载 <code>PostReplyIdle</code> 意味着官方默认的 3 秒空闲暂停在插件路径上不存在，排查回复后静音行为时不能按官方默认值推断。</p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 6 · 回声自触发 bug</div>
+  <div class="ch-title">用状态机解释“语音输入 / 抱歉没听清”循环</div>
+
+  <p>用户截图反馈 EdgeIn 出现连续的“语音输入 / 抱歉没听清”循环。现场会话 <code>36872cba-a41e-45e9-a6c2-977b7ca0f2d2</code>（2026-12-17 18:26:23–18:29:10 CST）的 <code>inference.log</code> 显示，<code>playing=False</code> 时仍反复出现 <code>vad started/stopped</code>、<code>peak_rms=0.1546</code>，并连续产生 turn4 至 turn11；<code>server.log</code> 中每个 turn 都有独立的 <code>go_turn_started</code> 与 <code>go_voice_audio_final_received</code>。EdgeIn 不产生 ASR 用户文本，因此前端只显示语音输入标记并收到“没听清”。</p>
+
+  <h3 class="section-title">6.1 现象对应到的状态转移</h3>
+
+  <p>把日志中的 VAD 与 turn 起止落到 Part 2 的状态机上，可以看到每一轮循环都走了一条完整的正常路径，而不是同一 turn 的续写。turn1 由 <code>speech_started frame=2</code> 与 <code>speech_stopped frame=20</code> 触发，对应 <code>idle → candidate → responding</code>；播放态在 18:26:30 回到 <code>playing=False</code>。随后日志在 <code>frame=97 playing=False</code> 记录 <code>speech_started</code>，18:26:39 启动 turn2；turn2 播放期间出现 <code>stop_requested turn=2 reason=yield played=311040 emitted=322560</code>、<code>stop reason=yield played=318141</code> 与 <code>truncates=1 last_truncate=(2,318141)</code>，之后在 <code>frame=222 playing=False</code> 再次 <code>speech_started</code> 并于 <code>vad stopped frame=240</code> 启动 turn3；turn3 结束后同样由 <code>frame=309/315</code> 的 VAD 起止启动 turn4。这些 VAD 起止紧邻播放尾段或播放结束后出现，期间没有对应的用户操作或文本输入。</p>
+
+  <table>
+    <thead><tr><th>会话事件</th><th>状态机解释</th></tr></thead>
+    <tbody>
+      <tr><td>turn1：<code>speech_started frame=2</code> → <code>speech_stopped frame=20</code>，18:26:30 <code>playing=False</code></td><td>真人语音建立 onset 进入 <code>candidate</code>，决策应答进入 <code>responding</code>；播放结束后回到 <code>idle</code></td></tr>
+      <tr><td>18:26:32 <code>speech_started frame=97 playing=False</code>，18:26:39 启动 turn2</td><td>扬声器尾音在服务端估算 <code>playing=False</code> 后进入麦克风，满足 <code>idle → candidate</code> 的 <code>onset &amp;&amp; due(playing=False)</code>，决策应答后开启新 turn</td></tr>
+      <tr><td>turn2：<code>stop_requested reason=yield played=311040 emitted=322560</code>，<code>truncates=1 last_truncate=(2,318141)</code></td><td><code>responding → stopping</code> 后由 <code>truncate</code> 夹到 <code>[played, emitted]</code> 并 <code>confirm_stop</code> 回 <code>idle</code>；<code>stopping</code> 期间未启动新 turn</td></tr>
+      <tr><td><code>frame=222 playing=False</code>，<code>vad stopped frame=240</code> 后启动 turn3；turn3 后 <code>frame=309/315</code> 启动 turn4</td><td>每一段尾音都作为独立 utterance 完成 <code>idle → candidate → responding</code>，所以产生的是 turn2、turn3、turn4 等新 turn</td></tr>
+    </tbody>
+  </table>
+
+  <h3 class="section-title">6.2 根因与 oracle 重放证据</h3>
+
+  <p>根因位于 <code>playing</code> 这个估计量与物理出声之间的时间差。插件的 <code>_Playback</code> 沿用官方 <code>PLAYBACK_LEAD=0.05</code> 的服务端时钟估算，而 CyberVerse 音频还要经过 Go 编排器、WebRTC 抖动缓冲与浏览器播放，实际出声与尾音晚于服务端估算。ACK 或 <code>finish</code> 之后 <code>playing()</code> 立即变为 <code>False</code>，扬声器尾音却仍进入麦克风，运行时按非播放态把回声判成新 utterance，经过 <code>idle → candidate → responding</code> 触发新 turn。这个循环不是同一 turn 无限续写，也不是模型自身文本重复；每个回声片段都是一个新的 turn。</p>
+
+  <p>事件级 oracle <code>inference/plugins/voice_llm/edgein_fsm_oracle.py</code> 把这个模式抽象成 63 步确定性输入夹具 <code>tests/fixtures/edgein-36872cba-echo-loop.jsonl</code>（4 个音频块、每块 16000 样本、160 ms 帧长）。夹具按日志模式构造，并从 <code>source</code> 字段区分 user 与 echo；官方运行时并不区分来源，oracle 仍按官方路径执行，只在轨迹中记录产品层偏离。</p>
+
+  <table>
+    <thead><tr><th>重放结果</th><th>数值与内容</th></tr></thead>
+    <tbody>
+      <tr><td>启动 turn 的来源</td><td>依次为 <code>user</code>、<code>echo</code>、<code>echo</code>、<code>echo</code>：turn1 为真人语音，turn2 至 turn4 均由回声触发</td></tr>
+      <tr><td>不变量违规</td><td>3 条 <code>echo_opened_turn_without_user_utterance</code>，分别对应 turn2、turn3、turn4</td></tr>
+      <tr><td>barge-in 路径</td><td>turn2 记录 1 次 <code>stop_requested reason=yield</code>，随后 <code>truncate</code> 触发 <code>confirm_stop</code> 并产生 <code>stop reason=yield</code>；<code>stopping</code> 期间没有新 turn</td></tr>
+      <tr><td>语音事件去重</td><td>运行时与协议层各发出 5 次 <code>speech_started</code>；每个 utterance 恰好 1 次协议 <code>input_audio_buffer.speech_started</code>，并对应 <code>speech_stopped</code>（4 次）</td></tr>
+    </tbody>
+  </table>
+
+  <p>轨迹样本进一步显示了包装层问题怎样被放大：<code>seq=22</code> 的 <code>tick</code> 让状态从 <code>candidate</code> 进入 <code>responding</code> 并发出 <code>start(turn=2)</code>，同时记录 <code>echo_opened_turn_without_user_utterance</code>；<code>seq=35</code> 记录 <code>stop_requested reason=yield</code> 与协议层 <code>input_audio_buffer.speech_started</code>；<code>seq=40</code> 的 <code>truncate</code> 把状态带回 <code>idle</code> 并发出 <code>stop</code>。插件原先又把运行时每个 <code>speech_started/stopped</code> 直接映射为 <code>user_speech</code>，在回复活跃或回声周期中重复生成语音事件，前端每个 <code>started</code> 都新建一个语音气泡，于是用户看到“语音输入”反复出现，并因没有 ASR 文本而收到“抱歉没听清”。</p>
+
+  <h3 class="section-title">6.3 修复落在状态机的哪个位置</h3>
+
+  <p>修复没有改动官方状态机，而是在 <code>idle → candidate</code> 的输入端加了一道时间条件。插件 <code>_Playback</code> 记录真实可闻结束时刻并保留 <code>ECHO_TAIL_SECONDS=0.5</code> 的尾保护窗口；<code>_generate</code> 在保护窗口内把麦克风帧门控为 <code>silence_frame</code> 送入运行时，活跃播放期间仍送入真实帧并保持 <code>playing=True</code>。从状态机看，这相当于在播放结束后的 0.5 秒内阻止 <code>onset &amp;&amp; due(playing=False)</code> 成立，而播放中的 <code>candidate_playback</code> 与 <code>speech_before_playback</code> 路径保持不变。</p>
+
+  <p>事件映射侧同步按官方 <code>Protocol._speech</code> 语义维护单 utterance 状态：同一 utterance 只报告一次 <code>user_speech started/stopped</code>，回复活跃期间不报告，由 <code>stop_requested</code> 的 <code>SPEECH_STOPS</code> 原因报告一次。前端侧在 <code>getUserMedia</code> 后核对 <code>echoCancellation</code>、<code>noiseSuppression</code>、<code>autoGainControl</code> 并调用 <code>applyConstraints</code>，同时把远程音频元素显式设为 <code>playsInline</code> 并挂到隐藏 DOM 节点，避免脱离页面的播放路由影响浏览器回声消除参考。0.5 秒保护窗口会延迟或截断紧贴回复结束的极短用户插话，持续语音在窗口后仍会被采集；真实浏览器硬件 AEC 与播放管线延迟仍属于未完全验证的设备边界。</p>
+</div>
+
+<div class="ch fade-in">
+  <div class="ch-label">Part 7 · 未验证边界</div>
+  <div class="ch-title">哪些结论目前不能外推</div>
+
+  <ul>
+    <li>EdgeIn oracle 是事件级数字孪生，不运行官方检测器 DSP、卷积决策网络、语音编解码与语言模型。它验证状态转移、事件顺序、播放确认与不变量，不覆盖真实 GPU 推理质量或声学回声测量；<code>decision</code> 动作与候选阈值在真实运行时由模型产生，oracle 用夹具字段显式驱动。</li>
+    <li>工具调用等待分支（<code>tool_outputs</code>、<code>tool_deadline</code>、<code>waiting</code> 候选）与相机、图像输入未纳入 oracle 重放，需要时可扩展事件与状态。</li>
+    <li>36872cba 夹具由 <code>inference.log</code> 诊断摘要与 server 日志中的 turn、stop、truncate 模式重建，不是原始 WebSocket 帧级抓包；帧号、块数与 ACK 样本量做了可读性抽象，不能宣称逐字节复现该会话。</li>
+    <li>官方 <code>realtime.py</code> 在 <code>stop</code> 事件晚于 <code>speech_stopped</code> 到达且原因属于 <code>SPEECH_STOPS</code> 时，<code>_speech_started(None)</code> 可能为已结束的 utterance 重新创建 item 并再次发出 <code>speech_started</code>。夹具按日志中 <code>stop</code> 早于 <code>speech_stopped</code> 的顺序避开了该边界，这一边界尚未在真实会话中单独验证。</li>
+    <li>AmphionLive 状态机推导基于固定官方源码与插件源码静态核对，未在 pet 上实测播放反馈、yield 重放与工具保持的时间行为；相关运行时结论以本变更其他任务的实测记录为准。</li>
+  </ul>
+</div>

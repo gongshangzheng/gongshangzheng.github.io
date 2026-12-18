@@ -1,0 +1,36 @@
+stateDiagram-v2
+  direction TB
+  [*] --> NoReply
+  NoReply: 无回复
+  NoReply --> Prepared: reply.started(header_last), Talker prepare
+  Prepared: 已分配 Talker 轮次 (静默, 等首个文本 token)
+  Prepared --> Speaking: 首个文本 token 释放 start/token
+  Prepared --> Closed: tool-only 或 end, 未发 token 静默结束
+  Speaking: 逐帧输出 160 ms patch (audio 事件)
+  Speaking --> TextFinished: 收到 im_end, 通知 Talker finished
+  TextFinished: 文本结束 (Talker 完成到 done eos)
+  TextFinished --> Closed: Talker done eos, reply.done(eos)
+  TextFinished --> AwaitPlayback: playback_feedback 且 audio_complete, 发 audio.end
+  AwaitPlayback: 等 playback.drained 与 talker_done (30 s 超时)
+  AwaitPlayback --> Closed: 两者满足或超时, reply.done(eos)
+  Speaking --> Draining: 新回复 next_reply 且 queue 模式, 用户未插话
+  Draining: 旧回复继续说完 (新回复在 waiting), 间隔 200 ms
+  Draining --> Closed: 旧回复说完, reply.done
+  Speaking --> Yielded: yield 事件
+  TextFinished --> Yielded: yield 事件
+  AwaitPlayback --> Yielded: yield 事件 (audio_complete=true, 立即 reply.done yield)
+  Draining --> Yielded: yield 停止 draining
+  Yielded: 被打断 (说话回复停, waiting 回复丢弃)
+  Yielded --> Closed: Talker done yield 或立即 reply.done(yield)
+  Speaking --> Closed: session.close(), reply.done(session_end)
+  TextFinished --> Closed: session.close(), reply.done(session_end)
+  AwaitPlayback --> Closed: session.close(), reply.done(session_end)
+  note right of AwaitPlayback
+    playback_deadline 在 audio_complete 时设为 now+30 s
+    客户端播放到 finish_samples 文本预算后回 playback.drained
+    _playback_only 时 yield 不消费监听槽位, 模型已回监听
+  end note
+  note left of Closed
+    关闭路径: 服务端 close() 先 _talker_events 再 _finish_reply(session_end),
+    停止 draining, 输出 reply.done; 随后释放会话并 empty_cache
+  end note

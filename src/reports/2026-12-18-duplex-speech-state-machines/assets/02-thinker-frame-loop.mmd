@@ -1,0 +1,37 @@
+stateDiagram-v2
+  direction TB
+  [*] --> Listening
+  Listening: 监听槽 (reply=无, prev=pad, consumed=false)
+  Listening --> Header: token=im_start 或 _force_reply 强制回复
+  Header: 回复头 (in_header, 逐 token 或 header_tail 同帧)
+  Header --> ReplyWriting: header_last 写入, reply.started
+  Header --> ToolDecode: decision_with_word 首 token 为 tool_open
+  Header --> Listening: 首 token=im_end, 空回复 reply.done(eos)
+  ReplyWriting: 文本生成 (reply.text 增量)
+  ReplyWriting --> ReplyWriting: 文本 token 追加
+  ReplyWriting --> ToolDecode: token=tool_open, 首个 patch 改期
+  ReplyWriting --> TextFinished: token=im_end, 通知 Talker finished
+  TextFinished: 文本结束 (Talker 合成或播放, 仍评 yield)
+  TextFinished --> Listening: Talker done eos, reply.done(eos)
+  ReplyWriting --> YieldSlot: yield 触发 (yield head 或 force_yield_after)
+  TextFinished --> YieldSlot: yield 触发 (yield 说话中)
+  YieldSlot: yield 消费帧 (_interrupt_playback 发 yield)
+  YieldSlot --> ReplaySlots: 下一帧 YIELD_SLOT 控件嵌入且 replay_barge_in
+  ReplaySlots: 同帧重放插话音频 (最多 25 帧关闭槽)
+  YieldSlot --> Listening: 无重放帧或 playback_only, consumed 清零
+  ReplaySlots --> Listening: 重放结束, consumed 清零
+  ToolDecode: 工具调用解码 (上限 max_tool_tokens)
+  ToolDecode --> ReplyWriting: 合法 tool_call, call_after_reply 时补 im_end
+  ToolDecode --> Rejected: 边界/超限/信封非法
+  Rejected: 注入恢复消息, reply.done(tool_rejected)
+  Rejected --> Listening: 下一帧预填转移 (tool_close, im_end, INVALID_TOOL_RESULT)
+  ToolDecode --> Listening: 合法且无进行中回复
+  note right of Listening
+    每帧开始前先预填 pending 插入(user 文本或 tool 结果)
+    _force_reply 触发来源: typed_reply_pending, result_unanswered(force_result_after),
+    force_reply_after 静音后仍无回复; reply.started 带 forced=true
+  end note
+  note right of YieldSlot
+    yield 判定: 最近 W 帧 1-prod(1-p) >= threshold, 可选 min_user_speech_frames 门控,
+    或 _talked_over(force_yield_after); playback_only 时不消费槽位不重放
+  end note

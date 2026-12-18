@@ -1,0 +1,42 @@
+stateDiagram-v2
+    direction LR
+    [*] --> idle
+
+    idle --> candidate : feed: onset && due(playing=False)
+    candidate --> idle : tick decision=ignore
+    candidate --> responding : tick decision=answer / _start + start(turn)
+    candidate --> idle : tick decision=yield (reply=None no-op)
+    idle --> responding : user(text, respond=True) / start(turn)
+
+    responding --> responding : tick / text + audio chunk (emitted grows)
+    responding --> responding : acknowledge(end) / played=end, _settle waits
+    responding --> idle : acknowledge / _settle(done && played==emitted) / end
+    responding --> stopping : _request_stop(reason), played<emitted / stop_requested
+    responding --> idle : _request_stop(reason), played==emitted / stop
+    responding --> candidate_playback : feed(speaking && audible && due(playing=True))
+    responding --> stopping : feed(two speaking frames, played==0) / _request_stop(speech_before_playback)
+
+    candidate_playback --> stopping : tick decision=yield / _request_stop(yield)
+    candidate_playback --> responding : tick decision=ignore
+
+    stopping --> stopping : feed/tick ignored while stop_reason is set
+    stopping --> idle : confirm_stop(turn,end) / clamp + acknowledge + _cancel / stop
+    stopping --> idle : truncate(turn,end) / interrupt if needed + clamp + confirm_stop / stop
+
+    note right of idle
+        speech_started edge toggles _speech_open only on
+        two consecutive speaking frames (one event per utterance).
+        Protocol reports input_audio_buffer.speech_started once per
+        utterance: immediately when no reply is active, deferred until
+        stop_requested/stop with reason in SPEECH_STOPS otherwise.
+        speech_stopped clears the protocol utterance item.
+    end note
+
+    note right of stopping
+        realtime.py _Playback.stop(turn) cancels ACK timers.
+        If chunks were sent it waits TRUNCATE_WAIT=0.3s for
+        conversation.item.truncate (audio_end_ms -> sample_end),
+        otherwise it submits the server played estimate immediately.
+        confirm_stop clamps end into [played, emitted] and cancels.
+        state ends only via stop; no new turn starts while stopping.
+    end note
