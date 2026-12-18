@@ -61,7 +61,6 @@ const ARTICLE_OR_RESOURCE_PREFIXES = [
   'data/daily-papers/',// generated daily-paper data
   'data/lite-avatar/', // generated data
   '.qoder/',           // local-only repowiki
-  '.aone_copilot/',    // local-only memories
 ];
 
 // Exact architecture files (root-level / config).

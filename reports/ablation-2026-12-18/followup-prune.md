@@ -1,25 +1,32 @@
-# Follow-up prune (2026-12-18, after user challenge)
+# Follow-up correction: recent usage matters (2026-12-18)
 
-Rule applied to the 12 skills left after the first report:
-delete a remaining skill if it was (a) opened in 0 blinded-eval transcripts, (b) opened in fewer than 10 of the 67 all-time repository sessions, and (c) has no executable script/template imported or referenced by repository code/tests/kept skills.
+## What went wrong in the second round
 
-Evidence (all-time session opens from pi session tool calls, 67 repo sessions):
+A second-round rule keyed only on all-time session opens (< 10 of 67) plus zero blind-eval opens deleted `academic-survey`, `course-notes`, `github-repo-read` and `site-report`. That ignored recency: the repository skill tree and these workflows are recent, and the user pointed out `site-report` had just been used.
 
-| skill | all-time opens | eval opens | unique executable asset | decision |
-|---|---:|---:|---|---|
-| academic-survey | 5 | 0 | none | delete |
-| course-notes | 7 | 0 | none | delete |
-| github-repo-read | 5 | 0 | unused HTML assets only | delete |
-| site-report | 5 | 0 | templates not referenced by code/tests | delete |
-| html-blog | 14 | 9/9 T1 A/B | 4 templates + capture.js | keep |
-| blog-rules | 21 | 5/6 T1 A/B | content-change templates + image_search.py | keep |
-| blog-syntax | 13 | 5/6 T1 A/B | component-snippet.py + fix-article.py symlinked from scripts/ | keep |
-| blog-categories | 9 | 6/6 T1 A/B | none | keep (opened in eval) |
-| blog-drafts | 14 | 0 | draft.py, draft-convert.py, templates | keep |
-| blog-search | 12 | 0 | none (wrapper for scripts/blog-search.py) | keep |
-| read-article | 14 | 0 | none | keep |
-| site-design-language | 13 | 0 | none | keep |
+## Recent-usage check (window: 2026-12-11 .. 2026-12-18, 26 sessions)
 
-Result: 8 skills remain. Repo skill description budget dropped from 3,709 to 2,394 chars (baseline 6,721).
+| skill | all-time opens | recent opens | recent rate | verdict |
+|---|---:|---:|---:|---|
+| site-report | 5 | 5 | 19.2% | recently active — restored |
+| github-repo-read | 6 | 5 | 19.2% | recently active — restored |
+| academic-survey | 5 | 4 | 15.4% | recently active — restored |
+| course-notes | 7 | 3 | 11.5% | recently active — restored |
+| html-blog | 14 | 8 | 30.8% | keep |
+| blog-rules | 21 | 9 | 34.6% | keep |
+| blog-syntax | 13 | 5 | 19.2% | keep |
+| blog-categories | 9 | 1 | 3.8% | keep (opened in 6/6 T1 A/B eval runs) |
+| blog-drafts | 14 | 5 | 19.2% | keep |
+| blog-search | 12 | 6 | 23.1% | keep |
+| read-article | 14 | 8 | 30.8% | keep |
+| site-design-language | 13 | 10 | 38.5% | keep |
 
-Also checked but left untouched: `.pi/skills/orch*` (7 files, managed by `orch init --tools pi`, 6 role skills have `disable-model-invocation: true`), `.aone_copilot/memories/` (40 tracked Aone Copilot memory files, not skills; a separate memory store not loaded by pi).
+All four deleted skills were opened in 11.5%–19.2% of sessions in the last seven days, so the second-round deletion was reverted and all four restored. Cumulative counts since 2026-12-08 were misleading because several opens are concentrated in the most recent sessions.
+
+## `.aone_copilot`
+
+Deleted per user instruction: 40 tracked files, ~164 KB of Aone Copilot memory markdown. It is not loaded by pi and is not a skill; the skill-evolution hook exclusion for the path was removed too.
+
+## Final state
+
+12 skills remain; repo skill description budget 6,721 -> 3,703 chars; skill markdown 744 -> 454 KB; first-round deletions (`site-dev`, `openspec`, `arxiv-paper-digest`, `historical-narrative`, `media-cleanup`, 12 stock `openspec-*` subskills) and docs/config pruning stand.

@@ -125,7 +125,7 @@ const tests = {
       total += fm.description.length;
     }
     assert.deepEqual(problems, [], `skill frontmatter problems:\n  ${problems.join('\n  ')}`);
-    assert.ok(total <= 3000, `repo skill descriptions total ${total} chars, budget 3000`);
+    assert.ok(total <= 4000, `repo skill descriptions total ${total} chars, budget 4000`);
   },
 
   'agent text: duplicate skill names in tool skill trees are symlinks': () => {
