@@ -20,7 +20,7 @@ Baseline: git commit `970675fb` (before audit). Final: audit commit. Byte sizes 
 | openspec/config.yaml | 3676 | 24 | duplicated content-change rules/context; schema line is executable config | keep only `schema: spec-driven-org` |
 | README.md | 629 | 629 | human quickstart; not auto-loaded into agent prompt | keep (not agent-facing) |
 
-## Skills (tracked `.agents/skills` at baseline: 22; final: 12)
+## Skills (tracked `.agents/skills` at baseline: 22; final: 11)
 
 | skill | hist opens | SKILL.md before | all .md before | SKILL.md after | all .md after | decision | reason |
 |---|---:|---:|---:|---:|---:|---|---|
@@ -32,8 +32,8 @@ Baseline: git commit `970675fb` (before audit). Final: audit commit. Byte sizes 
 | site-design-language | 10 | 9079 | 9079 | 9102 | 9102 | kept | 0 eval opens but >=5 historical opens; kept |
 | blog-drafts | 8 | 21721 | 32940 | 4888 | 16107 | kept | 0 eval opens but 8 historical opens (>=5); kept |
 | blog-search | 7 | 12301 | 12301 | 3340 | 3340 | kept | 0 eval opens but >=5 historical opens; kept |
-| academic-survey | 5 | 10548 | 19647 | 10548 | 19647 | kept | restored: recent 7-day open rate 15.4% (see followup-prune.md) |
-| course-notes | 5 | 17512 | 80540 | 17512 | 80540 | kept | restored: recent 7-day open rate 11.5% (see followup-prune.md) |
+| academic-survey | 5 | 10548 | 19647 | 10548 | 19647 | kept | kept: recent 7-day open rate 15.4%; complements global academic-research (which delegates blog surveys to it), not a duplicate |
+| course-notes | 5 | 17512 | 80540 | 0 | 0 | deleted | restored after recency check, then deleted on explicit user instruction (unused) |
 | github-repo-read | 5 | 15057 | 63345 | 15057 | 63345 | kept | restored: recent 7-day open rate 19.2% (see followup-prune.md) |
 | site-report | 5 | 5982 | 19523 | 5982 | 19523 | kept | restored: recent 7-day open rate 19.2% (see followup-prune.md) |
 | blog-categories | 4 | 17256 | 36418 | 3983 | 23145 | kept | opened in 3/3 T1 A runs and 3/3 T1 B runs; kept |
@@ -56,9 +56,9 @@ See `followup-prune.md` for the recency correction that restored 4 skills.
 
 ## Context cost
 
-- Tracked repo skill descriptions injected into every pi session: 6721 chars before → 3703 chars after.
-- Tracked SKILL.md bytes: 332845 → 104520 (12 skills remain).
-- All skill markdown bytes: 744421 → 453593.
+- Tracked repo skill descriptions injected into every pi session: 6721 chars before → 3305 chars after.
+- Tracked SKILL.md bytes: 332845 → 87401 (11 skills remain).
+- All skill markdown bytes: 744421 → 373959.
 - AGENTS.md: 8753 → 3459 bytes; docs: 34603 → 0 bytes.
 - Eval-measured system prompt (same flags): A 13540+17020 chars; B_T1/B_T2 intermediate; C 10444+8435=21356 chars.
 - Post-audit measured pi system prompt (same flags, cwd repo): project_context 12045 + skills 14828 = 26873 chars, down from pre-audit 16945 + 23671 = 40616 chars (-13743 chars, ~3.4k tokens per session).
