@@ -73,8 +73,14 @@ type builder struct {
 }
 
 type pageCacheEntry struct {
-	SourceHash string `json:"sourceHash"`
-	Output     string `json:"output"`
+	SourceHash  string   `json:"sourceHash"`
+	Output      string   `json:"output"`
+	Size        int64    `json:"size,omitempty"`
+	ModTimeNano int64    `json:"modTimeNano,omitempty"`
+	Excluded    bool     `json:"excluded,omitempty"`
+	Skipped     bool     `json:"skipped,omitempty"`
+	MediaRefs   []string `json:"mediaRefs,omitempty"`
+	Meta        *Post    `json:"meta,omitempty"`
 }
 
 var runtimeBundleSources = []string{
@@ -160,32 +166,62 @@ func Run(opts Options) (Summary, error) {
 	b.summary.RuntimeBundle = bundleStats
 
 	rawByFile := make(map[string]string)
-	allPosts, err := b.collectPosts(rawByFile)
+	pageHashes := make(map[string]string)
+	mediaRefs := make(map[string]bool)
+	pendingMeta := make(map[string]pageCacheEntry)
+	allPosts, pageFiles, err := b.collectPosts(rawByFile, pageHashes, mediaRefs, pendingMeta)
 	if err != nil {
 		return Summary{}, fmt.Errorf("collect posts: %w", err)
 	}
 	b.summary.Posts = len(allPosts)
 
-	mediaRefs := scanReferencedMediaFromMap(rawByFile, filepath.Join(paths.Root, "src", "reports"))
+	for _, f := range walkDirSorted(filepath.Join(paths.Root, "src", "reports")) {
+		ext := strings.ToLower(filepath.Ext(f))
+		if ext != ".html" && ext != ".md" {
+			continue
+		}
+		data, err := os.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		content := string(data)
+		if !strings.Contains(content, "media/") {
+			continue
+		}
+		for _, m := range mediaRefRe.FindAllString(content, -1) {
+			mediaRefs[strings.TrimRight(m, `.,;:)`)] = true
+		}
+	}
 	for _, keep := range readMediaKeepList(paths.Root) {
 		mediaRefs[keep] = true
 	}
-	mediaStats, err := copyDir(paths.Media, filepath.Join(paths.Public, "media"), func(srcPath string) bool {
-		if originalsPathRe.MatchString(srcPath) {
-			return false
-		}
-		rel, relErr := filepath.Rel(paths.Media, srcPath)
-		if relErr != nil {
-			return false
-		}
-		return mediaRefs["media/"+filepath.ToSlash(rel)]
-	}, func(destPath string) bool {
-		return variantWebPRe.MatchString(destPath)
-	})
-	if err != nil {
-		return Summary{}, fmt.Errorf("copy media: %w", err)
+	mediaRefList := make([]string, 0, len(mediaRefs))
+	for r := range mediaRefs {
+		mediaRefList = append(mediaRefList, r)
 	}
-	b.summary.Media = mediaStats
+	sort.Strings(mediaRefList)
+	mediaRefsHash := cache.SHA1(strings.Join(mediaRefList, "\n"))
+	var prevMediaRefsHash string
+	_, _ = b.cache.GetGlobal("mediaRefsHash", &prevMediaRefsHash)
+	if opts.Full || prevMediaRefsHash != mediaRefsHash {
+		mediaStats, err := copyDir(paths.Media, filepath.Join(paths.Public, "media"), func(srcPath string) bool {
+			if originalsPathRe.MatchString(srcPath) {
+				return false
+			}
+			rel, relErr := filepath.Rel(paths.Media, srcPath)
+			if relErr != nil {
+				return false
+			}
+			return mediaRefs["media/"+filepath.ToSlash(rel)]
+		}, func(destPath string) bool {
+			return variantWebPRe.MatchString(destPath)
+		})
+		if err != nil {
+			return Summary{}, fmt.Errorf("copy media: %w", err)
+		}
+		b.summary.Media = mediaStats
+		_ = b.cache.SetGlobal("mediaRefsHash", mediaRefsHash)
+	}
 
 	taxInputs := make([]taxonomy.PostInput, len(allPosts))
 	for i, p := range allPosts {
@@ -224,8 +260,10 @@ func Run(opts Options) (Summary, error) {
 			Aliases:       p.Aliases,
 		}
 		raw := rawByFile[p.File]
-		sourceContents[p.SourcePath] = raw
-		sourceHashes[p.SourcePath] = cache.SHA1(raw)
+		if raw != "" {
+			sourceContents[p.SourcePath] = raw
+		}
+		sourceHashes[p.SourcePath] = pageHashes[p.File]
 	}
 	graphDBPath := filepath.Join(paths.Root, ".cache", "post-graph-db.json")
 	graphDB, graphStats := graph.Update(graph.Load(graphDBPath), graphInputs, graph.UpdateOptions{
@@ -262,7 +300,6 @@ func Run(opts Options) (Summary, error) {
 	combinedGlobals := cache.SHA1(globals.Combined + "|" + catTree.Version)
 	globalChanged := opts.Full || firstBuild || prevGlobals != combinedGlobals
 
-	pageFiles := walkDirSorted(paths.Pages)
 	postsBySource := make(map[string]Post, len(allPosts))
 	for _, p := range allPosts {
 		postsBySource[p.SourcePath] = p
@@ -273,7 +310,7 @@ func Run(opts Options) (Summary, error) {
 		currentPages[relSlash(paths.Root, f)] = true
 	}
 	for key, rawEntry := range b.cache.Data().Pages {
-		if currentPages[key] {
+		if !strings.HasPrefix(key, "src/pages/") || currentPages[key] {
 			continue
 		}
 		var entry pageCacheEntry
@@ -283,24 +320,14 @@ func Run(opts Options) (Summary, error) {
 		b.cache.DeletePage(filepath.Join(paths.Root, filepath.FromSlash(key)))
 	}
 
-	pageHashes := make(map[string]string, len(pageFiles))
 	var changedPages []string
 	for _, f := range pageFiles {
 		ext := strings.ToLower(filepath.Ext(f))
 		if ext != ".md" && ext != ".html" {
 			continue
 		}
-		raw, ok := rawByFile[f]
-		if !ok {
-			data, err := os.ReadFile(f)
-			if err != nil {
-				return Summary{}, fmt.Errorf("read page %q: %w", f, err)
-			}
-			raw = string(data)
-			rawByFile[f] = raw
-		}
-		hash := cache.SHA1(raw)
-		pageHashes[f] = hash
+		hash := pageHashes[f]
+		raw, hasRaw := rawByFile[f]
 
 		sourcePath := relSlash(paths.Root, f)
 		outSlug := strings.TrimSuffix(filepath.Base(f), filepath.Ext(f))
@@ -311,9 +338,16 @@ func Run(opts Options) (Summary, error) {
 
 		var prev pageCacheEntry
 		hasPrev, _ := b.cache.GetPage(f, &prev)
-		usesGraph := strings.Contains(raw, "{{< post-graph")
+		usesGraph := hasRaw && strings.Contains(raw, "{{< graph")
 		_, statErr := os.Stat(outPath)
-		if globalChanged || opts.Full || !hasPrev || prev.SourceHash != hash || statErr != nil || (graphChanged && usesGraph) {
+		if globalChanged || opts.Full || !hasPrev || prev.SourceHash != hash || prev.Output == "" || statErr != nil || (graphChanged && usesGraph) {
+			if !hasRaw {
+				data, err := os.ReadFile(f)
+				if err != nil {
+					return Summary{}, fmt.Errorf("read page %q: %w", f, err)
+				}
+				rawByFile[f] = string(data)
+			}
 			changedPages = append(changedPages, f)
 		}
 	}
@@ -327,14 +361,17 @@ func Run(opts Options) (Summary, error) {
 		CategoryTreeSrc: catTree.Src,
 		RawByFile:       rawByFile,
 		OnBuilt: func(file, outRel string) {
-			_ = b.cache.SetPage(file, pageCacheEntry{
-				SourceHash: pageHashes[file],
-				Output:     outRel,
-			})
+			if entry, ok := pendingMeta[file]; ok {
+				entry.Output = outRel
+				pendingMeta[file] = entry
+			}
 		},
 	})
 	if err != nil {
 		return Summary{}, err
+	}
+	for file, entry := range pendingMeta {
+		_ = b.cache.SetPage(file, entry)
 	}
 	b.summary.Articles = articleStats
 

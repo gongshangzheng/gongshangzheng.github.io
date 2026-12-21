@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"gongshangzheng.github.io/tools/blogctl/internal/config"
+	"gongshangzheng.github.io/tools/blogctl/internal/cache"
 	"gongshangzheng.github.io/tools/blogctl/internal/frontmatter"
 	"gongshangzheng.github.io/tools/blogctl/internal/render"
 	"gongshangzheng.github.io/tools/blogctl/internal/syntax"
@@ -146,7 +147,7 @@ func isEnabledFlag(val any) bool {
 	return strings.EqualFold(strings.TrimSpace(fmt.Sprint(val)), "true")
 }
 
-func (b *builder) collectPosts(rawByFile map[string]string) ([]Post, error) {
+func (b *builder) collectPosts(rawByFile map[string]string, pageHashes map[string]string, mediaRefSet map[string]bool, pendingMeta map[string]pageCacheEntry) ([]Post, []string, error) {
 	files := walkDirSorted(b.paths.Pages)
 	type rawRecord struct {
 		file          string
@@ -161,6 +162,10 @@ func (b *builder) collectPosts(rawByFile map[string]string) ([]Post, error) {
 		pin           bool
 		createdAt     string
 		updatedAt     string
+		size          int64
+		modTimeNano   int64
+		sourceHash    string
+		mediaRefs     []string
 	}
 	var records []rawRecord
 
@@ -169,19 +174,89 @@ func (b *builder) collectPosts(rawByFile map[string]string) ([]Post, error) {
 		if ext != ".md" && ext != ".html" {
 			continue
 		}
+		info, statErr := os.Stat(file)
+		var size, modNano int64
+		if statErr == nil {
+			size = info.Size()
+			modNano = info.ModTime().UnixNano()
+		}
+
+		var prev pageCacheEntry
+		hasPrev, _ := b.cache.GetPage(file, &prev)
+		if !b.opts.Full && hasPrev && statErr == nil && prev.Size == size && prev.ModTimeNano == modNano && prev.SourceHash != "" {
+			pageHashes[file] = prev.SourceHash
+			for _, ref := range prev.MediaRefs {
+				mediaRefSet[ref] = true
+			}
+			if prev.Skipped || prev.Excluded || prev.Meta == nil {
+				continue
+			}
+			m := prev.Meta
+			records = append(records, rawRecord{
+				file:          file,
+				sourcePath:    m.SourcePath,
+				title:         m.Title,
+				description:   m.Description,
+				tags:          m.Tags,
+				categoryPath:  m.CategoryPath,
+				categoryPaths: m.CategoryPaths,
+				subID:         m.SubID,
+				aliases:       m.Aliases,
+				pin:           m.Pin,
+				createdAt:     m.CreatedAt,
+				updatedAt:     m.UpdatedAt,
+				size:          size,
+				modTimeNano:   modNano,
+				sourceHash:    prev.SourceHash,
+				mediaRefs:     prev.MediaRefs,
+			})
+			continue
+		}
+
 		data, err := os.ReadFile(file)
 		if err != nil {
-			return nil, fmt.Errorf("read %q: %w", file, err)
+			return nil, nil, fmt.Errorf("read %q: %w", file, err)
 		}
 		raw := string(data)
 		rawByFile[file] = raw
+		hash := cache.SHA1(raw)
+		pageHashes[file] = hash
+
+		var fileMedia []string
+		if strings.Contains(raw, "media/") {
+			seen := make(map[string]bool)
+			for _, m := range mediaRefRe.FindAllString(raw, -1) {
+				r := strings.TrimRight(m, `.,;:)`)
+				if !seen[r] {
+					seen[r] = true
+					fileMedia = append(fileMedia, r)
+					mediaRefSet[r] = true
+				}
+			}
+		}
 
 		base := filepath.Base(file)
 		if strings.HasPrefix(base, "index.") || strings.HasPrefix(base, "about.") {
+			pendingMeta[file] = pageCacheEntry{
+				SourceHash:  hash,
+				Output:      prev.Output,
+				Size:        size,
+				ModTimeNano: modNano,
+				Skipped:     true,
+				MediaRefs:   fileMedia,
+			}
 			continue
 		}
 		fm := frontmatter.Parse(raw).Data
 		if isEnabledFlag(fm["excluded"]) {
+			pendingMeta[file] = pageCacheEntry{
+				SourceHash:  hash,
+				Output:      prev.Output,
+				Size:        size,
+				ModTimeNano: modNano,
+				Excluded:    true,
+				MediaRefs:   fileMedia,
+			}
 			continue
 		}
 
@@ -200,7 +275,7 @@ func (b *builder) collectPosts(rawByFile map[string]string) ([]Post, error) {
 			v := n
 			subID = &v
 		}
-		records = append(records, rawRecord{
+		rec := rawRecord{
 			file:          file,
 			sourcePath:    relSlash(b.paths.Root, file),
 			title:         title,
@@ -213,7 +288,33 @@ func (b *builder) collectPosts(rawByFile map[string]string) ([]Post, error) {
 			pin:           isEnabledFlag(fm["pin"]),
 			createdAt:     frontmatter.StringField(fm, "created_at"),
 			updatedAt:     frontmatter.StringField(fm, "updated_at"),
-		})
+			size:          size,
+			modTimeNano:   modNano,
+			sourceHash:    hash,
+			mediaRefs:     fileMedia,
+		}
+		records = append(records, rec)
+		meta := Post{
+			SourcePath:    rec.sourcePath,
+			Title:         rec.title,
+			Description:   rec.description,
+			Tags:          rec.tags,
+			CategoryPath:  rec.categoryPath,
+			CategoryPaths: rec.categoryPaths,
+			SubID:         rec.subID,
+			Aliases:       rec.aliases,
+			Pin:           rec.pin,
+			CreatedAt:     rec.createdAt,
+			UpdatedAt:     rec.updatedAt,
+		}
+		pendingMeta[file] = pageCacheEntry{
+			SourceHash:  hash,
+			Output:      prev.Output,
+			Size:        size,
+			ModTimeNano: modNano,
+			MediaRefs:   fileMedia,
+			Meta:        &meta,
+		}
 	}
 
 	slugInputs := make([]taxonomy.ArticleRecord, len(records))
@@ -229,7 +330,7 @@ func (b *builder) collectPosts(rawByFile map[string]string) ([]Post, error) {
 		slugInputs,
 	)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	posts := make([]Post, len(records))
@@ -255,7 +356,7 @@ func (b *builder) collectPosts(rawByFile map[string]string) ([]Post, error) {
 	sort.SliceStable(posts, func(i, j int) bool {
 		return posts[i].CreatedAt > posts[j].CreatedAt
 	})
-	return posts, nil
+	return posts, files, nil
 }
 
 func (b *builder) buildArticles(opts articleBuildOptions) (Stats, error) {
