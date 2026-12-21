@@ -69,23 +69,25 @@
 
   function setExpanded(section, expanded) {
     section.button.setAttribute('aria-expanded', String(expanded));
+    section.heading.classList.toggle('heading-is-collapsed', !expanded);
     section.button.setAttribute('aria-label', `${expanded ? '折叠' : '展开'}「${section.title}」`);
   }
 
   for (const section of sections.values()) {
     if (section.heading.dataset.collapsible !== 'true' || (!section.hasContent && !section.hasChildren)) continue;
+    section.title = section.heading.textContent.trim();
     const button = document.createElement('button');
     button.type = 'button';
-    button.className = 'heading-collapse-toggle';
-    button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-    section.title = section.heading.textContent.trim();
+    button.className = 'heading-collapse-trigger';
+    button.innerHTML = '<span class="heading-collapse-glyph" aria-hidden="true"></span>';
+    section.heading.prepend(button);
     section.button = button;
+    section.heading.classList.add('heading-collapsible');
     setExpanded(section, section.heading.dataset.collapsed !== 'true');
     button.addEventListener('click', () => {
       setExpanded(section, collapsed(section));
       showContent();
     });
-    section.heading.append(button);
   }
   showContent();
 

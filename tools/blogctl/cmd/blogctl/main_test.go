@@ -180,3 +180,43 @@ func TestCLISubcommandsLintSearchDraftRender(t *testing.T) {
 		t.Fatalf("unexpected rendered HTML:\n%s", rendered)
 	}
 }
+
+func TestCLIBuildSubcommand(t *testing.T) {
+	bin := buildTestBinary(t)
+	tmp := t.TempDir()
+
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(tmp, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatalf("mkdir %s: %v", full, err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatalf("write %s: %v", full, err)
+		}
+	}
+
+	write("config.json", `{"site":{"title":"T","description":"D","author":"A","url":"https://example.com","base_url":"/"},"recent_posts":5,"nav":[],"shortcode_deps":[]}`)
+	write("src/templates/_base.html", `<!DOCTYPE html><html><head><title>{{title}}</title></head><body><!-- INJECT header --><!-- INJECT toc_sidebar --><!-- INJECT toc_toggle --><!-- INJECT content --><!-- INCLUDE footer --><!-- INJECT audio --></body></html>`)
+	write("src/templates/_header.html", `<nav></nav>`)
+	write("src/templates/_footer.html", `<footer></footer>`)
+	write("src/pages/index.md", "---\ntitle: Home\n---\n{{RECENT_POSTS}}")
+	write("src/pages/hello.md", "---\ntitle: Hello\ntags: [go]\naliases: [\"categories/AI\"]\ncreated_at: 2026-01-01\n---\nBody.")
+
+	out, err := exec.Command(bin, "build", "--root", tmp, "--json").CombinedOutput()
+	if err != nil {
+		t.Fatalf("build failed: %v\n%s", err, out)
+	}
+	var summary struct {
+		Posts int `json:"posts"`
+	}
+	if err := json.Unmarshal(out, &summary); err != nil {
+		t.Fatalf("unmarshal build summary: %v\n%s", err, out)
+	}
+	if summary.Posts != 1 {
+		t.Fatalf("expected 1 post, got %d", summary.Posts)
+	}
+	if _, err := os.Stat(filepath.Join(tmp, "public", "hello.html")); err != nil {
+		t.Fatalf("expected public/hello.html: %v", err)
+	}
+}

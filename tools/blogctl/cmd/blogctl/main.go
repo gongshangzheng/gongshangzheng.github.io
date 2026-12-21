@@ -13,6 +13,7 @@ import (
 	"strings"
 	"syscall"
 
+	"gongshangzheng.github.io/tools/blogctl/internal/build"
 	"gongshangzheng.github.io/tools/blogctl/internal/disclosure"
 	"gongshangzheng.github.io/tools/blogctl/internal/lint"
 	"gongshangzheng.github.io/tools/blogctl/internal/media"
@@ -52,6 +53,8 @@ func run(args []string) int {
 		return cmdTransition(args[1:])
 	case "answer":
 		return cmdAnswer(args[1:])
+	case "build":
+		return cmdBuild(args[1:])
 	case "draft":
 		return cmdDraft(args[1:])
 	case "lint":
@@ -556,16 +559,78 @@ func cmdSearch(args []string) int {
 	return 0
 }
 
-func cmdServe(args []string) int {
-	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	dir := fs.String("dir", "public", "static root directory")
-	addr := fs.String("addr", "127.0.0.1:8080", "listen address")
+func cmdBuild(args []string) int {
+	fs := flag.NewFlagSet("build", flag.ContinueOnError)
+	root := fs.String("root", ".", "repository root directory")
+	full := fs.Bool("full", false, "force full rebuild ignoring cache")
+	verbose := fs.Bool("verbose", false, "enable verbose build output")
+	asJSON := fs.Bool("json", false, "output JSON summary")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
+	summary, err := build.Run(build.Options{
+		Root:    *root,
+		Full:    *full,
+		Verbose: *verbose,
+	})
+	if err != nil {
+		return writeErr(err, *asJSON)
+	}
+	if *asJSON {
+		return writeJSON(summary)
+	}
+	fmt.Printf("build complete: posts=%d articles=%d/%d taxonomy=%d/%d search=%d/%d mermaid=%d/%d lint_errors=%d lint_warnings=%d\n",
+		summary.Posts,
+		summary.Articles.Built, summary.Articles.Total,
+		summary.Taxonomy.Built, summary.Taxonomy.Total,
+		summary.Search.Built, summary.Search.Total,
+		summary.MermaidHits, summary.MermaidRender,
+		summary.LintErrors, summary.LintWarnings,
+	)
+	return 0
+}
+
+func cmdServe(args []string) int {
+	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
+	root := fs.String("root", ".", "repository root directory")
+	dir := fs.String("dir", "", "static root directory (default: <root>/public)")
+	addr := fs.String("addr", "127.0.0.1:8080", "listen address")
+	port := fs.Int("port", 0, "listen port (overrides port in --addr)")
+	watch := fs.Bool("watch", false, "watch src/, assets/, and config.json and rebuild on changes")
+	if _, err := parseInterspersed(fs, args); err != nil {
+		return 2
+	}
+	serveDir := *dir
+	if serveDir == "" {
+		serveDir = filepath.Join(*root, "public")
+	}
+	listenAddr := *addr
+	if *port > 0 {
+		host := "127.0.0.1"
+		if idx := strings.LastIndex(listenAddr, ":"); idx >= 0 {
+			host = listenAddr[:idx]
+		}
+		listenAddr = fmt.Sprintf("%s:%d", host, *port)
+	}
+	cfg := serve.Config{
+		Root:  serveDir,
+		Addr:  listenAddr,
+		Watch: *watch,
+	}
+	if *watch {
+		cfg.WatchDirs = []string{
+			filepath.Join(*root, "src"),
+			filepath.Join(*root, "assets"),
+			filepath.Join(*root, "config.json"),
+		}
+		cfg.OnChange = func(_ context.Context) error {
+			_, err := build.Run(build.Options{Root: *root})
+			return err
+		}
+	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if err := serve.ListenAndServe(ctx, serve.Config{Root: *dir, Addr: *addr}); err != nil {
+	if err := serve.ListenAndServe(ctx, cfg); err != nil {
 		return writeErr(err, false)
 	}
 	return 0

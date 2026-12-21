@@ -35,11 +35,20 @@ var mimeTypes = map[string]string{
 }
 
 type Config struct {
-	Root string
-	Addr string
+	Root      string
+	Addr      string
+	Watch     bool
+	WatchDirs []string
+	OnChange  func(ctx context.Context) error
 }
 
+const reloadScript = `<script>(() => { const es = new EventSource('/__events'); es.onmessage = () => location.reload(); })();</script>`
+
 func NewHandler(root string) (http.Handler, error) {
+	return newHandler(root, nil)
+}
+
+func newHandler(root string, broker *eventBroker) (http.Handler, error) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
 		return nil, fmt.Errorf("resolve root %s: %w", root, err)
@@ -58,6 +67,36 @@ func NewHandler(root string) (http.Handler, error) {
 		w.WriteHeader(http.StatusOK)
 		_, _ = w.Write([]byte(`{"status":"ok"}`))
 	})
+	if broker != nil {
+		mux.HandleFunc("/__events", func(w http.ResponseWriter, r *http.Request) {
+			flusher, ok := w.(http.Flusher)
+			if !ok {
+				http.Error(w, "streaming unsupported", http.StatusInternalServerError)
+				return
+			}
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Connection", "keep-alive")
+			ch, unsubscribe := broker.subscribe()
+			defer unsubscribe()
+
+			_, _ = fmt.Fprint(w, ": connected\n\n")
+			flusher.Flush()
+
+			for {
+				select {
+				case <-r.Context().Done():
+					return
+				case msg, ok := <-ch:
+					if !ok {
+						return
+					}
+					_, _ = fmt.Fprintf(w, "data: %s\n\n", msg)
+					flusher.Flush()
+				}
+			}
+		})
+	}
 	mux.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodGet && r.Method != http.MethodHead {
 			http.Error(w, "Method Not Allowed", http.StatusMethodNotAllowed)
@@ -78,8 +117,24 @@ func NewHandler(root string) (http.Handler, error) {
 			writeNotFound(w, absRoot)
 			return
 		}
-		if ct, ok := mimeTypes[strings.ToLower(filepath.Ext(target))]; ok {
+		ext := strings.ToLower(filepath.Ext(target))
+		if ct, ok := mimeTypes[ext]; ok {
 			w.Header().Set("Content-Type", ct)
+		}
+		if broker != nil && ext == ".html" {
+			data, err := os.ReadFile(target)
+			if err != nil {
+				writeNotFound(w, absRoot)
+				return
+			}
+			injected := injectReloadScript(data)
+			w.Header().Set("Cache-Control", "no-cache")
+			w.Header().Set("Content-Length", fmt.Sprintf("%d", len(injected)))
+			w.WriteHeader(http.StatusOK)
+			if r.Method == http.MethodGet {
+				_, _ = w.Write(injected)
+			}
+			return
 		}
 		http.ServeFile(w, r, target)
 	})
@@ -87,7 +142,11 @@ func NewHandler(root string) (http.Handler, error) {
 }
 
 func Start(ctx context.Context, cfg Config) (string, <-chan error, error) {
-	handler, err := NewHandler(cfg.Root)
+	var broker *eventBroker
+	if cfg.Watch {
+		broker = newEventBroker()
+	}
+	handler, err := newHandler(cfg.Root, broker)
 	if err != nil {
 		return "", nil, err
 	}
@@ -103,9 +162,15 @@ func Start(ctx context.Context, cfg Config) (string, <-chan error, error) {
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
 	}
+	if broker != nil && len(cfg.WatchDirs) > 0 {
+		go watchLoop(ctx, cfg.WatchDirs, defaultPollInterval, defaultDebounce, cfg.OnChange, broker)
+	}
 	done := make(chan error, 1)
 	go func() {
 		<-ctx.Done()
+		if broker != nil {
+			broker.close()
+		}
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
@@ -148,4 +213,46 @@ func writeNotFound(w http.ResponseWriter, root string) {
 	w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 	w.WriteHeader(http.StatusNotFound)
 	_, _ = w.Write([]byte("404 Not Found\n"))
+}
+
+func injectReloadScript(body []byte) []byte {
+	const needle = "</body>"
+	idx := lastIndexASCIIFold(body, needle)
+	if idx < 0 {
+		out := make([]byte, 0, len(body)+1+len(reloadScript))
+		out = append(out, body...)
+		out = append(out, '\n')
+		out = append(out, reloadScript...)
+		return out
+	}
+	out := make([]byte, 0, len(body)+len(reloadScript)+1)
+	out = append(out, body[:idx]...)
+	out = append(out, reloadScript...)
+	out = append(out, '\n')
+	out = append(out, body[idx:]...)
+	return out
+}
+
+func lastIndexASCIIFold(data []byte, needle string) int {
+	n := len(needle)
+	if n == 0 || len(data) < n {
+		return -1
+	}
+	for i := len(data) - n; i >= 0; i-- {
+		match := true
+		for j := 0; j < n; j++ {
+			b := data[i+j]
+			if b >= 'A' && b <= 'Z' {
+				b += 'a' - 'A'
+			}
+			if b != needle[j] {
+				match = false
+				break
+			}
+		}
+		if match {
+			return i
+		}
+	}
+	return -1
 }

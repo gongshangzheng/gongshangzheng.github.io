@@ -23,13 +23,24 @@ aliases: [categories/AI/Topic]
 ---
 <div class="wrap">
 <div class="ch fade-in">
-  <div class="ch-title">Hello</div>
+  <h2>Hello</h2>
   <div class="def-box">
     <p>Inline math $a < b$ is safe.</p>
-    {{< details summary="note" >}}
+    <details><summary>note</summary>
     <div class="photo"><img src="media/images/demo.webp" width="800" height="400"></div>
     <div class="cap">Caption</div>
-    {{< /details >}}
+    </details>
+    {{< mermaid >}}
+    graph LR
+      A --> B
+    {{< /mermaid >}}
+    {{< plot title="Demo" height="300" >}}
+    board.create('point', [0, 0]);
+    {{< /plot >}}
+    {{< doc src="pdf/demo.pdf" page=1 >}}
+    {{< embed type="video" src="media/videos/demo.mp4" >}}
+    {{< list category="AI" >}}
+    {{< graph category="AI" >}}
   </div>
 </div>
 </div>
@@ -46,7 +57,7 @@ title: "Broken Page"
 categories: [AI]
 ---
 <div class="wrap">
-{{< details summary="x" >}}
+{{< plot title="x" >}}
 <p>text</div>
 {{< /mermaid >}}
 <figure><img src="https://evil.example/a.png"></figure>
@@ -71,6 +82,52 @@ categories: [AI]
 		if !got[r] {
 			t.Errorf("missing expected rule %q; got findings=%+v", r, findings)
 		}
+	}
+}
+
+func TestHTMLOrthogonalHeadingAndDirectiveRules(t *testing.T) {
+	raw := `---
+title: "Heading and Directive Checks"
+aliases: [categories/AI/Topic]
+---
+<div class="wrap">
+<h1>Forbidden Body H1</h1>
+<h2>Section</h2>
+<h4>Skipped H3</h4>
+<h3>Valid Child</h3>
+<h2>Reset To H2</h2>
+<h3>Normal H3</h3>
+<h4>Normal H4</h4>
+{{< doc src="pdf/a.pdf" page=2 >}}
+{{< /doc >}}
+{{< unknown >}}
+{{< plot title="Unclosed" >}}
+board.create('point', [1, 1]);
+</div>
+`
+	findings := CheckHTMLSource("orthogonal.html", raw)
+	got := ruleSet(findings)
+	want := []string{
+		"html-heading-h1",
+		"html-heading-skip",
+		"html-shortcode-mismatch",
+		"html-shortcode-unknown",
+		"html-shortcode-unclosed",
+	}
+	for _, r := range want {
+		if !got[r] {
+			t.Errorf("missing expected rule %q; got findings=%+v", r, findings)
+		}
+	}
+
+	skipCount := 0
+	for _, f := range findings {
+		if f.Rule == "html-heading-skip" {
+			skipCount++
+		}
+	}
+	if skipCount != 1 {
+		t.Fatalf("expected exactly 1 heading skip finding, got %d (%+v)", skipCount, findings)
 	}
 }
 

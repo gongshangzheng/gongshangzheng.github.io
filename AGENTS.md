@@ -7,7 +7,7 @@
 ## Durable knowledge and skills
 
 - Keep project-specific facts and workflow decisions in this `AGENTS.md`, not the central personal memory store.
-- Project skills live only in `.agents/skills/<name>/SKILL.md`; never create copies under `.Codex/` or `.codex/`. Same-named entries in tool skill dirs must be symlinks to `../../.agents/skills/<name>`; `tests/agent-text.test.js` enforces this and the skill-description budget.
+- Project skills live only in `.agents/skills/<name>/SKILL.md`; never create copies under `.Codex/` or `.codex/`. Same-named entries in tool skill dirs must be symlinks to `../../.agents/skills/<name>`; `blogctl lint` enforces this and the skill-description budget.
 - Write `AGENTS.md` instructions in English; keep examples in their original language when needed.
 
 
@@ -28,7 +28,7 @@
 
 ## Media assets
 
-- Media lives in `media/` (`media/images/<topic>/`, `media/audio/`, `media/pdf/`, `media/videos/`); pages reference repo-relative paths such as `media/images/<slug>/<file>.webp`. `node build.js` generates WebP derivatives; register new image pixel sizes in `data/media-dims.json` (`tests/agent-text.test.js` enforces coverage).
+- Media lives in `media/` (`media/images/<topic>/`, `media/audio/`, `media/pdf/`, `media/videos/`); pages reference repo-relative paths such as `media/images/<slug>/<file>.webp`. `node build.js` generates WebP derivatives; register new image pixel sizes in `data/media-dims.json` (`blogctl lint` enforces coverage).
 - Keep untouched source files in `media/images/<topic>/originals/`; they are never published or converted.
 
 ## Writing requirements

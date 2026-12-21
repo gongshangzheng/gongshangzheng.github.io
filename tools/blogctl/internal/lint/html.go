@@ -11,10 +11,10 @@ import (
 
 var (
 	pairedShortcodes = map[string]bool{
-		"details": true, "mermaid": true, "jsxgraph": true, "bg": true, "functionplot": true,
+		"mermaid": true, "plot": true,
 	}
 	selfClosingShortcodes = map[string]bool{
-		"docpage": true, "docpages": true, "docref": true, "bilibili": true, "pdf": true,
+		"doc": true, "embed": true, "list": true, "graph": true,
 	}
 	blockTags = map[string]bool{
 		"div": true, "p": true, "ul": true, "ol": true,
@@ -266,6 +266,7 @@ func lintHTMLBody(path, body string, frontmatterLines int) []Finding {
 	var stack []stackItem
 	lines := strings.Split(body, "\n")
 	wrapCloseLine := 0
+	lastHeadingLevel := 1
 	inPreBlock := false
 	inComment := false
 
@@ -332,6 +333,29 @@ func lintHTMLBody(path, body string, frontmatterLines int) []Finding {
 					stack = stack[:len(stack)-1]
 				}
 			case "open":
+				if len(tok.tag) == 2 && tok.tag[0] == 'h' && tok.tag[1] >= '1' && tok.tag[1] <= '6' {
+					level := int(tok.tag[1] - '0')
+					if level == 1 {
+						findings = append(findings, Finding{
+							Severity: SeverityError,
+							Rule:     "html-heading-h1",
+							Path:     path,
+							Line:     lineNo,
+							Message:  "Body must not contain <h1>; frontmatter title renders the page <h1>",
+						})
+					} else {
+						if level > lastHeadingLevel+1 {
+							findings = append(findings, Finding{
+								Severity: SeverityWarning,
+								Rule:     "html-heading-skip",
+								Path:     path,
+								Line:     lineNo,
+								Message:  fmt.Sprintf("Heading level skip: <h%d> follows <h%d>", level, lastHeadingLevel),
+							})
+						}
+						lastHeadingLevel = level
+					}
+				}
 				stack = append(stack, stackItem{kind: "tag", tag: tok.tag, cls: tok.cls, line: lineNo, raw: tok.raw})
 			case "close":
 				if len(stack) == 0 {
@@ -697,7 +721,7 @@ func lintReportRules(path, raw, body string, lineOffset int) []Finding {
 				Rule:     "report-hardcoded-sec-ref",
 				Path:     path,
 				Line:     lineOffset + 1,
-				Message:  fmt.Sprintf(`Page uses data-auto-sec but has %d hardcoded section ref(s) (e.g. %q); prefer {{sec:<key>}}`, len(hardRefs), hardRefs[0]),
+				Message:  fmt.Sprintf(`Page uses data-auto-sec but has %d hardcoded section ref(s) (e.g. %q); prefer [[sec:<key>]]`, len(hardRefs), hardRefs[0]),
 			})
 		}
 	}

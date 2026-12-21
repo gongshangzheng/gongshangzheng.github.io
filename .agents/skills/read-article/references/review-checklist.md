@@ -17,7 +17,7 @@ cd ~/gongshangzheng.github.io && \
 
 - [ ] `lint-html.js` 零 error：无禁止标签（`html/head/body/nav/footer/script/style`）、标签配对完整、无废弃 frontmatter（`categories/subcategory/subsubcategory/hub`）、元素统计合理
 - [ ] `node build.js` 与 `npm test` 全部通过
-- [ ] `sub_id` 经 `~/.venv/bin/python3 scripts/check-sub-id.py --category <关键词>` 核验无冲突，步长 10
+- [ ] `sub_id` 经 `blogctl lint --root . --json` 核验无冲突，步长 10
 - [ ] Frontmatter `tags` 3–5 个（上限 5）、`papers`/`repos` 完整、含公式已设 `mathjax: true`
 - [ ] 所有本地引用图片存在于 assets 仓的 `media/images/<slug>/` 且文件大小 > 1 KB（不含低清整页图或 AI 生图）
 

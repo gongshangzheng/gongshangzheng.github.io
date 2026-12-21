@@ -104,5 +104,8 @@ func RunLint(opts LintOptions) ([]lint.Finding, error) {
 		}
 		findings = append(findings, skillFindings...)
 	}
+	if opts.RepoRoot != "" {
+		findings = append(findings, lint.CheckAgentText(opts.RepoRoot)...)
+	}
 	return findings, nil
 }

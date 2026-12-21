@@ -47,9 +47,8 @@ tags: [design-system, css, static-blog, visual-style]
 布局类已知陷阱：
 
 - **flex 项写 `min-width` 会让它收缩到该值以下**（覆盖 `min-content` 下限）。日期、计数这类 `white-space: nowrap` 的元信息必须同时写 `flex: 0 0 auto`，否则文字溢出行宽。
-- **`h2`/`h3` 会被 TOC 流程改写**（`lib/toc.js` 给 `h2` 加 `.ch-title`、`h3` 加 `.section-title`）。新增生成式标题时，若要保持原有视觉，需要在对应模块里锁回字号、内边距、下划线颜色，不能只改标签名。
+- **标题层级**：站点严格采用原生 `h1`（模板生成）→ `h2`（章）→ `h3`（节）→ `h4`（小节），不做标签上移或伪标题 `div`。新增生成式标题或组件样式时，直接使用语义标题标签。
 - **侧边栏目录的层级阶梯固定**（`assets/css/modules/toc.css` 的 `#toc-nav a[data-level]`）：level 2 = 13.5px / 650 / `--text-heading` / 无缩进；level 3 = 12.5px / 500 / `--text-muted` / 14px；level 4–6 = 12px / `--text-muted` / 20px。字色只用主题变量，两套主题各自达标（亮 5.40:1、暗 5.29:1）；不要再硬编码灰色，也不要靠 `opacity` 再压弱一级（那样会跌到 4.1:1）。
-- **正文大纲由构建期归一。** 作者可以继续用 `###` 写节、`####` 写小节：`lib/toc.js` 会按「文档第一个 `h2`–`h6`」算偏移，把整页标题平移到合法层级（首个正文章节落到 `h2`），卡片组件内部的标题也一并平移但不进 TOC。平移只改标签，排版由 `typography.css` 末尾的补偿规则按 `data-outline-from` / `data-outline-in` 记录的原层级还原。新增标题样式时，如果它依赖具体标签（`.foo h3`），必须同时覆盖归一后的标签（`.foo h2`），否则会在归一页面上失效。
 
 ## 色彩规则
 
@@ -79,12 +78,19 @@ tags: [design-system, css, static-blog, visual-style]
 - 药丸/chip 使用细边框和浅背景，不要用实心高饱和色块。
 - 移动端优先保持一列、减少装饰元素，避免高度浪费。
 
+## 交互规范参考
+
+涉及折叠、导航、目录、弹出预览、筛选、焦点态或触控热区等交互改动时，先读取 [interaction-standards.md](references/interaction-standards.md)。要点：
+
+- 辅助控件遵循渐进式显隐：展开态不在标题右侧常驻带边框按钮；章节折叠指示符放在标题左侧 gutter，hover 时淡入 `▾`，已折叠态常显 `▸`，整行标题可点击。
+- 无障碍与键盘：所有可交互元素保持 `:focus-visible` 轮廓、支持 `Enter` / `Space`，并遵循 WAI-ARIA APG（Disclosure / Accordion）与 WCAG 2.2 AA 对比度及目标尺寸要求。
+
 ## 页面改版流程
 
 1. 先读取相关模板和 CSS 变量，确认现有写法。
 2. 使用已有变量和组件风格，不先发明新主题。
 3. 对工具型索引页，优先压缩 hero 高度、减少介绍文案、突出信息密度。
-4. 修改 `lib/` 或 `src/` 后运行 `node tests/run.js` 和 `node build.js`。
+4. 修改构建或页面源码后运行 `blogctl build --full --root .` 和 `blogctl lint --root .`。
 5. 交付前检查 `git status --short` 和 `git diff --stat`，避免混入无关构建产物。
 6. 视觉改动必须在提交前用检测器复查（见下节）。
 
@@ -93,7 +99,7 @@ tags: [design-system, css, static-blog, visual-style]
 impeccable 装在全局 `~/.agents/skills/impeccable`。改完样式后：
 
 ```bash
-node build.js && node preview.js &          # public/ 随构建更新
+blogctl build --root . && blogctl serve --port 4000 &   # public/ 随构建更新
 IMPECCABLE_BROWSER="/Applications/ego lite.app/Contents/MacOS/ego lite" \
   ~/.agents/skills/impeccable/scripts/impeccable detect http://localhost:4000/categories/
 ```
@@ -101,7 +107,7 @@ IMPECCABLE_BROWSER="/Applications/ego lite.app/Contents/MacOS/ego lite" \
 - **浏览器**：检测器的 URL 扫描要 Chromium 系浏览器。本机没有 Chrome，用 `ego lite` 并通过 `IMPECCABLE_BROWSER` 指定，否则报 “No Chrome … found”。
 - **主题**：检测器跟随系统/浏览器当前配色，一次只测一种。暗色、亮色各测一遍；系统外观变了会导致两次结果不可比，对比前后一定要确认测的是同一主题。
 - **视口**：桌面默认 1280×800；窄屏加 `--viewport 390x844`。
-- **执行时机**：改 `assets/css/modules/*` 后必须重新 `node build.js`，因为 构建产物 `hugo-theme.css`（位于 `public/assets/css/hugo-theme.css`）是构建期合并产物，增量复用按源文件哈希判断。
+- **执行时机**：改 `assets/css/modules/*` 后必须重新 `blogctl build --root .`，因为 `public/assets/css/hugo-theme.css` 是构建期合并产物。
 
 共享 ignore 在 `.impeccable/config.json`（纳入版本控制）。目前三条，理由如下（该版本的 `add-rule` 不存理由字段，所以理由写在这里）：
 

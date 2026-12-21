@@ -49,23 +49,23 @@ description: |
 
 | skill 类型 | 写法 | 例 |
 |-----------|------|-----|
-| 库内 skill | `~/gongshangzheng.github.io/.agents/skills/<name>/...` | `html-blog`、`blog-rules`、`blog-syntax`、`blog-categories`、`blog-drafts` |
+| 库内 skill | `~/gongshangzheng.github.io/.agents/skills/<name>/...` | `html-blog`、`blog-rules`、`blog-syntax`、`blog-categories`、`site-report` |
 | 全局工具 skill | `~/.agents/skills/<name>/...` | `academic-research`、`web-search`、`doc-tools`、`report-figures` |
 | 仅其他 harness 有的 skill | 指向其所属树（如 `~/.hanako/skills/<name>/...`） | `org-roam-capture`、`send-email` |
 
 **禁止**在 `~/.agents/skills/` 下建指向库内 skill 的软链接来“兼容”旧路径：既会与库内 skill 撞名，也掩盖真实路径问题。
 
-校验命令：`~/.venv/bin/python3 scripts/check-skill-paths.py`；`tests/agent-text.test.js` 也会检查仓库内路径引用与 skill 描述预算。
+校验命令：`blogctl lint --root . --json`（覆盖仓库路径引用、skill 元信息/预算、重复目录软链、`data/media-dims.json`、`sub_id` 与断链）。
 
 ## `blogctl` CLI 入口（统一运维与检查）
 
 新增的 Go CLI（`tools/blogctl/`，构建后 `blogctl`）汇总状态机与静态检查入口：
 - `blogctl --skill`：查看全部命令与契约
-- `blogctl lint [--root <dir>] [--file <path>] [--perf] [--json]`：frontmatter / `sub_id` / 内部链接 / skill 路径 / HTML·SVG·占位符 / 性能预算
+- `blogctl lint [--root <dir>] [--file <path>] [--perf] [--json]`：frontmatter / `sub_id` / 内部链接 / skill 路径 / agent-text 不变量 / HTML·SVG·占位符 / 性能预算
 - `blogctl media ingest <src> --out-dir <dir> [--dims <path>] [--key <rel>] [--json]`：WebP 与多档派生图生成及尺寸登记
 - `blogctl render mermaid <html> --cache-dir <dir> [--mmdc] [--out <file>] [--json]`：Mermaid 双主题 SVG 缓存替换
 - `blogctl search [--root <dir>] [--query <q>] [--tag <t>] [--category <c>] [--json]`：库内文章/报告检索
 - `blogctl serve [--dir <public>] [--addr <host:port>]`：本地预览服务器
 - `blogctl draft create --title <t> [--store <path>] [--json]`：在状态机中登记草稿实体
 
-旧脚本（`scripts/check-sub-id.py`、`scripts/check-skill-paths.py` 等）暂保留至 `blogctl` 正式安装并确认切换完成。
+`blogctl` 已安装至 `~/.local/bin/blogctl`；旧的 Python 校验/检索脚本、`agent-text` 旧测试以及 `blog-search` / `blog-drafts` skill 已全部退役移除。

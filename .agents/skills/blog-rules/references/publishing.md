@@ -31,7 +31,7 @@ node lib/lint-html.js src/pages/<slug>.html
 | 7 | MathJax 语法正确 | 无裸 `λ`、`_`、`->` 等被 mark 误识别，无 `<p>$$...$$</p>` |
 | 8 | frontmatter 完整且无废弃字段 | `updated_at` 已更新；无 `categories`/`subcategory`/`subsubcategory`/`hub` |
 | 9 | 正文无元叙述 | 无“这篇专门讲”“按要求生成”“旧文”等任务过程表述 |
-| 10 | skill 交叉引用路径可解析 | 若本次改动了 skill 文档，跑 `~/.venv/bin/python3 scripts/check-skill-paths.py` 确认退出码 0（死路径与镜像违规均为 0） |
+| 10 | skill 交叉引用路径可解析 | 若本次改动了 skill 文档，跑 `blogctl lint --root . --json` 确认无 `skill-path-dead` / `agent-text-stale-path` 报错 |
 
 ---
 
@@ -103,7 +103,7 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> --not
 
 1. 在 Hub 页追加或更新 `chapter-list`
 2. 更新阅读路径和显示编号
-3. 同步检查 `sub_id` 排序一致性（`~/.venv/bin/python3 scripts/check-sub-id.py --category <分类关键词>`）
+3. 同步检查 `sub_id` 排序一致性（`blogctl lint --root . --json`）
 4. 重新 `node build.js`
 
 若无匹配 Hub 页则跳过。

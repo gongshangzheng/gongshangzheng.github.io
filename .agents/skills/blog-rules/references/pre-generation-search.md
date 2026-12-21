@@ -10,10 +10,10 @@
 ## 检索步骤
 
 1. **抽取主题关键词 + 同义词**（中英文、缩写、别名）。如"Ditto / 扩散分词器 / discrete diffusion tokenizer"。
-2. **调用 blog-search**（默认含草稿 + 正文）：
+2. **调用 `blogctl search`**（默认扫描 `src/pages/` 与 `src/reports/`）：
    ```bash
-   ~/.venv/bin/python scripts/blog-search.py --keyword "<主题>"
-   ~/.venv/bin/python scripts/blog-search.py --keyword "<同义词>"
+   blogctl search --root . --query "<主题>" --json
+   blogctl search --root . --query "<同义词>" --json
    ```
 3. **实时 grep 正文**（不依赖 build，刚写的内容也能搜到）：
    ```bash

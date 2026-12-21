@@ -1,0 +1,40 @@
+#+TITLE: Design: Go 单二进制 blogctl build 与正交语法体系
+
+* Architecture Overview
+
+~tools/blogctl/~ 作为仓库唯一的构建、校验、媒体、搜索与预览工具，采用 ~CGO_ENABLED=0~ 纯 Go 静态编译：
+
+- ~internal/config~: 读取 ~config.json~、路径常量与站点默认值。
+- ~internal/frontmatter~: 解析 YAML 与 TOML（多行/单行）frontmatter、列表字段与别名。
+- ~internal/cache~: 内容哈希与增量构建缓存（~.cache/build-manifest.json~）及全局指纹计算。
+- ~internal/taxonomy~: 分类路径解析、基于 ~github.com/mozillazg/go-pinyin~ 的中文分类 slug 生成、~data/category-names.json~ 与 ~data/taxonomy-slugs.json~ 维护、文章 slug 注册表（~data/article-slugs.json~）。
+- ~internal/syntax~: 正交语法单一流水线（无双重标准、无隐式回退）：
+  - Markdown 渲染：~github.com/yuin/goldmark~（开启 GFM 与表格扩展）。
+  - 数学定界符保护与包裹：行内 ~\\(...\\)~ 与块级 ~\\[...\\]~（含多行 ~aligned~）。
+  - 链接与引用：文献 ~[@key]~、页内编号 ~[[sec:key]]~ / ~[[fig:key]]~ / ~[[tab:key]]~、站内文章 ~[[@标题|文字]]~、路径跳转 ~[[path#anchor|文字]]~。
+  - 块级指令：~{{< mermaid >}}~、~{{< plot >}}~、~{{< doc >}}~、~{{< embed >}}~、~{{< list >}}~、~{{< graph >}}~。
+  - 标题大纲与编号：仅原生 ~h2~（章）→ ~h3~（节）→ ~h4~（小节），生成锚点、折叠属性、章节编号与 TOC 树；~h1~ 由页面模板根据 frontmatter ~title~ 输出。
+  - 图表与代码/媒体引用：自动检测按需注入的 JS/CSS 资源与缺失媒体校验。
+- ~internal/graph~: ~post-graph-db.json~ 与 ~public/post-graph-index.json~ 增量构建。
+- ~internal/build~: 全量与增量编排（文章、列表页、分类页、首页、RSS、搜索索引、~post-graph~、~reports~（含 ~jsoncanvas~ SVG 渲染）、~slides~、静态资源复制、过期产物清理、进程内 Mermaid 预渲染与 ~internal/lint~ 执行）。
+- ~internal/serve~: 本地预览 HTTP 服务、静态文件监听与 SSE/WebSocket 热重载。
+- ~cmd/blogctl~: 统一子命令入口（~build~、~lint~、~serve~、~media~、~render~、~search~、~draft~、~create~、~list~、~inspect~、~transition~、~answer~、~--skill~）。
+
+* Orthogonal Syntax Specification
+
+1. 文档大纲：~h1~（模板生成）→ ~h2~（章）→ ~h3~（节）→ ~h4~（小节），正文禁用 ~h1~ 与跳级标题；目录层级与编号严格对齐原生标签。
+2. 数学公式：行内 ~\\(...\\)~，块级 ~\\[...\\]~；多行公式写作 ~\\[\\begin{aligned}...\\end{aligned}\\]~。
+3. 链接与引用：
+   - 文献引用：~[@key]~ → ~<cite data-cite-key="key">key</cite>~。
+   - 页内编号引用：~[[sec:key]]~ / ~[[fig:key]]~ / ~[[tab:key]]~。
+   - 站内文章引用：~[[@标题]]~ / ~[[@标题|文字]]~。
+   - 路径跳转：~[[path#anchor]]~ / ~[[path#anchor|文字]]~。
+4. 块级指令：~{{< ... >}}~ 仅提供 ~mermaid~、~plot~（~engine="jsxgraph|functionplot"~）、~doc~（~mode="card|embed|canvas"~，支持 ~page~ / ~pages~）、~embed~（~provider="bilibili|pdf"~）、~list~、~graph~。
+5. 视觉容器与折叠：直接使用原生 ~<details><summary>~、~<mark>~ 与语义 HTML + CSS class，构建器不做隐式 DOM 搬运。
+
+* Verification Strategy
+
+- Go 单元测试与集成测试：~CGO_ENABLED=0 go vet ./... && CGO_ENABLED=0 go test -count=1 ./...~
+- 全站构建与产物检查：~blogctl build --full --root . && blogctl lint --root .~
+- CI 配置校验：~.github/workflows/deploy.yml~ YAML 解析与步骤检查。
+- 仓库清理校验：确认根目录无 ~build.js~、~preview.js~、~lib/~、~package.json~、~package-lock.json~、~node_modules/~ 及 ~scripts/*.js~，且 ~tests/~ 不再依赖 Node 运行时。

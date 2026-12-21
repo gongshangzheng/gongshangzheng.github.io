@@ -31,7 +31,7 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">Part 1</div>
-  <div class="ch-title">引言：当"考官"亲自下场画画</div>
+  <h2 class="ch-title">引言：当"考官"亲自下场画画</h2>
 
   如果你读过本系列的 <a href="arcface-2018.html">ArcFace 深度解读</a>，你会记得那篇论文做的事情：把一张人脸压成一个 512 维向量，让同一个人的向量互相靠近、不同人的向量按角度间隔分开。此后整个数字人行业都在用这个向量当<strong>考官</strong>——算生成脸和参考脸的余弦相似度（CSIM），得分高就判"身份保持得好"。考官只管打分，不管画画：它见过这张脸，却说不出这张脸长什么样。
 
@@ -52,7 +52,7 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">Part 2</div>
-  <div class="ch-title">问题剖析：横在面前的两道墙</div>
+  <h2 class="ch-title">问题剖析：横在面前的两道墙</h2>
 
   2024 年初，"给定一张人脸照片，生成这个人的新照片"这条赛道已经非常拥挤。DreamBooth 范式要为每个主体做微调，太慢；tuning-free 方法把主体信息作为附加条件注入 Stable Diffusion，其中 InstantID、IP-Adapter-FaceID 已经用上了 ArcFace 嵌入 #Wang et al., 2024# #Ye et al., 2023#。看起来 ID 条件化已经被解决了，Arc2Face 还能研究什么？论文的 Introduction 冷静地指出了两道墙。
 
@@ -79,30 +79,30 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">Part 3</div>
-  <div class="ch-title">模型结构：改动最小的条件化，抛弃最彻底的文本</div>
+  <h2 class="ch-title">模型结构：改动最小的条件化，抛弃最彻底的文本</h2>
 
   Arc2Face 的方法章节读起来几乎有点"朴素"：没有新损失、没有新注意力机制、没有新网络结构，全部创新浓缩在两个决策里——<strong>条件怎么注入</strong>，以及<strong>数据从哪来</strong>。我们先看注入。
 
   <h3 class="section-title">3.1 特征提取：冻结的 ArcFace，唯一的真相来源</h3>
 
-  给定裁剪对齐后的人脸图 $x \in \mathbb{R}^{H \times W \times C}$，用一个预训练 ArcFace 网络 $\phi$ 提取身份嵌入：
+  给定裁剪对齐后的人脸图 \(x \in \mathbb{R}^{H \times W \times C}\)，用一个预训练 ArcFace 网络 \(\phi\) 提取身份嵌入：
 
-  $$
+  \[
   \mathbf{w} = \phi(x) \in \mathbb{R}^{512}
-  $$
+  \]
 
-  论文特别强调两点：$\phi$ 全程冻结、推理训练都不更新；并且<strong>只取最终 512 维输出，不碰任何中间层</strong> #Paraperas Papantoniou et al., 2024#。这是一个黑盒设定——理论上你可以换成任何 FR 网络。补充材料里作者用 AdaFace 嵌入重新跑了一遍评测协议，结论不变 #Kim et al., 2022#。选 ArcFace 的理由也很"识别侧"：角度间隔损失训出来的嵌入天然过滤姿态、表情、场景信息（这些全被当作类内变化压掉了），留下的恰好是"与身份强相关"的那部分信号。嵌入在使用前归一化到单位长度。
+  论文特别强调两点：\(\phi\) 全程冻结、推理训练都不更新；并且<strong>只取最终 512 维输出，不碰任何中间层</strong> #Paraperas Papantoniou et al., 2024#。这是一个黑盒设定——理论上你可以换成任何 FR 网络。补充材料里作者用 AdaFace 嵌入重新跑了一遍评测协议，结论不变 #Kim et al., 2022#。选 ArcFace 的理由也很"识别侧"：角度间隔损失训出来的嵌入天然过滤姿态、表情、场景信息（这些全被当作类内变化压掉了），留下的恰好是"与身份强相关"的那部分信号。嵌入在使用前归一化到单位长度。
 
   <h3 class="section-title">3.2 条件注入：借文本编码器的壳，装身份嵌入的魂</h3>
 
-  底座是 stable-diffusion-v1-5，它的条件通道设计为 CLIP 文本嵌入。Arc2Face 的做法不是加一条新分支，而是<strong>直接复用这条老通道</strong>：固定一条伪提示 "photo of a &lt;id&gt; person"，tokenize 后得到 token 序列，然后把 $\langle$id$\rangle$ 位置上的 token 嵌入替换成零填充到 768 维的 ArcFace 向量：
+  底座是 stable-diffusion-v1-5，它的条件通道设计为 CLIP 文本嵌入。Arc2Face 的做法不是加一条新分支，而是<strong>直接复用这条老通道</strong>：固定一条伪提示 "photo of a &lt;id&gt; person"，tokenize 后得到 token 序列，然后把 \(\langle\)id\(\rangle\) 位置上的 token 嵌入替换成零填充到 768 维的 ArcFace 向量：
 
-  $$
+  \[
   s = \{\mathbf{e}_1, \mathbf{e}_2, \mathbf{e}_3, \hat{\mathbf{w}}, \mathbf{e}_5\}, \qquad
   C = \tau(s) \in \mathbb{R}^{N \times 768}
-  $$
+  \]
 
-  其中 $\hat{\mathbf{w}} \in \mathbb{R}^{768}$ 是 $\mathbf{w} \in \mathbb{R}^{512}$ 零填充的结果，$\mathbf{e}_i \in \mathbb{R}^{768}$ 是 CLIP 词嵌入，$\tau$ 是<strong>被微调的</strong> CLIP 文本编码器，$N$ 是 tokenizer 的最大句长 #Paraperas Papantoniou et al., 2024#。输出序列 $C$ 照常通过交叉注意力进入 UNet——SD 的 UNet 一行都不用改。
+  其中 \(\hat{\mathbf{w}} \in \mathbb{R}^{768}\) 是 \(\mathbf{w} \in \mathbb{R}^{512}\) 零填充的结果，\(\mathbf{e}_i \in \mathbb{R}^{768}\) 是 CLIP 词嵌入，\(\tau\) 是<strong>被微调的</strong> CLIP 文本编码器，\(N\) 是 tokenizer 的最大句长 #Paraperas Papantoniou et al., 2024#。输出序列 \(C\) 照常通过交叉注意力进入 UNet——SD 的 UNet 一行都不用改。
 
   <div class="photo">
     <img src="media/images/arc2face-2024/arc2face.webp" alt="Arc2Face 方法总览：检测裁剪人脸、ArcFace 提取 ID 嵌入、伪提示 token 替换、CLIP 编码器与 UNet 微调、输出生成" loading="lazy">
@@ -111,17 +111,17 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
   为什么不学 PhotoMaker、Face0、DreamIdentity 那样用一个小 MLP 把 512 维投影到 CLIP 空间 #Li et al., 2023#？作者的论证很实际：SD 的 UNet 从预训练起就在"吃"CLIP 编码器产出的嵌入分布，让同一个编码器去消化 ArcFace 向量，是顺着模型已有习惯的自然延伸；MLP 则要从头学一个到 CLIP 潜空间的映射。消融实验站在他们这边：同样训练预算下，4 层 MLP 版的生成 ID 相似度明显更低（详见 Part 6）#Paraperas Papantoniou et al., 2024#。
 
-  还有一个不显眼的好处：$\tau$ 是带 self-attention 的 Transformer，$\hat{\mathbf{w}}$ 注入后，ID 信息会扩散到输出序列的每个位置，等于给 UNet 的每一层交叉注意力都喂了"加了工"的身份信号——比单 token 的 MLP 投影丰富得多。
+  还有一个不显眼的好处：\(\tau\) 是带 self-attention 的 Transformer，\(\hat{\mathbf{w}}\) 注入后，ID 信息会扩散到输出序列的每个位置，等于给 UNet 的每一层交叉注意力都喂了"加了工"的身份信号——比单 token 的 MLP 投影丰富得多。
 
   <h3 class="section-title">3.3 训练目标：标准得不能再标准的去噪损失</h3>
 
   值得划重点的是这里<strong>没有任何 ID 专用损失</strong>。没有 ID 相似度损失、没有感知损失、没有对抗损失——条件化的全部压力都压在交叉注意力上，训练目标就是 LDM 的原始形态：
 
-  $$
+  \[
   \mathcal{L} = \mathbb{E}_{x_t, t, \epsilon \sim \mathcal{N}(\mathbf{0}, \mathbf{I})} \left[ \| \epsilon - \epsilon_\theta(x_t, t) \|_2^2 \right]
-  $$
+  \]
 
-  其中 $\epsilon_\theta$ 是去噪 UNet，条件版本为 $\epsilon_\theta(z_t, t, C)$（$z = \mathcal{E}(x)$ 是 VAE 潜码）#Paraperas Papantoniou et al., 2024#。这延续了 Kansy 等人 2023 年的观察：只要条件信号本身足够有信息量，条件扩散模型不需要额外的身份损失就能学会 embedding-to-image 映射 #Kansy et al., 2023#。Arc2Face 把这个观察推到了 100 万身份的规模上。
+  其中 \(\epsilon_\theta\) 是去噪 UNet，条件版本为 \(\epsilon_\theta(z_t, t, C)\)（\(z = \mathcal{E}(x)\) 是 VAE 潜码）#Paraperas Papantoniou et al., 2024#。这延续了 Kansy 等人 2023 年的观察：只要条件信号本身足够有信息量，条件扩散模型不需要额外的身份损失就能学会 embedding-to-image 映射 #Kansy et al., 2023#。Arc2Face 把这个观察推到了 100 万身份的规模上。
 
   {{< mermaid >}}
   graph LR
@@ -144,9 +144,9 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
   WebFace42M 解决了"身份多样性"，但它的人脸是 FR 训练模板：112×112、只裁到眉眼到下巴的紧致区域，而 SD v1.5 需要 512×512 级别的输入。论文的解法是一条相当豪放的离线流水线：用 GFPGAN v1.4——一个带对抗损失与 ID 保持损失的盲人脸恢复 GAN——对 WebFace42M 的相当大一部分做退化去除加 4 倍上采样，恢复到 448×448：
 
-  $$
+  \[
   \hat{x} = \gamma(x), \qquad \gamma = \text{GFPGAN v1.4}
-  $$
+  \]
 
   受算力限制，最终恢复出约 <strong>2100 万张图、100 万个身份</strong> #Paraperas Papantoniou et al., 2024# #Wang et al., 2021#。这 2100 万张仍然只是紧裁剪的人脸区域，构图上"顶天立地"。于是再加第二阶段：在构图更自由的 FFHQ 与 CelebA-HQ 上继续微调，把输出拉到完整人脸构图。最终模型生成 512×512、FFHQ 对齐的图像 #Paraperas Papantoniou et al., 2024#。
 
@@ -158,7 +158,7 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">Part 4</div>
-  <div class="ch-title">Training Pipeline：两阶段 2100 万图的算力豪赌</div>
+  <h2 class="ch-title">Training Pipeline：两阶段 2100 万图的算力豪赌</h2>
 
   完整训练分两阶段，先把 ID 先验吃透，再把画面质量补上。
 
@@ -198,11 +198,11 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">Part 5</div>
-  <div class="ch-title">Inference Pipeline：从一个向量到任意场景的脸</div>
+  <h2 class="ch-title">Inference Pipeline：从一个向量到任意场景的脸</h2>
 
   <h3 class="section-title">5.1 标准链路：四步出图</h3>
 
-  推理的完整输入准备只有四步：(1) InsightFace antelopev2 检测并对齐人脸；(2) 冻结 IR-100 ArcFace 提取 512 维嵌入；(3) 归一化到单位长度、零填充到 768 维；(4) 塞进伪提示的 $\langle$id$\rangle$ 位置。随后是标准 SD 采样：<strong>DPM-Solver，25 步，classifier-free guidance 尺度 3</strong>——论文说这是经验上"产生高度真实图像"的组合 #Paraperas Papantoniou et al., 2024# #Lu et al., 2022#。输出 512×512、FFHQ 对齐。CFG 在这里语义有点特殊：模型已经没有文本概念，无条件的对照分支同样来自伪提示路径——CFG 更像是在调"贴嵌入的力度"。
+  推理的完整输入准备只有四步：(1) InsightFace antelopev2 检测并对齐人脸；(2) 冻结 IR-100 ArcFace 提取 512 维嵌入；(3) 归一化到单位长度、零填充到 768 维；(4) 塞进伪提示的 \(\langle\)id\(\rangle\) 位置。随后是标准 SD 采样：<strong>DPM-Solver，25 步，classifier-free guidance 尺度 3</strong>——论文说这是经验上"产生高度真实图像"的组合 #Paraperas Papantoniou et al., 2024# #Lu et al., 2022#。输出 512×512、FFHQ 对齐。CFG 在这里语义有点特殊：模型已经没有文本概念，无条件的对照分支同样来自伪提示路径——CFG 更像是在调"贴嵌入的力度"。
 
   <h3 class="section-title">5.2 嵌入的四种玩法：单图只是开始</h3>
 
@@ -235,7 +235,7 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">Part 6</div>
-  <div class="ch-title">实验验证：CSIM 分布大战与一场反记忆自证</div>
+  <h2 class="ch-title">实验验证：CSIM 分布大战与一场反记忆自证</h2>
 
   <h3 class="section-title">6.1 评测协议：把文本方法拉到同一条起跑线</h3>
 
@@ -339,7 +339,7 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">Part 7</div>
-  <div class="ch-title">讨论与启发：CSIM 的地板、天花板与闭环</div>
+  <h2 class="ch-title">讨论与启发：CSIM 的地板、天花板与闭环</h2>
 
   现在可以把开头的论辩收拢了。Arc2Face 对"数字人身份一致性"这个主题的启示可以压成三句话。
 
@@ -406,7 +406,7 @@ paper_code: "开源：github.com/foivospar/Arc2Face；权重托管于 HuggingFac
 
 <div class="ch fade-in">
   <div class="ch-label">系列导航</div>
-  <div class="ch-title">数字人论文精读系列</div>
+  <h2 class="ch-title">数字人论文精读系列</h2>
 
   <div class="chapter-nav">
     <a class="nav-card nav-prev" href="collaborative-face-experts-2025.html"><span class="nav-arrow">←</span><span class="nav-label">上一篇</span><span class="nav-title">数字人论文精读（六十四）：MoFE</span></a>

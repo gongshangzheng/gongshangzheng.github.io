@@ -1,7 +1,6 @@
 /* drawio-init — interactive .drawio.svg / .drawio viewer with static fallback.
    Registry entry "drawio-viewer" (config.json shortcode_deps) injects this file
-   plus the vendored viewer-static.min.js (assets/js/drawio-viewer/, kept in
-   sync by scripts/vendor-drawio-viewer.js) only into pages that contain
+   plus the vendored viewer-static.min.js (assets/js/drawio-viewer/) only into pages that contain
    data-drawio=. The viewer is served with a blocking <script> tag before this
    file, so window.GraphViewer is normally defined immediately; the poll below
    only covers the degraded case where the vendored file failed to load.

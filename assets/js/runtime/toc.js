@@ -27,6 +27,8 @@
   function expandSidebar() {
     sidebar.classList.remove('toc-collapsed');
     sidebar.classList.add('toc-expanded');
+    toggleBtn.setAttribute('aria-expanded', 'true');
+    toggleBtn.setAttribute('aria-label', '收起目录');
     var savedWidth = localStorage.getItem('toc-width');
     var w = savedWidth ? parseInt(savedWidth) : 250;
     setSidebarWidth(w);
@@ -38,6 +40,8 @@
   function collapseSidebar() {
     sidebar.classList.remove('toc-expanded');
     sidebar.classList.add('toc-collapsed');
+    toggleBtn.setAttribute('aria-expanded', 'false');
+    toggleBtn.setAttribute('aria-label', '展开目录');
     clearSidebarWidth();
     localStorage.setItem('toc-collapsed', 'true');
   }
@@ -70,10 +74,12 @@
     expandSidebar();
   }
 
-  // Resize handle
+  // Resize handle (pointer + keyboard)
   var resizeHandle = document.querySelector('.toc-resize-handle');
   if (resizeHandle) {
-    resizeHandle.addEventListener('mousedown', function(e) {
+    resizeHandle.setAttribute('tabindex', '0');
+    resizeHandle.setAttribute('aria-label', '调整侧边栏宽度');
+    resizeHandle.addEventListener('pointerdown', function(e) {
       e.preventDefault();
       if (sidebar.classList.contains('toc-collapsed')) return;
       var startX = e.clientX;
@@ -81,20 +87,29 @@
       document.body.style.cursor = 'col-resize';
       document.body.style.userSelect = 'none';
 
-      function onMove(e) {
-        var newWidth = startWidth + (e.clientX - startX);
+      function onMove(ev) {
+        var newWidth = startWidth + (ev.clientX - startX);
         newWidth = Math.max(180, Math.min(600, newWidth));
         setSidebarWidth(newWidth);
       }
       function onUp() {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
         localStorage.setItem('toc-width', sidebar.offsetWidth);
       }
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
+    });
+    resizeHandle.addEventListener('keydown', function(e) {
+      if (sidebar.classList.contains('toc-collapsed')) return;
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      var delta = e.key === 'ArrowRight' ? 16 : -16;
+      var next = Math.max(180, Math.min(600, sidebar.offsetWidth + delta));
+      setSidebarWidth(next);
+      localStorage.setItem('toc-width', next);
     });
   }
 
@@ -110,10 +125,12 @@
     categorySection.style.flex = '0 0 calc(' + (100 - percent) + '% - 4px)';
   }
   if (tocSection && categorySection && splitHandle) {
+    splitHandle.setAttribute('tabindex', '0');
+    splitHandle.setAttribute('aria-label', '调整目录与分类高度比例');
     var savedRatio = parseFloat(localStorage.getItem('toc-category-split-ratio'));
     if (!isNaN(savedRatio)) setTocSplitRatio(savedRatio);
 
-    splitHandle.addEventListener('mousedown', function(e) {
+    splitHandle.addEventListener('pointerdown', function(e) {
       e.preventDefault();
       if (sidebar.classList.contains('toc-collapsed')) return;
       var sidebarRect = sidebar.getBoundingClientRect();
@@ -133,8 +150,8 @@
         setTocSplitRatio(ratio);
       }
       function onUp() {
-        document.removeEventListener('mousemove', onMove);
-        document.removeEventListener('mouseup', onUp);
+        document.removeEventListener('pointermove', onMove);
+        document.removeEventListener('pointerup', onUp);
         splitHandle.classList.remove('is-dragging');
         document.body.style.cursor = '';
         document.body.style.userSelect = '';
@@ -143,9 +160,21 @@
         var total = tocRect.height + catRect.height;
         if (total > 0) localStorage.setItem('toc-category-split-ratio', tocRect.height / total);
       }
-      document.addEventListener('mousemove', onMove);
-      document.addEventListener('mouseup', onUp);
+      document.addEventListener('pointermove', onMove);
+      document.addEventListener('pointerup', onUp);
       onMove(e);
+    });
+    splitHandle.addEventListener('keydown', function(e) {
+      if (sidebar.classList.contains('toc-collapsed')) return;
+      if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+      e.preventDefault();
+      var tocRect = tocSection.getBoundingClientRect();
+      var catRect = categorySection.getBoundingClientRect();
+      var total = tocRect.height + catRect.height;
+      var cur = total > 0 ? tocRect.height / total : 0.45;
+      var next = Math.max(0.18, Math.min(0.82, cur + (e.key === 'ArrowDown' ? 0.05 : -0.05)));
+      setTocSplitRatio(next);
+      localStorage.setItem('toc-category-split-ratio', next);
     });
   }
 
@@ -170,11 +199,13 @@
   // Every level — including the root "Categories" — is a JS-driven link with data-path.
   function renderBreadcrumb(tree, path) {
     var parts = [];
-    parts.push('<a class="category-breadcrumb-link category-breadcrumb-root" href="#" data-path="[]">Categories</a>');
+    var isRoot = path.length === 0;
+    parts.push('<button type="button" class="category-breadcrumb-link category-breadcrumb-root' + (isRoot ? ' category-breadcrumb-current' : '') + '"' + (isRoot ? ' aria-current="location"' : '') + ' data-path="[]">Categories</button>');
     path.forEach(function(name, index) {
       var partialPath = path.slice(0, index + 1);
-      parts.push('<span class="category-breadcrumb-sep"> / </span>');
-      parts.push('<a class="category-breadcrumb-link' + (index === path.length - 1 ? ' category-breadcrumb-current' : '') + '" href="#" data-path="' + escapeHtmlText(JSON.stringify(partialPath)) + '">' + escapeHtmlText(name) + '</a>');
+      var isCurrent = index === path.length - 1;
+      parts.push('<span class="category-breadcrumb-sep" aria-hidden="true"> / </span>');
+      parts.push('<button type="button" class="category-breadcrumb-link' + (isCurrent ? ' category-breadcrumb-current' : '') + '"' + (isCurrent ? ' aria-current="location"' : '') + ' data-path="' + escapeHtmlText(JSON.stringify(partialPath)) + '">' + escapeHtmlText(name) + '</button>');
     });
     return parts.join('');
   }

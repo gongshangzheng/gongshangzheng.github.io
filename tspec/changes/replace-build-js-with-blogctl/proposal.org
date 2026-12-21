@@ -1,0 +1,56 @@
+#+TITLE: Proposal: 以 Go 单二进制 blogctl build 全面替代静态构建管线
+
+* Why
+
+当前博客仓库 ~gongshangzheng.github.io~ 的运维 CLI、校验规则、媒体入库与 Mermaid 预渲染已经由纯 Go 单二进制 ~blogctl~ 承担，而静态站点构建主体仍停留在 Node.js（~build.js~ 与 ~lib/~ 下的 29 个 JS 文件，合计约 6,500 行），CI 也因此必须安装 Node.js 与 npm 依赖并维护两套构建与校验入口。
+
+本次变更把静态站点构建的全部职责彻底迁入 ~tools/blogctl/~（~blogctl build~），删除 ~build.js~、~lib/~ 及对应 Node 构建测试与调用点，不保留任何兼容层、回退路径或双轨入口。
+
+* What Changes
+
+- 在 ~tools/blogctl/internal/build/~ 中完整实现静态站点构建管线，暴露 ~blogctl build~（支持 ~--full~、~--verbose~ 与 ~--root~）并在构建结束后直接调用进程内 ~internal/lint~ 完成校验：
+  - 基础层：~config~、~utils~（目录遍历、复制、产物清理）、~parser~（YAML/TOML frontmatter 与列表字段解析）、~build-cache~、~build-fingerprint~。
+  - 内容变换层：~article-slugs~、~category-paths~、~taxonomy~、~math~（正则包裹 MathJax 定界符）、~numbering~、~toc~、~replace~（shortcode、引用与链接展开）、~asset-detect~、~shortcodes/plots~、~canvas/jsoncanvas~。
+  - 媒体与索引层：~media-images~（只读尺寸登记表与派生图引用校验，沿用 ~blogctl media ingest~ 生成的产物）、~post-graph-db~。
+  - 页面与产物生成层：~articles~、~page~、~post-list~、~taxonomy-pages~、~meta~、~scripts~、~feeds~（RSS 与搜索索引）、~post-graph~、~transform~、~reports~、~slides~，并对接既有 ~internal/render~ 的 Mermaid 构建期 SVG 预渲染。
+- 引入两个纯 Go 依赖（保持 ~CGO_ENABLED=0~ 静态编译）：
+  - ~github.com/yuin/goldmark~：替代 Markdown 解析（开启 GFM 与表格扩展），用于文章与 jsoncanvas 节点渲染。
+  - ~github.com/mozillazg/go-pinyin~：替代中文分类名转拼音 slug。
+- 彻底移除 Node 构建与相关调用点，不保留兼容层或回退逻辑：
+  - 删除 ~build.js~、~lib/~ 全目录及 ~tests/lint-html.test.js~ 等仅服务于旧 JS 构建模块的单元测试。
+  - 从 ~package.json~ 中移除 ~marked~、~pinyin-pro~、~sharp~、~mathjax~ 及旧构建脚本，或在无剩余 Node 脚本时仅保留确实需要的开发工具。
+  - 更新 ~.github/workflows/deploy.yml~，直接以 Go 编译或安装 ~blogctl~ 并执行 ~blogctl build~ 与 ~blogctl lint~，移除 ~setup-node~ 与 ~npm ci~。
+  - 更新仓库内 Skill、~AGENTS.md~、~preview.js~ 或本地预览入口以及 ~blogctl~ 报错信息，统一指向 ~blogctl build~ 与 ~blogctl lint~，不保留对旧入口的说明或提示。
+- 以现有 ~public/~ 产物结构与渲染输出为回归基线，验证 Go 构建生成的 HTML、CSS/JS 注入、分类页、RSS、搜索索引、post-graph、reports 与 slides 输出一致。
+
+* Non-Goals
+
+- 本变更不修改 ~assets/css/~、~assets/js/~ 或 ~src/~ 模板的视觉样式与前端交互。
+- 本变更不把浏览器端轻量原生 JS 改为 Wasm。
+- 本变更不引入任何兼容包装脚本、fallback 分支或在代码/文档/报错中保留旧入口的历史说明。
+
+* Capabilities
+** New Capabilities
+- ~blogctl/site-builder~: ~blogctl build~ 全量与增量构建管线，覆盖全部 ~lib/~ 能力并在进程内复用 ~internal/lint~ 与 ~internal/render~。
+
+** Modified Capabilities
+- ~blogctl/ops-commands~: 构建与 lint 入口统一收口到 ~blogctl build~ 与 ~blogctl lint~，CI 与文档不再出现 Node 构建链路。
+
+* Impact
+
+- Go 模块：~tools/blogctl/~ 新增 ~internal/build/~ 及若干子包；~go.mod~ 引入 ~goldmark~ 与 ~go-pinyin~（保持 ~CGO_ENABLED=0~）。
+- 仓库清理：删除 ~build.js~、~lib/~ 及仅测试 ~lib/~ 的旧测试文件。
+- CI：~.github/workflows/deploy.yml~ 切换为 Go 工具链执行 ~blogctl build~。
+- 文档与 Skill：同步更新 ~AGENTS.md~ 及相关 ~.agents/skills/~ 中的构建/校验命令引用。
+
+* Decisions Required Before Implementation
+
+1. 依赖确认：是否同意在 ~tools/blogctl/go.mod~ 中引入纯 Go 依赖 ~github.com/yuin/goldmark~ 与 ~github.com/mozillazg/go-pinyin~（仍保持 ~CGO_ENABLED=0~ 单二进制）？
+2. 关联 Node 入口处理：~preview.js~（298 行）和 ~tests/run.js~（JS 侧测试集）是否在本次变更中一并迁入 ~blogctl serve~ / ~go test~ 并彻底清除根目录 ~package.json~ 与 ~node_modules~，还是本次先只删除 ~build.js~ + ~lib/~？
+3. 正交语法规范定稿（一次性替换，不保留旧语法兼容）：
+   - 标题层级：唯一使用原生 ~h1~（页面标题，frontmatter 生成）→ ~h2~（章）→ ~h3~（节）→ ~h4~（小节），取消 ~.ch-title~ / ~.ch-subtitle~ / ~.section-title~ 伪标题 ~div~ 以及标题层级自动上移逻辑。
+   - 数学公式：统一为行内 ~$...$~ 与块级 ~$$...$$~（多行用 ~$$\begin{aligned}...\end{aligned}$$~）。
+   - 引用与链接：统一归入 ~[[...]]~ / ~[@key]~：文献引用 ~[@key]~、页内编号引用 ~[[sec:key]]~ / ~[[fig:key]]~ / ~[[tab:key]]~、站内文章 ~[[@标题|显示文字]]~、显式路径 ~[[path#anchor|显示文字]]~。
+   - 指令 / 短代码：统一 ~{{< ... >}}~ 只保留原生 HTML/Markdown 无法表达的能力（~mermaid~、~plot~、~doc~、~embed~、~list~、~graph~），合并 ~docref/docpage/docpages~ 为 ~doc~、合并 ~jsxgraph/functionplot~ 为 ~plot~，取消与原生标签重复的 ~details~ 与 ~bg~ 短代码。
+   - 视觉容器：纯 HTML + CSS class，构建器不做隐式 DOM 搬运。
+   是否按上述语法规范一并写入 ~specs/~、~internal/build/~ 与 ~blog-syntax~？

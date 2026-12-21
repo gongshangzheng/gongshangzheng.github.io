@@ -10,7 +10,6 @@ permissions:
   pages: write
   id-token: write
 
-# 新 push 会取消还在跑的旧部署，避免排队叠加
 concurrency:
   group: pages-deploy
   cancel-in-progress: true
@@ -27,40 +26,22 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Setup Go
+        uses: actions/setup-go@v5
         with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: package-lock.json
+          go-version: '1.24'
+          cache-dependency-path: tools/blogctl/go.sum
 
-      - name: Install dependencies
-        # --prefer-offline：命中 setup-node 的 npm cache 时不再回源，装依赖从 ~40s 降到几秒
-        run: npm ci --prefer-offline --no-audit --no-fund
+      - name: Build blogctl
+        working-directory: tools/blogctl
+        run: CGO_ENABLED=0 go build -o /tmp/blogctl ./cmd/blogctl
 
-      # 图片派生档（.w960/.w1600）与尺寸缓存按内容哈希复用：
-      # 命中时复用 public/media 下已生成的 .w*.webp 派生图，避免 CI 反复通过 sharp 重编未改动的大图
-      - name: Cache image derivatives
-        uses: actions/cache@v4
-        with:
-          path: |
-            .cache/image-dims.json
-            .cache/image-variants.json
-            public/media/**/*.w*.webp
-          key: media-derivatives-${{ hashFiles('data/media-dims.json', 'data/media-variants.json') }}
-          restore-keys: |
-            media-derivatives-
+      - name: Build site
+        run: /tmp/blogctl build --full --root .
 
-      # 先构建再测试：性能门禁校验的是产物（体积预算、图片属性、按需注入），
-      # 放在构建前等于没跑
-      - name: Build
-        run: npm run build
+      - name: Lint site
+        run: /tmp/blogctl lint --root .
 
-      - name: Test
-        run: npm test
-
-      # 直接以 artifact 部署 Pages：不再维护 gh-pages 分支，
-      # 也不再触发单独的 pages-build-deployment 第二次构建
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:

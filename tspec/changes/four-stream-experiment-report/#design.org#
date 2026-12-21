@@ -1,0 +1,95 @@
+#+TITLE: Design: 四流数字人实验报告文章结构与重构方案
+
+* 1. 设计目标与组织原则
+
+本次重构以三项写作原则为约束。第一，*单一主题原则*：每一章和每一小节只围绕一个核心对象展开，不把背景、数据、架构与实验路线堆入同一章。第二，*概念前置原则*：凡在表格、图注、实验章节或结论中出现的术语、代号、数据集单元、同步流符号和评测口径，均须在首次引用前完成完整定义。第三，*自明性与可校验引用原则*：正文使用 ~{{sec:<key>}}~、~{{fig:<key>}}~ 与 ~{{tab:<key>}}~ 占位符自动生成编号和页内链接，不再手写死章号或节号。
+
+本报告与 ~2026-12-15~ 技术报告保持分工：技术报告负责宏观理论、候选建模改进与科学假设注册；本实验报告聚焦第一阶段四流头肩基线的实际数据、上游代码约定、实测结果、可视化与证据审计，并在前部四章补齐独立阅读本报告所需的完整定义。
+
+* 2. 完整文章结构
+
+以下按最终渲染的章节顺序逐章定义每章职责、小节划分与关键内容。全部实验章（第 5–10 章）统一保留「背景与目的 → 实验路线/设计 → 实验过程 → 实验结果」的内部推进顺序。
+
+** 第 1 章：背景与问题定义（锚点 ~#intro~）
+
+本章建立研究语境与数学问题边界，不混入具体数据集细节、网络结构或阶段排期。
+
+*** 1.1 研究背景（~#research-background~）
+
+对比传统单工数字人与实时全双工对话数字人的交互差异，说明单工串行流程在静听反馈与插话停音上的局限，并交代本实验报告承接 ~2026-12-15~ 技术报告第一阶段头肩闭环的定位。
+
+*** 1.2 问题定义（~#problem-definition~）
+
+形式化给出零前瞻因果序列预测任务：在离散时间步 \(t\)（\(\Delta t = 80\text{ ms}\)，12.5 Hz）上，给定历史观测 \(\mathcal{H}_t\) 与即将播出的下一段 Agent 音频包 \(a_a(t+1)\)，预测下一时间步的 20 维低维动作系数 \(\hat{m}_a(t+1)\in\mathbb{R}^{20}\)。正文须依次解释输入域、输出域、为何预测低维动作系数而非原始像素视频、因果截止时刻 \(D_t\)、基线优化目标（MSE）与后续概率生成目标（Flow Matching），以及离线审计与在线因果推理的口径差异。
+
+*** 1.3 核心研究问题与工程约束（~#core-questions-constraints~）
+
+列出本系列实验依次回答的四个具体问题（数据裁剪入库、冻结编码器保真度、确定性基线损失空间与滚动/KV 行为、生成头/RoPE/计划采样消融），并列出三项硬约束（离线审计与在线因果分离、预处理协议与缓存隔离、远程 GPU 与现役服务隔离）。
+
+** 第 2 章：数据集与四条同步流（锚点 ~#data-and-streams~）
+
+本章专门定义输入数据的物理来源与张量抽象，不混入网络主干设计或实验排期。
+
+*** 2.1 数据集定义：Seamless Interaction（~#dataset-seamless~）
+
+完整定义数据集来源（Seamless Interaction 双人对话音画库）、禁训集边界（HDTF 与主播说联播仅作评测）、基本物理样本单元 ~dyad~（双路 ~1080×1920~ 25 fps 竖屏视频与双路音轨，映射为 ~user~ 与 ~agent~）、显式缺失规则（检测失败/多框歧义/低分不沿用旧值顶替）、有效区间 ~valid_span~（双角色均无缺失且连续 ≥ 50 步 = 4.0 s），以及 Stage B 校验通过的 102 个 ~dyad~（190 个 ~valid_span~、228,415 个有效步、5.0759 h、32 名独立参与者）按人零重叠隔离分桶（78 train / 11 val / 13 test）。
+
+*** 2.2 四条同步流定义（~#four-sync-streams~）
+
+逐项定义四条严格时间对齐的信号流：用户声音流 \(a_u(t)\in\mathbb{R}^{1024}\)、用户动作流 \(m_u(t)\in\mathbb{R}^{20}\)、Agent 实播声音流 \(a_a(t)\in\mathbb{R}^{1024}\) 与 Agent 实显动作流 \(m_a(t)\in\mathbb{R}^{20}\)。每条流均交代物理来源、编码器与抽取接口、维度、采样率、缺失语义以及训练期与推理期的差异；附四流定义对照表 ~tab:four-stream-defs~，并明确区分 12.5 Hz 训练/预测网格与 25 fps 像素重建审计网格；末尾复用四流时间步展开示意图 ~fig:four-stream-baseline-detail-ref~。
+
+** 第 3 章：基线系统架构与接口（锚点 ~#baseline-architecture~）
+
+本章将第 2 章的四条同步流接入具体系统与最小网络主干，明确冻结边界与前向张量维度。
+
+*** 3.1 系统总览与冻结语音基座接口（~#system-backbone-ctx~）
+
+说明两阶段长期边界（第一阶段头肩动作闭环、第二阶段全身扩展），复用系统总览图 ~fig:system-overview-ref~。明确默认冻结语音基座 ~EdgeIn-Omni-2B~ 与动作分支之间的两条边界：读取侧截取 ~Qwen3-Omni~ 24 层音频编码器投影前的 1024 维内部特征；回填侧以实际播出 PCM 重采样重编码回填。复用架构图 ~fig:edgein-omni-ref~。
+
+*** 3.2 基线动作分支与滑窗输入矩阵（~#baseline-dataflow-ctx~）
+
+说明最近 2.0 s（25 步，80 ms/步）滑窗如何将四流拼成 ~25×2088~ 输入矩阵、经线性投影降至 256 维并送入 4 层因果 Transformer，再与待播 Agent 音频 1024 维特征拼接为 1280 维条件向量，输出 20 维 FLOAT 动作系数并经冻结 ~512×20~ 正交基展开渲染。复用数据流图 ~fig:four-stream-baseline-ref~、矩阵图 ~fig:input-stream-matrix-ref~ 与动作头渲染图 ~fig:action-head-render-ref~。
+
+** 第 4 章：四阶段实验路线（锚点 ~#experiment-roadmap~）
+
+本章独立交代实验顺序、依赖判定门与导航目录。说明 Stage A（数据裁剪与冻结编码器核验）、Stage B（~feature_store~ 入库、归一化统计与两档过拟合验证）、Stage C（双卡基线训练、损失空间对照与滚动/KV/配对干预评测）与 Stage D（条件流匹配头、RoPE 与单步计划采样消融）的先后门禁关系。放置因果截止时刻图 ~fig:causal-boundary-ref~、实验导航表 ~tab:experiment-toc~（全部使用 ~{{sec:<key>}}~ 自动链接占位符）与实验路线图 ~fig:experiment-roadmap-ref~。
+
+** 第 5 章：实验一：数据预处理与人脸裁剪核验（锚点 ~#preprocessing~）
+
+保留现有结构：背景与目的（~#exp1-bg~）、FLOAT 官方几何与 K5 线性插值（~#k5-geometry~）、在线因果版本与离线口径的差别（~#causal-crop~）、真实裁剪样例与门禁观察（~#crop-samples~）、拒绝诊断与前置正方形窗口评估设计（~#prep-design~）、实验进行（~#prep-execution~）、实验效果（~#prep-results~）与可视化展示（~#prep-viz~）。
+
+** 第 6 章：实验二：冻结动作编码器重建对照（锚点 ~#reconstruction~）
+
+保留现有结构：背景与目的（~#exp2-bg~）、对照设置（~#setup~）、管道正确性先于画质（~#pipeline~）、运动方向修复的对照（~#direction-fix~）与两套裁剪的交叉对照（~#crop-cross~）。
+
+** 第 7 章：实验三：Stage B 数据收官、归一化统计与两档过拟合验证（锚点 ~#stage-b-sanity~）
+
+保留现有结构：背景与目的（~#exp3-bg~）、Stage B 收官统计与协议一致性（~#stageb-store~）、train-only 归一化统计与方差跨度（~#stageb-norm~）与 2-Tier 过拟合 Sanity Check 实测（~#stageb-overfit~）。
+
+** 第 8 章：实验四：Stage C 基线训练、损失空间对照与诊断评测（锚点 ~#stage-c-raw-vs-std~）
+
+保留现有结构：背景与目的（~#exp4-bg~）、损失空间对照实验设计（~#stagec-design~）、实测结果对照与收敛曲线（~#stagec-results~）、损失空间结论与 0.95 裁剪口径重打分注记（~#stagec-conclusion~）、连续滚动/KV Cache/配对干预评测指标定义（~#stagec-metrics-def~）与实测评测结果（~#stagec-rollout-eval~）。
+
+** 第 9 章：实验五：Stage D 条件流匹配生成头（FM-10）消融（锚点 ~#stage-d-fm10~）
+
+保留现有结构：背景与目的（~#exp5-bg~）、实验路线与过程（~#staged-fm10-setup~）、单步与连续滚动结果对照（~#staged-fm10-results~）与配对干预敏感性对照与本轮结论（~#staged-fm10-replay~）。
+
+** 第 10 章：实验六：Stage D 相对位置编码（RoPE）与单步计划采样（SS-0.5）消融（锚点 ~#stage-d-rope-ss~）
+
+保留现有结构：背景与目的（~#exp6-bg~）、实验路线与过程与结果分析。
+
+** 第 11 章：结论汇总、适用范围与下一步（锚点 ~#summary~）
+
+保留现有结构，为 ~<h2 class="ch-title">~ 补充 ~data-sec-id="summary"~，供第 4 章导航目录自动链接。
+
+** 第 12 章：证据标注与未验证项（锚点 ~#evidence~）
+
+保留现有结构，为 ~<h2 class="ch-title">~ 补充 ~data-sec-id="evidence"~，集中标注机器、Git commit、SHA-256、产物目录与未验证项。
+
+* 3. 锚点与自动编号兼容设计
+
+全部已有章节和小节的 ~id~ 锚点保持不变（~#intro~、~#system-backbone-ctx~、~#baseline-dataflow-ctx~、~#preprocessing~ 至 ~#evidence~），仅新增第 1–4 章拆分所需的语义锚点（~#research-background~、~#problem-definition~、~#core-questions-constraints~、~#data-and-streams~、~#dataset-seamless~、~#four-sync-streams~、~#baseline-architecture~、~#experiment-roadmap~）。所有新建 ~<section class="ch">~ 启用 ~data-auto-sec~ 并声明 ~data-sec-id~；第 4 章导航表 ~tab:experiment-toc~ 中不再手写章号，统一改用 ~{{sec:<key>}}~ 由 ~lib/numbering.js~ 渲染为可点击的 ~<a class="sec-ref" href="#<key>">~。
+
+* 4. 验收策略
+
+结构调整完成后执行三项本地验收：（1）~node lib/lint-html.js src/reports/2026-12-20-four-stream-face-crop-and-reconstruction/index.html~ 报告 0 errors；（2）~node build.js~ 退出码为 0，且产物 HTML 中未展开 ~{{...}}~ 占位符数为 0；（3）核对生成 HTML 的 ~<h2>~ 章节列表严格匹配第 1–12 章顺序且无嵌套 ~<a>~ 标签。

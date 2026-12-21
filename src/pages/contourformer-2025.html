@@ -20,7 +20,7 @@ hero_sub: "arXiv 2025 · CRRC Times Electric"
 hero_tagline: "首个 DETR 范式的实时 contour-based 实例分割：sub-contour 解耦 + CFDR 概率分布精修"
 ---
 
-<div class="callout"><strong>一句话读懂</strong>：ContourFormer 把"用闭合多边形而非像素掩码做实例分割"这条 contour-based 老路线，第一次完整搬进 DETR 范式——它建在实时检测器 <strong>D-FINE</strong> 之上，把 bbox 回归扩成 contour 顶点回归，靠两件事同时拿到精度和速度：<strong>sub-contour 解耦</strong>（把 64 点轮廓切成 8 段、用加法复合 query 把自注意力复杂度从 $O((N_qN_c)^2)$ 压到 $O((N_q+N_c)^2)$，并让每段子轮廓的外接框引导 deformable cross-attention 自适应聚焦边界）和 <strong>CFDR</strong>（把每个轮廓点的位置建模成离散概率分布、跨层残差地逐步 sharpen）。SBD/COCO/KINS 三库全面刷新 contour-based SOTA，A30 上 512×512 达 24.6 FPS。<strong>一个诚实的限定</strong>：它是图像级、逐实例的方法，没有时序机制——本系列前三篇讲的是"视频"轮廓提取，本文是那条问题在图像侧的 contour 表示基础。#Yao et al., 2025#</div>
+<div class="callout"><strong>一句话读懂</strong>：ContourFormer 把"用闭合多边形而非像素掩码做实例分割"这条 contour-based 老路线，第一次完整搬进 DETR 范式——它建在实时检测器 <strong>D-FINE</strong> 之上，把 bbox 回归扩成 contour 顶点回归，靠两件事同时拿到精度和速度：<strong>sub-contour 解耦</strong>（把 64 点轮廓切成 8 段、用加法复合 query 把自注意力复杂度从 \(O((N_qN_c)^2)\) 压到 \(O((N_q+N_c)^2)\)，并让每段子轮廓的外接框引导 deformable cross-attention 自适应聚焦边界）和 <strong>CFDR</strong>（把每个轮廓点的位置建模成离散概率分布、跨层残差地逐步 sharpen）。SBD/COCO/KINS 三库全面刷新 contour-based SOTA，A30 上 512×512 达 24.6 FPS。<strong>一个诚实的限定</strong>：它是图像级、逐实例的方法，没有时序机制——本系列前三篇讲的是"视频"轮廓提取，本文是那条问题在图像侧的 contour 表示基础。#Yao et al., 2025#</div>
 
 <div class="photo">
   <img src="media/images/contourformer-2025/fig1.webp" alt="ContourFormer 整体架构 Overview" loading="lazy">
@@ -30,7 +30,7 @@ hero_tagline: "首个 DETR 范式的实时 contour-based 实例分割：sub-cont
 <!-- ============================================================ -->
 <div class="ch fade-in">
   <div class="ch-label">Part 1 · 引言</div>
-  <div class="ch-title">从 mask 到 contour：为什么需要一条 DETR 化的轮廓路线</div>
+  <h2 class="ch-title">从 mask 到 contour：为什么需要一条 DETR 化的轮廓路线</h2>
 
   <p>实例分割按"用什么表示一个实例"分成两大范式。主流的 <strong>mask-based</strong> 用像素级掩码——从 Mask R-CNN 的"先框后 mask"两阶段，到 YOLACT/SOLO/BlendMask 的无框直接预测，再到 MaskFormer/Mask2Former/Mask DINO 把它搬进 DETR 范式——精度高，但每个目标都要逐像素预测，算力与显存开销大、缺显式几何结构建模、实时吃力。#Yao et al., 2025# 另一条相对小众但持续活跃的是 <strong>contour-based</strong>：用稀疏边界点/多边形刻画实例，计算开销更小、自带显式几何结构。它又分极坐标（PolarMask #Xie et al., 2020#）与笛卡尔坐标两支，长期以来在大规模 benchmark 上精度追不上 mask-based。</p>
 
@@ -44,11 +44,11 @@ hero_tagline: "首个 DETR 范式的实时 contour-based 实例分割：sub-cont
 <!-- ============================================================ -->
 <div class="ch fade-in">
   <div class="ch-label">Part 2 · 问题定义</div>
-  <div class="ch-title">输出是一条 64 点闭合多边形，不是一张掩码</div>
+  <h2 class="ch-title">输出是一条 64 点闭合多边形，不是一张掩码</h2>
 
-  <p>给定一张 RGB 图像 $I\in\mathbb{R}^{H\times W\times 3}$，模型要为图中每个感兴趣实例输出两样东西：一个语义类别 $c$，和一条闭合多边形轮廓 $V=\{v_i\}_{i=0}^{N_v-1}$，其中每个边界点 $v_i=(x_i,y_i)$，共 $N_v=64$ 个点。#Yao et al., 2025# 也就是说，模型最终要为每个实例回归 $2N_v=128$ 个标量坐标——这比 mask 的 $H\times W$ 个值紧凑得多，也正是 contour-based 省算力的根源。</p>
+  <p>给定一张 RGB 图像 \(I\in\mathbb{R}^{H\times W\times 3}\)，模型要为图中每个感兴趣实例输出两样东西：一个语义类别 \(c\)，和一条闭合多边形轮廓 \(V=\{v_i\}_{i=0}^{N_v-1}\)，其中每个边界点 \(v_i=(x_i,y_i)\)，共 \(N_v=64\) 个点。#Yao et al., 2025# 也就是说，模型最终要为每个实例回归 \(2N_v=128\) 个标量坐标——这比 mask 的 \(H\times W\) 个值紧凑得多，也正是 contour-based 省算力的根源。</p>
 
-  <p>这个问题被严格定义成<strong>端到端集合预测</strong>：输入一张图，输出一个无序实例集合 $\{(c_k, V_k)\}_{k=1}^{K}$，集合大小由查询数 $N_q$ 上界（实现中 $N_q=300$）封顶，遵循 DETR 范式 #Carion et al., 2020#，不依赖 NMS、不依赖 anchor、不依赖 RoI pooling。训练用 Hungarian 一对一匹配；encoder 端只用 cls+bbox cost，decoder 端用类别预测、contour 点集相似度、外加 contour 外接框与 GT 框的相似度共同决定匹配。#Yao et al., 2025#</p>
+  <p>这个问题被严格定义成<strong>端到端集合预测</strong>：输入一张图，输出一个无序实例集合 \(\{(c_k, V_k)\}_{k=1}^{K}\)，集合大小由查询数 \(N_q\) 上界（实现中 \(N_q=300\)）封顶，遵循 DETR 范式 #Carion et al., 2020#，不依赖 NMS、不依赖 anchor、不依赖 RoI pooling。训练用 Hungarian 一对一匹配；encoder 端只用 cls+bbox cost，decoder 端用类别预测、contour 点集相似度、外加 contour 外接框与 GT 框的相似度共同决定匹配。#Yao et al., 2025#</p>
 
   <p>三个硬约束同时压在方法上：端到端无后处理、实时（A30 上 512×512 达 24.6 FPS）、在 SBD/COCO/KINS 上显著超越既有 contour-based SOTA（SBD 上比 TSnake 高 8.7 AP_vol）。#Yao et al., 2025# 要在一个 DETR decoder 里同时满足"准"和"快"，就得在 contour 怎么表示、怎么采样特征、怎么回归位置这三件事上动刀——这正是 Part 3 的两个核心创新要解决的。</p>
 
@@ -61,34 +61,34 @@ hero_tagline: "首个 DETR 范式的实时 contour-based 实例分割：sub-cont
 <!-- ============================================================ -->
 <div class="ch fade-in">
   <div class="ch-label">Part 3 · 模型结构与创新</div>
-  <div class="ch-title">D-FINE 基座 + sub-contour 解耦 + CFDR 概率精修</div>
+  <h2 class="ch-title">D-FINE 基座 + sub-contour 解耦 + CFDR 概率精修</h2>
 
   <h3 class="section-title">3.1 整体架构：把 bbox 回归扩成 contour 回归</h3>
 
-  <p>ContourFormer 明确声明"This framework is built upon the D-FINE object detection model and extends the regression of bounding boxes to the regression of contours"——直接基座是 D-FINE #Peng et al., 2024#，一个把 bbox 回归重定义成细粒度分布精修的实时 DETR 检测器。D-FINE 自己又是 DETR #Carion et al., 2020# + Deformable DETR #Zhu et al., 2021# + RT-DETR/HGNetv2 #Zhao et al., 2023# 系的产物。ContourFormer 借了 D-FINE 的 HGNetv2 主干、deformable attention 参数、denoising 训练、fine-grained distribution refinement 思想，再把"4 个 bbox 坐标的分布"扩成"$2N_v=128$ 个 contour 顶点的分布"。#Yao et al., 2025#</p>
+  <p>ContourFormer 明确声明"This framework is built upon the D-FINE object detection model and extends the regression of bounding boxes to the regression of contours"——直接基座是 D-FINE #Peng et al., 2024#，一个把 bbox 回归重定义成细粒度分布精修的实时 DETR 检测器。D-FINE 自己又是 DETR #Carion et al., 2020# + Deformable DETR #Zhu et al., 2021# + RT-DETR/HGNetv2 #Zhao et al., 2023# 系的产物。ContourFormer 借了 D-FINE 的 HGNetv2 主干、deformable attention 参数、denoising 训练、fine-grained distribution refinement 思想，再把"4 个 bbox 坐标的分布"扩成"\(2N_v=128\) 个 contour 顶点的分布"。#Yao et al., 2025#</p>
 
-  <p>架构分三段（见图 1）：Backbone（HGNetv2-B2 或 B3）抽多尺度特征 → Encoder（D-FINE 风格）出实例级 query $\{q_i^{\mathrm{ins}}\}$ 和初始 bbox，并<strong>用初始 bbox 的内切椭圆采样</strong>得到初始多边形 $V^0=\{v_i\}_{i=0}^{N_v-1}$（采样方法参考 Curve-GCN #Ling et al., 2019#）→ 把 $V^0$ 切成 $N_c=8$ 段 sub-contour，送进 $L$ 层 Transformer decoder（B2 用 $L=4$，B3 用 $L=6$）逐层精修，最后拼接成完整 contour 输出。整条路是单阶段前向，无 NMS、无后处理。#Yao et al., 2025#</p>
+  <p>架构分三段（见图 1）：Backbone（HGNetv2-B2 或 B3）抽多尺度特征 → Encoder（D-FINE 风格）出实例级 query \(\{q_i^{\mathrm{ins}}\}\) 和初始 bbox，并<strong>用初始 bbox 的内切椭圆采样</strong>得到初始多边形 \(V^0=\{v_i\}_{i=0}^{N_v-1}\)（采样方法参考 Curve-GCN #Ling et al., 2019#）→ 把 \(V^0\) 切成 \(N_c=8\) 段 sub-contour，送进 \(L\) 层 Transformer decoder（B2 用 \(L=4\)，B3 用 \(L=6\)）逐层精修，最后拼接成完整 contour 输出。整条路是单阶段前向，无 NMS、无后处理。#Yao et al., 2025#</p>
 
-  <p>这里有两个设计选择值得记下：第一，选 64 个边界点是离散化精度与回归维度（$2N_v=128$）的折中，沿用 E2EC/PolySnake 惯例；第二，椭圆初始化相比 E2EC 的可学习初始化是"参数免费"的强先验，给后续残差精修一个尺度正确、拓扑闭合的起点。#Yao et al., 2025#</p>
+  <p>这里有两个设计选择值得记下：第一，选 64 个边界点是离散化精度与回归维度（\(2N_v=128\)）的折中，沿用 E2EC/PolySnake 惯例；第二，椭圆初始化相比 E2EC 的可学习初始化是"参数免费"的强先验，给后续残差精修一个尺度正确、拓扑闭合的起点。#Yao et al., 2025#</p>
 
   <h3 class="section-title">3.2 sub-contour 解耦：把 64 维结构化回归降成 8 个 8 维子回归</h3>
 
-  <p><strong>动机</strong>：直接让一个 query 回归一整条 64 点轮廓，是 $2N_v=128$ 维的高度耦合结构化回归——样本效率低、优化难。E2EC #Zhang et al., 2022# 的可学习初始化思路曾在点维度上做解耦（此为 E2EC 自身方法，非本文转述），ContourFormer 则在 <strong>query 维度</strong>上解耦。#Yao et al., 2025#</p>
+  <p><strong>动机</strong>：直接让一个 query 回归一整条 64 点轮廓，是 \(2N_v=128\) 维的高度耦合结构化回归——样本效率低、优化难。E2EC #Zhang et al., 2022# 的可学习初始化思路曾在点维度上做解耦（此为 E2EC 自身方法，非本文转述），ContourFormer 则在 <strong>query 维度</strong>上解耦。#Yao et al., 2025#</p>
 
-  <p><strong>直觉</strong>：把一条 64 点轮廓切成 8 段 sub-contour（每段 8 点，$N_c\times N_s=N_v\Rightarrow 8\times 8=64$），每段只需学局部几何（线段曲率、转角），学习样本相对充裕；跨段的拓扑连续性交给 self-attention 在 sub-contour 级 query 之间交换信息来维护。这本质是把一个 128 维回归降成一组 16 维（$2N_s$）子回归。</p>
+  <p><strong>直觉</strong>：把一条 64 点轮廓切成 8 段 sub-contour（每段 8 点，\(N_c\times N_s=N_v\Rightarrow 8\times 8=64\)），每段只需学局部几何（线段曲率、转角），学习样本相对充裕；跨段的拓扑连续性交给 self-attention 在 sub-contour 级 query 之间交换信息来维护。这本质是把一个 128 维回归降成一组 16 维（\(2N_s\)）子回归。</p>
 
   <div class="photo">
     <img src="media/images/contourformer-2025/fig2.webp" alt="sub-contour 解耦机制" loading="lazy">
-    <div class="cap">图 2：sub-contour 解耦机制。每层 decoder 先对 sub-contour 级 query $\{q_j^c\}$ 做一轮 self-attention、再对实例级 query $\{q_i^{ins}\}$ 做一轮；cross-attention 时用上一层预测的 sub-contour $\{v_i\}$ 的外接框 $\{x,y,w,h\}$ 作为特征采样范围（来源：Yao et al., 2025, Fig.2）。</div>
+    <div class="cap">图 2：sub-contour 解耦机制。每层 decoder 先对 sub-contour 级 query \(\{q_j^c\}\) 做一轮 self-attention、再对实例级 query \(\{q_i^{ins}\}\) 做一轮；cross-attention 时用上一层预测的 sub-contour \(\{v_i\}\) 的外接框 \(\{x,y,w,h\}\) 作为特征采样范围（来源：Yao et al., 2025, Fig.2）。</div>
   </div>
 
-  <p><strong>机制</strong>：第 $i$ 个实例第 $j$ 段子轮廓的复合 query 是<strong>加法</strong>组合</p>
+  <p><strong>机制</strong>：第 \(i\) 个实例第 \(j\) 段子轮廓的复合 query 是<strong>加法</strong>组合</p>
 
   \[ q_{ij} = q_i^{\mathrm{ins}} + q_j^{\mathrm{c}} \tag{1} \]
 
-  <p>其中 $\{q_i^{\mathrm{ins}}\}_{i=0}^{N_q-1}$ 是实例级 query（$N_q=300$），$\{q_j^{\mathrm{c}}\}_{j=0}^{N_c-1}$ 是子轮廓级 query（$N_c=8$，全实例共享）。加法（不是拼接）意味着 sub-contour 的身份被解耦成"哪个实例"+"哪段子轮廓"两个正交轴，embedding 相加即可索引任一 (实例, 子轮廓) 二元组。这一步是后续 decoupled self-attention 能降复杂度的前提。</p>
+  <p>其中 \(\{q_i^{\mathrm{ins}}\}_{i=0}^{N_q-1}\) 是实例级 query（\(N_q=300\)），\(\{q_j^{\mathrm{c}}\}_{j=0}^{N_c-1}\) 是子轮廓级 query（\(N_c=8\)，全实例共享）。加法（不是拼接）意味着 sub-contour 的身份被解耦成"哪个实例"+"哪段子轮廓"两个正交轴，embedding 相加即可索引任一 (实例, 子轮廓) 二元组。这一步是后续 decoupled self-attention 能降复杂度的前提。</p>
 
-  <p>若对全部 $N_q\times N_c=2400$ 个 $q_{ij}$ 做<em>朴素</em>全自注意力，复杂度会是 $O((N_qN_c)^2)$；解耦方案分两轮——先对 $N_c=8$ 个 $\{q_j^c\}$ 做自注意力、再对 $N_q=300$ 个 $\{q_i^{\mathrm{ins}}\}$ 做自注意力——把复杂度降到 $O((N_q+N_c)^2)$，在 query 维度上显著降低。#Yao et al., 2025# 这正是 $N_c=8$ 时仍能保持 38.8 FPS（不开 CFDR）的关键。消融里 $N_c$ 越大精度越高但越慢（$N_c=16$ <strong>仍用解耦 SA</strong>，能到 66.5 AP_vol 但 FPS 跌到 28.3、显存涨到 3734 MB）——速度下降来自 cross-attention 的 query 数随 $N_c$ 线性增长（$N_qN_c$ 从 2400 增到 4800），而非 SA 模式切换；$N_c=8$ 是速度-精度-显存的最优点。</p>
+  <p>若对全部 \(N_q\times N_c=2400\) 个 \(q_{ij}\) 做<em>朴素</em>全自注意力，复杂度会是 \(O((N_qN_c)^2)\)；解耦方案分两轮——先对 \(N_c=8\) 个 \(\{q_j^c\}\) 做自注意力、再对 \(N_q=300\) 个 \(\{q_i^{\mathrm{ins}}\}\) 做自注意力——把复杂度降到 \(O((N_q+N_c)^2)\)，在 query 维度上显著降低。#Yao et al., 2025# 这正是 \(N_c=8\) 时仍能保持 38.8 FPS（不开 CFDR）的关键。消融里 \(N_c\) 越大精度越高但越慢（\(N_c=16\) <strong>仍用解耦 SA</strong>，能到 66.5 AP_vol 但 FPS 跌到 28.3、显存涨到 3734 MB）——速度下降来自 cross-attention 的 query 数随 \(N_c\) 线性增长（\(N_qN_c\) 从 2400 增到 4800），而非 SA 模式切换；\(N_c=8\) 是速度-精度-显存的最优点。</p>
 
   {{< mermaid >}}
 graph TD
@@ -106,9 +106,9 @@ graph TD
 
   <h3 class="section-title">3.3 sub-contour deformable cross-attention：让采样跟着轮廓形状走</h3>
 
-  <p>cross-attention 用 deformable attention（参数沿用 D-FINE decoder 设置，D-FINE 又继承自 Deformable DETR #Zhu et al., 2021#），但<strong>采样范围</strong>不是由 query 自身位置决定，而是由<strong>上一层预测的 sub-contour $\{v_i\}_{i=0}^{N_s-1}$ 的外接框</strong> $\{x,y,w,h\}$ 决定。#Yao et al., 2025# 先对该段 8 个预测点求 axis-aligned 外接框，以此框作为 deformable attention 的采样范围。</p>
+  <p>cross-attention 用 deformable attention（参数沿用 D-FINE decoder 设置，D-FINE 又继承自 Deformable DETR #Zhu et al., 2021#），但<strong>采样范围</strong>不是由 query 自身位置决定，而是由<strong>上一层预测的 sub-contour \(\{v_i\}_{i=0}^{N_s-1}\) 的外接框</strong> \(\{x,y,w,h\}\) 决定。#Yao et al., 2025# 先对该段 8 个预测点求 axis-aligned 外接框，以此框作为 deformable attention 的采样范围。</p>
 
-  <div class="callout"><strong>与 Deformable DETR 的关键差异</strong>：Deformable DETR 的采样偏移依 query <em>自身学到</em>的 reference point（DAB-DETR #Liu et al., 2022# 把它显式化为 anchor box 中心），采样范围本质由"query 学到的位置"决定；ContourFormer 的采样范围由<em>当前预测的 sub-contour 形状</em>决定——是 contour 几何的函数。这意味着采样会随 contour 逐层收敛而自适应收缩：早期 contour 框大、采样粗，后期框紧贴边界、采样聚焦真正的边界带。这是 <strong>geometry-aware adaptive sampling</strong>，不是 query-learned sampling。消融显示这个机制带来 $+1.3\,\mathrm{AP_{vol}}$ 且<strong>不增加 FPS/显存开销</strong>。（与 Deformable DETR 的 reference-point 对比为本文分析，非论文原文转述。）#Yao et al., 2025#</div>
+  <div class="callout"><strong>与 Deformable DETR 的关键差异</strong>：Deformable DETR 的采样偏移依 query <em>自身学到</em>的 reference point（DAB-DETR #Liu et al., 2022# 把它显式化为 anchor box 中心），采样范围本质由"query 学到的位置"决定；ContourFormer 的采样范围由<em>当前预测的 sub-contour 形状</em>决定——是 contour 几何的函数。这意味着采样会随 contour 逐层收敛而自适应收缩：早期 contour 框大、采样粗，后期框紧贴边界、采样聚焦真正的边界带。这是 <strong>geometry-aware adaptive sampling</strong>，不是 query-learned sampling。消融显示这个机制带来 \(+1.3\,\mathrm{AP_{vol}}\) 且<strong>不增加 FPS/显存开销</strong>。（与 Deformable DETR 的 reference-point 对比为本文分析，非论文原文转述。）#Yao et al., 2025#</div>
 
   <h3 class="section-title">3.4 CFDR：把轮廓点位置建模成概率分布</h3>
 
@@ -119,52 +119,52 @@ graph TD
 
   <p><strong>动机</strong>：确定性回归无法表达位置不确定性，在模糊边界处易放大误差。受 D-FINE #Peng et al., 2024# 把 bbox 回归重定义为 fine-grained 离散分布的启发（再往前是 Generalized Focal Loss #Li et al., 2023# 把连续回归量离散成分布），CFDR 把同样的概率建模扩展到 contour 点。</p>
 
-  <p><strong>机制</strong>：第 1 层输出两部分——常规回归头给主轮廓估计 $v^0$，CFDR head 给每个边界点的初步偏移分布 $\{Pr_x^1(n),Pr_y^1(n)\}$。后续层残差精修：</p>
+  <p><strong>机制</strong>：第 1 层输出两部分——常规回归头给主轮廓估计 \(v^0\)，CFDR head 给每个边界点的初步偏移分布 \(\{Pr_x^1(n),Pr_y^1(n)\}\)。后续层残差精修：</p>
 
   \[ v^{l} = v^{0} + \{W_c, H_c\}\cdot \sum_{n=0}^{N} W(n)\, Pr^{l}(n), \quad l\in\{1,2,\dots,L\} \tag{2} \]
 
-  <p>其中 $Pr^l(n)=\{Pr_x^l(n),Pr_y^l(n)\}$ 是 x/y 两个方向上<strong>离散偏移 bin</strong> 的双变量概率分布；$\{W_c,H_c\}$ 是当前实例外接框宽高，作实例特定尺度的偏移幅度缩放（大实例 bin 步长大、小实例步长小）；$W(n)$ 是可微查找表，把 bin 索引 $n$ 映射为实际偏移量（类比 GFL 的离散化——此为本文类比，原文仅称 differentiable look-up table）。残差精修的核心是</p>
+  <p>其中 \(Pr^l(n)=\{Pr_x^l(n),Pr_y^l(n)\}\) 是 x/y 两个方向上<strong>离散偏移 bin</strong> 的双变量概率分布；\(\{W_c,H_c\}\) 是当前实例外接框宽高，作实例特定尺度的偏移幅度缩放（大实例 bin 步长大、小实例步长小）；\(W(n)\) 是可微查找表，把 bin 索引 \(n\) 映射为实际偏移量（类比 GFL 的离散化——此为本文类比，原文仅称 differentiable look-up table）。残差精修的核心是</p>
 
   \[ Pr^{l}(n) = \mathrm{Softmax}\bigl(\Delta\mathrm{logits}^{l}(n) + \mathrm{logits}^{l-1}(n)\bigr) \tag{3} \]
 
-  <p>每层不直接预测新分布，而是在上一层分布的 logits 上加一个残差 $\Delta\mathrm{logits}$，经 Softmax 后分布被"逐步锐化"——早期分布平缓（位置不确定，bin 概率分散），后期分布尖锐（位置收敛到某一 bin）。全过程可微，梯度经 Softmax 回流到每层的 $\Delta\mathrm{logits}$。（原文式 (3) 第二项写作 $\mathrm{logits}(\cdot)$，疑为 $\mathrm{Softmax}$ 笔误，本文据上下文修正。）#Yao et al., 2025#</p>
+  <p>每层不直接预测新分布，而是在上一层分布的 logits 上加一个残差 \(\Delta\mathrm{logits}\)，经 Softmax 后分布被"逐步锐化"——早期分布平缓（位置不确定，bin 概率分散），后期分布尖锐（位置收敛到某一 bin）。全过程可微，梯度经 Softmax 回流到每层的 \(\Delta\mathrm{logits}\)。（原文式 (3) 第二项写作 \(\mathrm{logits}(\cdot)\)，疑为 \(\mathrm{Softmax}\) 笔误，本文据上下文修正。）#Yao et al., 2025#</p>
 
-  <div class="callout"><strong>CFDR 的三大优势</strong>（原文列举）：① <em>Uncertainty-aware</em>——显式概率分布捕获多尺度位置模糊性；② <em>Progressive refinement</em>——残差 logits 使分布跨层逐步锐化；③ <em>Geometry-aware adaptation</em>——$\{W_c,H_c\}$ 提供实例特定的偏移幅度缩放。这是 ContourFormer 相对 D-FINE 的核心增量：把分布建模从 4 个 bbox 坐标扩到 $2N_v=128$ 个 contour 坐标，每点独立建模 x/y 双变量分布并做尺度自适应。代价不便宜——消融显示 CFDR 只带来 $+0.5\,\mathrm{AP_{vol}}$，但 FPS 从 38.8 降到 24.6。#Yao et al., 2025#</div>
+  <div class="callout"><strong>CFDR 的三大优势</strong>（原文列举）：① <em>Uncertainty-aware</em>——显式概率分布捕获多尺度位置模糊性；② <em>Progressive refinement</em>——残差 logits 使分布跨层逐步锐化；③ <em>Geometry-aware adaptation</em>——\(\{W_c,H_c\}\) 提供实例特定的偏移幅度缩放。这是 ContourFormer 相对 D-FINE 的核心增量：把分布建模从 4 个 bbox 坐标扩到 \(2N_v=128\) 个 contour 坐标，每点独立建模 x/y 双变量分布并做尺度自适应。代价不便宜——消融显示 CFDR 只带来 \(+0.5\,\mathrm{AP_{vol}}\)，但 FPS 从 38.8 降到 24.6。#Yao et al., 2025#</div>
 
   <h3 class="section-title">3.5 多阶段渐进：迭代内化为 decoder 堆叠</h3>
 
-  <p>"多阶段"在本文有两层含义：一是 $L$ 层 decoder 的<strong>层间级联</strong>，stage 间信息传三条通道——query 通道（上层 query 状态作下层输入）、几何通道（上层 sub-contour 外接框→下层 cross-attention 采样范围）、分布通道（上层 $\mathrm{logits}^{l-1}$→下层 Softmax 输入）；二是 <strong>sub-contour 级联</strong>——8 段子轮廓在每层并行精修再拼接，相当于把一条 64 点轮廓的精修拆成 8 个并行子任务。#Yao et al., 2025# 关键在于：ContourFormer 把传统 contour 方法（DeepSnake/PolySnake）的"多阶段 snake forward"——每个变形步骤是独立 CNN forward——<strong>内化为 decoder 层堆叠</strong>，一次前向完成。这是它比那些多阶段方法快的根本原因。</p>
+  <p>"多阶段"在本文有两层含义：一是 \(L\) 层 decoder 的<strong>层间级联</strong>，stage 间信息传三条通道——query 通道（上层 query 状态作下层输入）、几何通道（上层 sub-contour 外接框→下层 cross-attention 采样范围）、分布通道（上层 \(\mathrm{logits}^{l-1}\)→下层 Softmax 输入）；二是 <strong>sub-contour 级联</strong>——8 段子轮廓在每层并行精修再拼接，相当于把一条 64 点轮廓的精修拆成 8 个并行子任务。#Yao et al., 2025# 关键在于：ContourFormer 把传统 contour 方法（DeepSnake/PolySnake）的"多阶段 snake forward"——每个变形步骤是独立 CNN forward——<strong>内化为 decoder 层堆叠</strong>，一次前向完成。这是它比那些多阶段方法快的根本原因。</p>
 </div>
 
 <!-- ============================================================ -->
 <div class="ch fade-in">
   <div class="ch-label">Part 4 · Training Pipeline</div>
-  <div class="ch-title">Hungarian 一对一匹配 + VFL/L1/shape 三项损失</div>
+  <h2 class="ch-title">Hungarian 一对一匹配 + VFL/L1/shape 三项损失</h2>
 
-  <p>训练遵循 DETR 的端到端集合预测：一对一 Hungarian 二分匹配，无 NMS/anchor。encoder 只生成初始检测框，匹配只用类别预测+bbox cost，监督用 classification loss + detection box loss；decoder 端的匹配考虑类别预测、contour 点集相似度、contour 外接框与 GT 框相似度。所有 $L$ 层 decoder 都独立计算损失（深监督，沿用 DETR 系惯例）。#Yao et al., 2025#</p>
+  <p>训练遵循 DETR 的端到端集合预测：一对一 Hungarian 二分匹配，无 NMS/anchor。encoder 只生成初始检测框，匹配只用类别预测+bbox cost，监督用 classification loss + detection box loss；decoder 端的匹配考虑类别预测、contour 点集相似度、contour 外接框与 GT 框相似度。所有 \(L\) 层 decoder 都独立计算损失（深监督，沿用 DETR 系惯例）。#Yao et al., 2025#</p>
 
   <p>每层 decoder 的总损失：</p>
 
   \[ \mathcal{L}_{\mathrm{decoder}} = \lambda_c\,\mathcal{L}_{\mathrm{cls}} + \lambda_p\,\mathcal{L}_{p} + \lambda_s\,\mathcal{L}_{\mathrm{shape}} \tag{4} \]
 
-  <p>权重 $\lambda_c=1.0,\ \lambda_p=1.0,\ \lambda_s=0.25$。#Yao et al., 2025# 三项分别是：分类损失 $\mathcal{L}_{\mathrm{cls}}$ 用 <strong>Variational Focal Loss (VFL)</strong> #Zhang et al., 2021#，实现 IoU-aware 的分类与定位一致约束；点对点损失 $\mathcal{L}_p$ 用 <strong>L1 loss</strong> 监督每个预测点位置；形状损失 $\mathcal{L}_{\mathrm{shape}}$ 在<strong>边级几何</strong>上监督——先算 contour 相邻点（含末点→首点的闭合边）的偏移向量 $\nabla V=\{\Delta v^{1\to 0},\dots,\Delta v^{N_{v-1}\to 0}\}$，再对预测与 GT 的偏移向量求<strong>余弦相似度</strong>之和：</p>
+  <p>权重 \(\lambda_c=1.0,\ \lambda_p=1.0,\ \lambda_s=0.25\)。#Yao et al., 2025# 三项分别是：分类损失 \(\mathcal{L}_{\mathrm{cls}}\) 用 <strong>Variational Focal Loss (VFL)</strong> #Zhang et al., 2021#，实现 IoU-aware 的分类与定位一致约束；点对点损失 \(\mathcal{L}_p\) 用 <strong>L1 loss</strong> 监督每个预测点位置；形状损失 \(\mathcal{L}_{\mathrm{shape}}\) 在<strong>边级几何</strong>上监督——先算 contour 相邻点（含末点→首点的闭合边）的偏移向量 \(\nabla V=\{\Delta v^{1\to 0},\dots,\Delta v^{N_{v-1}\to 0}\}\)，再对预测与 GT 的偏移向量求<strong>余弦相似度</strong>之和：</p>
 
   \[ \mathcal{L}_{\mathrm{shape}} = \sum_{i=0}^{N_v-1} \mathrm{cos\_sim}\bigl(\Delta v_{\mathrm{pred}}^{i+1\to i},\ \Delta v_{\mathrm{gt}}^{i+1\to i}\bigr) \tag{5} \]
 
-  <p>这个 shape loss 思路沿用 PolySnake #Feng et al., 2024#。需要留意一个原文未明示的细节：cos_sim 是相似度（越大越好），作为 loss 应取 $(1-\cos)$ 或负值——原文未写清方向，按 PolySnake 惯例处理。CFDR 的概率分布本身没有独立显式损失项，而是经式 (2)(3) 产生 $v^l$ 后，由 $\mathcal{L}_p$（L1）与 $\mathcal{L}_{\mathrm{shape}}$ 间接反传训练。#Yao et al., 2025#</p>
+  <p>这个 shape loss 思路沿用 PolySnake #Feng et al., 2024#。需要留意一个原文未明示的细节：cos_sim 是相似度（越大越好），作为 loss 应取 \((1-\cos)\) 或负值——原文未写清方向，按 PolySnake 惯例处理。CFDR 的概率分布本身没有独立显式损失项，而是经式 (2)(3) 产生 \(v^l\) 后，由 \(\mathcal{L}_p\)（L1）与 \(\mathcal{L}_{\mathrm{shape}}\) 间接反传训练。#Yao et al., 2025#</p>
 
   <div class="table-wrap param-table">
     <table>
       <thead><tr><th>超参</th><th>值</th><th>出处/说明</th></tr></thead>
       <tbody>
         <tr><td>Backbone</td><td>HGNetv2-B2（ContourFormer）/ B3（ContourFormer+）</td><td>来自 RT-DETR #Zhao et al., 2023#，非 ResNet/Swin</td></tr>
-        <tr><td>轮廓点数 $N_v$</td><td>64</td><td>回归 $2N_v=128$ 标量 #Yao et al., 2025#</td></tr>
-        <tr><td>实例 query $N_q$</td><td>300</td><td>集合预测上界 #Yao et al., 2025#</td></tr>
-        <tr><td>sub-contour 数 $N_c$</td><td>8</td><td>$N_c\times N_s=N_v\Rightarrow N_s=8$ #Yao et al., 2025#</td></tr>
-        <tr><td>decoder 层数 $L$</td><td>4（B2）/ 6（B3）</td><td>#Yao et al., 2025#</td></tr>
+        <tr><td>轮廓点数 \(N_v\)</td><td>64</td><td>回归 \(2N_v=128\) 标量 #Yao et al., 2025#</td></tr>
+        <tr><td>实例 query \(N_q\)</td><td>300</td><td>集合预测上界 #Yao et al., 2025#</td></tr>
+        <tr><td>sub-contour 数 \(N_c\)</td><td>8</td><td>\(N_c\times N_s=N_v\Rightarrow N_s=8\) #Yao et al., 2025#</td></tr>
+        <tr><td>decoder 层数 \(L\)</td><td>4（B2）/ 6（B3）</td><td>#Yao et al., 2025#</td></tr>
         <tr><td>优化器</td><td>Adam</td><td>β/ε/weight decay 原文未给 #Yao et al., 2025#</td></tr>
         <tr><td>denoising modules</td><td>100</td><td>DN-DETR #Li et al., 2022# 思路加速收敛 #Yao et al., 2025#</td></tr>
-        <tr><td>损失权重</td><td>$\lambda_c{=}1.0,\lambda_p{=}1.0,\lambda_s{=}0.25$</td><td>cls/p/shape #Yao et al., 2025#</td></tr>
+        <tr><td>损失权重</td><td>\(\lambda_c{=}1.0,\lambda_p{=}1.0,\lambda_s{=}0.25\)</td><td>cls/p/shape #Yao et al., 2025#</td></tr>
         <tr><td>deformable attn 参数</td><td>沿用 D-FINE decoder</td><td>原文未列采样点数等数值 #Yao et al., 2025#</td></tr>
         <tr><td>SBD 训练</td><td>200 epochs，512×512 单尺度</td><td>#Hariharan et al., 2011#</td></tr>
         <tr><td>COCO 训练</td><td>72 epochs，512×512 单尺度</td><td>#Lin et al., 2014#</td></tr>
@@ -201,16 +201,16 @@ graph TD
 <!-- ============================================================ -->
 <div class="ch fade-in">
   <div class="ch-label">Part 5 · Inference Pipeline</div>
-  <div class="ch-title">单阶段前向、无 NMS，实时来自三件事</div>
+  <h2 class="ch-title">单阶段前向、无 NMS，实时来自三件事</h2>
 
-  <p>推理与训练结构一致，是<strong>单阶段前向</strong>：图像→Backbone 多尺度特征→Encoder 出实例 query + 初始 bbox + 椭圆初始 contour→切 8 段 sub-contour 构造复合 query→$L$ 层 decoder 逐层精修（decoupled SA→sub-contour 外接框引导的 deformable CA→CFDR 残差精修分布）→拼接 sub-contour 成完整 contour，输出 (cls, V)→<strong>无 NMS、无 anchor、无后处理</strong>。#Yao et al., 2025#</p>
+  <p>推理与训练结构一致，是<strong>单阶段前向</strong>：图像→Backbone 多尺度特征→Encoder 出实例 query + 初始 bbox + 椭圆初始 contour→切 8 段 sub-contour 构造复合 query→\(L\) 层 decoder 逐层精修（decoupled SA→sub-contour 外接框引导的 deformable CA→CFDR 残差精修分布）→拼接 sub-contour 成完整 contour，输出 (cls, V)→<strong>无 NMS、无 anchor、无后处理</strong>。#Yao et al., 2025#</p>
 
   <p>ContourFormer 不是视频方法，没有 streaming pipeline（chunk/cache/causal mask 那一套与本篇无关）。它的"实时"是图像级单帧延迟意义上的实时，来自三个叠加因素：</p>
 
   <ol>
     <li><strong>HGNetv2 实时主干</strong> #Zhao et al., 2023#：RT-DETR 系高效 backbone，是实时基座的第一块。</li>
-    <li><strong>decoupled self-attention</strong>：$O((N_q+N_c)^2)$ 替代朴素 $O((N_qN_c)^2)$，是 $N_c=8$ 时仍保持 38.8 FPS（不开 CFDR）/ 24.6 FPS（开 CFDR）的关键。#Yao et al., 2025#</li>
-    <li><strong>单阶段前向 + 迭代内化</strong>：不像 DeepSnake/DANCE/PolySnake 的多阶段 snake 迭代（每步一次独立 CNN forward），ContourFormer 把"迭代收敛"内化为 decoder 层堆叠，每层是高效 deformable attention（只采 $K$ 个点，远小于 full attention 的 $HW$），一次前向即出结果。#Yao et al., 2025#</li>
+    <li><strong>decoupled self-attention</strong>：\(O((N_q+N_c)^2)\) 替代朴素 \(O((N_qN_c)^2)\)，是 \(N_c=8\) 时仍保持 38.8 FPS（不开 CFDR）/ 24.6 FPS（开 CFDR）的关键。#Yao et al., 2025#</li>
+    <li><strong>单阶段前向 + 迭代内化</strong>：不像 DeepSnake/DANCE/PolySnake 的多阶段 snake 迭代（每步一次独立 CNN forward），ContourFormer 把"迭代收敛"内化为 decoder 层堆叠，每层是高效 deformable attention（只采 \(K\) 个点，远小于 full attention 的 \(HW\)），一次前向即出结果。#Yao et al., 2025#</li>
   </ol>
 
   <p>速度数据（NVIDIA A30 GPU）#Yao et al., 2025#：</p>
@@ -219,19 +219,19 @@ graph TD
     <li>KINS 768×2496：B2 14.4 FPS，B3 11.5 FPS（推测同 A30 硬件）</li>
   </ul>
 
-  <p>把 FPS 换算成单帧延迟能更直观地理解"实时"的边界：24.6 FPS 约等于 <strong>40.7 ms/帧</strong>，处于"接近实时"的区间（通用实时阈值常取 30 FPS / 33 ms）；ContourFormer+ 的 18.2 FPS（~55 ms）和 KINS 配置的 14.4 FPS（~69 ms）则已不算严格实时。#Yao et al., 2025# 论文没有公布逐段延迟拆解（backbone/encoder/decoder 各占多少），但从机制可推断速度的来源与瓶颈：decoder 层是 deformable attention——只在多尺度特征图上采少量点（沿用 D-FINE/Deformable DETR 的 $K$ 点设置 #Zhu et al., 2021#），复杂度与空间分辨率线性而非平方，远低于 full attention 的 $O(HW)$；backbone 只跑一次。</p>
+  <p>把 FPS 换算成单帧延迟能更直观地理解"实时"的边界：24.6 FPS 约等于 <strong>40.7 ms/帧</strong>，处于"接近实时"的区间（通用实时阈值常取 30 FPS / 33 ms）；ContourFormer+ 的 18.2 FPS（~55 ms）和 KINS 配置的 14.4 FPS（~69 ms）则已不算严格实时。#Yao et al., 2025# 论文没有公布逐段延迟拆解（backbone/encoder/decoder 各占多少），但从机制可推断速度的来源与瓶颈：decoder 层是 deformable attention——只在多尺度特征图上采少量点（沿用 D-FINE/Deformable DETR 的 \(K\) 点设置 #Zhu et al., 2021#），复杂度与空间分辨率线性而非平方，远低于 full attention 的 \(O(HW)\)；backbone 只跑一次。</p>
 
-  <p>和 DeepSnake/PolySnake 这类多阶段 snake 方法比，延迟量级差异的根源就在这里：那些方法的每个形变步骤是一次独立的 CNN forward（过 backbone+head），$N$ 步 snake 约等于 $N$ 次单遍前向；ContourFormer 把"迭代"内化成 decoder 层堆叠，4–6 层 decoder 共享同一份已抽好的多尺度特征、每层只做轻量 deformable attention + 解耦 SA，不再重跑 backbone。这正是"单阶段前向"能在 A30 上压到 24.6 FPS 的结构性原因。KINS 的高分辨率（768×2496）把速度从 24.6 压到 14.4，主要因为更大的特征图让 deformable 采样覆盖更多空间位置、且要在更大画面上精修 64 个边界点——高分辨率对 contour-based 的代价在 KINS 上显形。</p>
+  <p>和 DeepSnake/PolySnake 这类多阶段 snake 方法比，延迟量级差异的根源就在这里：那些方法的每个形变步骤是一次独立的 CNN forward（过 backbone+head），\(N\) 步 snake 约等于 \(N\) 次单遍前向；ContourFormer 把"迭代"内化成 decoder 层堆叠，4–6 层 decoder 共享同一份已抽好的多尺度特征、每层只做轻量 deformable attention + 解耦 SA，不再重跑 backbone。这正是"单阶段前向"能在 A30 上压到 24.6 FPS 的结构性原因。KINS 的高分辨率（768×2496）把速度从 24.6 压到 14.4，主要因为更大的特征图让 deformable 采样覆盖更多空间位置、且要在更大画面上精修 64 个边界点——高分辨率对 contour-based 的代价在 KINS 上显形。</p>
 
-  <div class="callout"><strong>实时性的代价要分开看</strong>：CFDR 是主要推理负担——开 CFDR 让 FPS 从 38.8 掉到 24.6（$-14.2$ FPS）；换大 backbone B2→B3 再掉一截到 18.2。KINS 的高分辨率（768×2496）进一步把 B2 压到 14.4 FPS。所以"实时"在 512×512 上成立，在大图/密集小目标场景会被削弱——这是 contour-based 通病与 CFDR 开销叠加的结果。#Yao et al., 2025#</div>
+  <div class="callout"><strong>实时性的代价要分开看</strong>：CFDR 是主要推理负担——开 CFDR 让 FPS 从 38.8 掉到 24.6（\(-14.2\) FPS）；换大 backbone B2→B3 再掉一截到 18.2。KINS 的高分辨率（768×2496）进一步把 B2 压到 14.4 FPS。所以"实时"在 512×512 上成立，在大图/密集小目标场景会被削弱——这是 contour-based 通病与 CFDR 开销叠加的结果。#Yao et al., 2025#</div>
 
-  <p>显存方面（SBD 消融）：$N_c=0$ 时 1632 MB，$N_c=8$ 时 2640 MB，$N_c=16$ 时 3734 MB；完整配置（$N_c=8$+bbox 采样+CFDR）2716 MB。#Yao et al., 2025# 原文未给 FLOPs/参数量，只有 FPS 与显存。</p>
+  <p>显存方面（SBD 消融）：\(N_c=0\) 时 1632 MB，\(N_c=8\) 时 2640 MB，\(N_c=16\) 时 3734 MB；完整配置（\(N_c=8\)+bbox 采样+CFDR）2716 MB。#Yao et al., 2025# 原文未给 FLOPs/参数量，只有 FPS 与显存。</p>
 </div>
 
 <!-- ============================================================ -->
 <div class="ch fade-in">
   <div class="ch-label">Part 6 · 实验配置与验证</div>
-  <div class="ch-title">三库全面 SOTA，消融把每个组件的贡献和代价都量清楚了</div>
+  <h2 class="ch-title">三库全面 SOTA，消融把每个组件的贡献和代价都量清楚了</h2>
 
   <div class="table-wrap">
     <table>
@@ -270,11 +270,11 @@ graph TD
 
   <p>也要把精度放进大盘看：COCO test-dev 37.6 AP 距 Mask2Former/Mask DINO 一系 mask-based SOTA 的 50+ AP 仍有 12+ 个点的鸿沟——这是 contour-based 整条路线的未竟之志，论文也只在 contour 派内对比。KINS 上仅 +1.0 AP 的最小提升，大概率与 amodal 任务对 contour 初始化的挑战有关：被遮挡部分的完整形状对椭圆初始化 + 残差精修要求更高，contour 表示在重度遮挡下的恢复能力受限。</p>
 
-  <h3 class="section-title">消融一：sub-contour 数 $N_c$</h3>
+  <h3 class="section-title">消融一：sub-contour 数 \(N_c\)</h3>
 
   <div class="table-wrap">
     <table>
-      <thead><tr><th>$N_c$</th><th>AP_vol</th><th>FPS</th><th>显存 (MB)</th></tr></thead>
+      <thead><tr><th>\(N_c\)</th><th>AP_vol</th><th>FPS</th><th>显存 (MB)</th></tr></thead>
       <tbody>
         <tr><td>0</td><td>64.0</td><td>49.6</td><td>1632</td></tr>
         <tr><td>4</td><td>65.1</td><td>39.8</td><td>2072</td></tr>
@@ -284,7 +284,7 @@ graph TD
     </table>
   </div>
 
-  <p>$N_c$ 从 0→16 精度单调升（64.0→66.5），但 $N_c=16$ 时 FPS 从 49.6 跌到 28.3、显存翻倍到 3734 MB。$N_c=8$ 是折中选定点——相对 $N_c=4$ 只 $-1.0$ FPS 换 $+0.7$ AP_vol，而 $N_c=16$ 要再付 $-10.5$ FPS、$+1094$ MB 才换 $+0.7$ AP_vol，性价比陡降。#Yao et al., 2025#</p>
+  <p>\(N_c\) 从 0→16 精度单调升（64.0→66.5），但 \(N_c=16\) 时 FPS 从 49.6 跌到 28.3、显存翻倍到 3734 MB。\(N_c=8\) 是折中选定点——相对 \(N_c=4\) 只 \(-1.0\) FPS 换 \(+0.7\) AP_vol，而 \(N_c=16\) 要再付 \(-10.5\) FPS、\(+1094\) MB 才换 \(+0.7\) AP_vol，性价比陡降。#Yao et al., 2025#</p>
 
   <h3 class="section-title">消融二：sub-contour bbox 采样 + CFDR</h3>
 
@@ -299,9 +299,9 @@ graph TD
     </table>
   </div>
 
-  <div class="callout"><strong>最有意思的消融发现</strong>：sub-contour bbox 作采样范围带来 <strong>+1.3 AP_vol 且零速度/显存代价</strong>——这是"白吃"的精度；CFDR 再 <strong>+0.5 AP_vol 但代价是 $-14.2$ FPS</strong>（24.6）+76 MB。也就是说，ContourFormer 那条"geometry-aware 自适应采样"的几何创新几乎免费，而那个概率分布精修（CFDR）才是真正的推理负担。#Yao et al., 2025#</div>
+  <div class="callout"><strong>最有意思的消融发现</strong>：sub-contour bbox 作采样范围带来 <strong>+1.3 AP_vol 且零速度/显存代价</strong>——这是"白吃"的精度；CFDR 再 <strong>+0.5 AP_vol 但代价是 \(-14.2\) FPS</strong>（24.6）+76 MB。也就是说，ContourFormer 那条"geometry-aware 自适应采样"的几何创新几乎免费，而那个概率分布精修（CFDR）才是真正的推理负担。#Yao et al., 2025#</div>
 
-  <p>把各组件贡献量累起来（SBD，AP_vol）：$N_c=0$ 基线 64.0 → +sub-contour 解耦（$N_c$ 0→8）+1.8 → +bbox 采样 +1.3 → +CFDR +0.5 = 67.6（ContourFormer B2）→ 换 B3 backbone +1.6 = 69.2（ContourFormer+）。#Yao et al., 2025# 可以看到 sub-contour 解耦是最大单项贡献，CFDR 精度收益小但速度代价大。</p>
+  <p>把各组件贡献量累起来（SBD，AP_vol）：\(N_c=0\) 基线 64.0 → +sub-contour 解耦（\(N_c\) 0→8）+1.8 → +bbox 采样 +1.3 → +CFDR +0.5 = 67.6（ContourFormer B2）→ 换 B3 backbone +1.6 = 69.2（ContourFormer+）。#Yao et al., 2025# 可以看到 sub-contour 解耦是最大单项贡献，CFDR 精度收益小但速度代价大。</p>
 
   <h3 class="section-title">定性结果</h3>
 
@@ -314,7 +314,7 @@ graph TD
 <!-- ============================================================ -->
 <div class="ch fade-in">
   <div class="ch-label">Part 7 · 讨论与启发</div>
-  <div class="ch-title">强 baseline 而非颠覆：contour 派仍没追平 mask 派</div>
+  <h2 class="ch-title">强 baseline 而非颠覆：contour 派仍没追平 mask 派</h2>
 
   <p>读完这篇，几个值得拎出来的判断：</p>
 
@@ -324,7 +324,7 @@ graph TD
 
   <p><strong>第三，几个未解的短板。</strong>原文没有独立 Limitations 章节，以下从消融与全文推断：椭圆初始化沿用 Curve-GCN #Ling et al., 2019# 的 bbox 内切椭圆采样，对极端非凸/细长形状初始化可能偏差大，依赖后续迭代纠正——但论文未分析失败模式；64 个边界点固定，对多凸起、孔洞等复杂拓扑表达力有限（contour-based 通病）；KINS 高分辨率下速度掉到 14.4 FPS，实时性优势在大图/密集小目标场景被削弱。#Yao et al., 2025#</p>
 
-  <p><strong>第四，可复现性有真实缺口。</strong>CFDR 的 bin 数 $N$、$W(n)$ 查找表的具体形式、分布监督损失（是否用 DFL #Li et al., 2023#）、shape loss 的方向、sub-contour 切分方式（按顶点顺序 8 等分还是按弧长）、复合 query 加法的维度对齐——这些关键点原文都没写清。复现者需主要靠论文 + D-FINE 上游代码反推，建议优先核实 GitHub 仓库实际内容（论文脚注给的是 <code>github.com/talebolano/Contourformer</code>，仓库名拼作 Contourformer 而非 ContourFormer，疑似占位/别名账号，权重与活跃度未联网核实）。#Yao et al., 2025#</p>
+  <p><strong>第四，可复现性有真实缺口。</strong>CFDR 的 bin 数 \(N\)、\(W(n)\) 查找表的具体形式、分布监督损失（是否用 DFL #Li et al., 2023#）、shape loss 的方向、sub-contour 切分方式（按顶点顺序 8 等分还是按弧长）、复合 query 加法的维度对齐——这些关键点原文都没写清。复现者需主要靠论文 + D-FINE 上游代码反推，建议优先核实 GitHub 仓库实际内容（论文脚注给的是 <code>github.com/talebolano/Contourformer</code>，仓库名拼作 Contourformer 而非 ContourFormer，疑似占位/别名账号，权重与活跃度未联网核实）。#Yao et al., 2025#</p>
 
   <div class="admonition tip">
     <div class="admonition-title"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg>可操作启发</div>
