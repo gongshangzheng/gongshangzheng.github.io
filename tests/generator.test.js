@@ -811,6 +811,15 @@ window.MathJax = {
     assert(result.includes('<dd><span class="math-inline">$y[n]=\\sum_{k=-\\infty}^{n}x[k]$</span>，相当于离散积分。</dd>'), 'definition should preserve inline math span');
   },
 
+  'Term syntax: keeps id anchor and supports internal term reference': () => {
+    const { processBody } = require('../lib/replace');
+    const input = '<p>见 [[#term-h2b | H2b]]。</p><ul><li id="term-h2b"><strong>H2b</strong> :: 静听回应。</li></ul>';
+    const result = processBody(input, { imgDir: 'media/images', baseUrl: '', postMap: {} });
+    assert(result.includes('<a href="#term-h2b" class="jump-internal">H2b</a>'), 'term reference should link to term anchor');
+    assert(result.includes('<dl class="term-list" id="term-h2b">'), 'term definition should keep id on dl');
+    assert(result.includes('<dt><strong>H2b</strong></dt><dd>静听回应。</dd>'), 'term definition should render dt/dd');
+  },
+
   'MathJax: config injected before </head>\\n anchor': () => {
     const page = '<html><head>\n<title>Test</title>\n</head>\n<body><p>C</p></body>\n</html>';
     const mjConfig = '<script>\nwindow.MathJax = { };\n</script>';

@@ -126,6 +126,22 @@ const tests = {
     } finally { fs.rmSync(root, { recursive: true, force: true }); }
   },
 
+  'reports: auto-number figures and tables from placeholders'() {
+    const { read, clean } = buildOneReport(
+      '<div class="photo" id="fig-b"><div class="cap">{{fig:b}} B 图</div></div>' +
+      '<p>先引用 {{fig:a}}，再看 {{tab:t}}。</p>' +
+      '<div class="photo" id="fig-a"><div class="cap">{{fig:a}} A 图</div></div>' +
+      '<div class="table-wrap" id="tab-t"><table><thead><tr><th>{{tab:t}} 表头</th></tr></thead><tbody><tr><td>x</td></tr></tbody></table></div>'
+    );
+    try {
+      const html = read();
+      assert(html.includes('<div class="cap">图 1 B 图</div>'));
+      assert(html.includes('<div class="cap">图 2 A 图</div>'));
+      assert(html.includes('<p>先引用 图 2，再看 表 1。</p>'));
+      assert(html.includes('<th>表 1 表头</th>'));
+    } finally { clean(); }
+  },
+
   'reports: never listed anywhere — home, posts, feed, search, post index, graph, sitemap'() {
     const { root, templates, publicDir } = buildSiteFixture();
     try {

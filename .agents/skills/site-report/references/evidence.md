@@ -10,6 +10,7 @@
 
 - **来源引用**：正文使用 `#key#`（构建后为 `<cite>#key</cite>`），文末放置 `<div class="sources"><h3>参考来源</h3><ul><li data-cite-key="key">作者 (年份). 标题. <a href="..." target="_blank">链接</a></li></ul></div>`；每个 `<li>` 必须带与正文 key 精确匹配的 `data-cite-key`，并至少包含一个 `<a href>`，否则 `citation.js` 无法生成悬停预览与点击跳转。每个来源都应在正文被至少引用一次。可分组使用多个 `<h3>` 与 `<ul>`。
 - **脚注**：仅用于术语、符号、方法统计口径与补充说明。正文写作 `<sup class="fn-ref" id="fnref-<key>"><a href="reports/<slug>/#fn-<key>">[N]</a></sup>`（同条再次引用时省略重复 `id`），文末放置 `<section class="footnotes" aria-label="脚注与术语说明"><h2 class="footnotes-title">脚注与术语说明</h2><ol><li id="fn-<key>">...<a class="fn-backref" href="reports/<slug>/#fnref-<key>" aria-label="返回正文">↩</a></li></ol></section>`；`runtime.bundle.js` 会自动为脚注提供悬停预览浮窗、点击平滑跳转与高亮。论文、代码仓库与官方发布应进入 `.sources`，不得只放脚注或裸列表。
+- **文章内词条（术语/假设悬浮词典，Term Dict）**：规范以 [html-components.md](../../blog-syntax/references/html-components.md) 的「术语解释（Term :: Definition）」小节为准（定义写法 `<li id="term-<key>"><strong><标签></strong> :: <定义></li>`，必须单行不换行；正文引用写法 `<标签><sup class="fn-ref"><a class="term-ref" data-term="term-<key>" href="#term-<key>">?</a></sup>`）。假设/猜想与数学命题的代号统一采用可读英文单词前缀（如 `Hyp-1`、`Lemma-1`、`Conj-1`），并在正文每一次引用该编号处挂载 `term-ref` 悬浮词典链接；具体结构或训练改动直接用 `{{sec:<key>}}` 章节链接指代。重构或重写正文时必须保留全部被跨章引用的 `id="term-<key>"` 锚点，避免悬浮词典退化为失效问号。
 
 - 引用技术文献时区分全文、摘要卡和缺失条目：全文支持的方法细节可以引用，摘要卡只支持摘要明确写出的内容，缺失条目只记为待核查；不补写未核实的设计细节、复用关系或实现条件。
 - 写清证据来源与口径：文献报告值、源码观察、推算和本次实测分开表述；关键设置、硬件、版本和许可条件与对应结论放在一起，避免把不同条件的数字直接合并。

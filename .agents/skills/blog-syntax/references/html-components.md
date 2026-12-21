@@ -606,6 +606,8 @@ Output: y</code></pre>
 ```
 构建时转换为 `<dl class="term-list">` 结构。
 
+术语条目可以带 `id`，例如 `<li id="term-h2b"><strong>H2b</strong> :: 静听回应。</li>`，生成带该 `id` 的 `<dl class="term-list">`。正文引用写作 `<sup class="fn-ref"><a class="term-ref" data-term="term-h2b" href="#term-h2b">?</a></sup>`：复用脚注链接样式，上标显示，悬停或聚焦弹出定义，点击不跳转。
+
 > ⚠️ **硬性限制：术语解释语法不支持换行。**
 > `术语 :: 定义内容` 必须完整写在同一个 `<li>` 或 `<p>` 内，定义内容不能跨段落、不能换行、不能在中间插入列表/代码块/公式块。
 > 如果定义较长，请改用普通段落、小标题或表格；否则构建器的正则会把后续内容误吞进 `<dd>`，页面上可能出现异常的 `dt::after` / `dt:after` 或结构错位。

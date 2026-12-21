@@ -561,6 +561,60 @@ aliases: ["categories/AI/test"]
     cleanTmp();
   },
 
+  // ===== Inline SVG Hygiene =====
+
+  'inline SVG: flags HTML tags, circled digits, prose boundary bars, and crossing guide lines': () => {
+    const badHtml = `---
+title: Test
+---
+<div class="wrap">
+<svg viewBox="0 0 800 320">
+  <rect x="100" y="180" width="300" height="50" />
+  <text x="120" y="200">① 步骤</text>
+  <text x="20" y="290">边界说明：不要塞进图里</text>
+  <line x1="250" y1="20" x2="250" y2="260" />
+  <line x1="20" y1="20" x2="90" y2="60" marker-end="url(#a)" />
+  <p>bad wrap</p>
+</svg>
+</div>`;
+    const f = writeTmp('bad_svg.html', badHtml);
+    const badRes = runLint(f);
+    assert.equal(badRes.exitCode, 1);
+    assert(badRes.output.includes('<p>/<div>/<br>'));
+    assert(badRes.output.includes('circled digit'));
+    assert(badRes.output.includes('边界说明：'));
+    assert(badRes.output.includes('Vertical SVG guide line'));
+    assert(badRes.output.includes('Diagonal SVG connector'));
+
+    const goodHtml = `---
+title: Test
+---
+<div class="wrap">
+<svg viewBox="0 0 800 320">
+  <line x1="250" y1="20" x2="250" y2="170" />
+  <rect x="100" y="180" width="300" height="50" />
+  <text x="120" y="200">1. 步骤</text>
+</svg>
+</div>`;
+    const g = writeTmp('good_svg.html', goodHtml);
+    const goodRes = runLint(g);
+    assert.equal(goodRes.exitCode, 0, goodRes.output);
+
+    const warnHtml = `---
+title: Test
+---
+<div class="wrap">
+<svg viewBox="0 0 400 100">
+  <text x="20" y="40">投影 W_K, W_V 与 R^256</text>
+</svg>
+</div>`;
+    const w = writeTmp('warn_svg_math.html', warnHtml);
+    const warnRes = runLint(w);
+    assert.equal(warnRes.exitCode, 0, warnRes.output);
+    assert(warnRes.output.includes('plain ASCII subscript/superscript'), warnRes.output);
+    cleanTmp();
+  },
+
   // ===== Cleanup =====
 
   'cleanup: temp files are removed': () => {

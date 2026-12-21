@@ -1,0 +1,64 @@
+#+TITLE: 数字人架构思考笔记：动作桥梁、少步模糊与全双工护城河
+#+SLUG: digital-human-architecture-reflections
+#+TYPE: original
+#+STATUS: idea
+#+PROGRESS: 0
+#+TARGET_ALIAS: categories/AI/数字人
+#+TARGET_SUB_ID: auto
+#+PIN: false
+#+SOURCE_URL: 
+#+TAGS: [数字人, 运动空间, 全双工, 扩散模型, CyberVerse]
+#+CREATED_AT: 2026-12-11T17:44:09
+#+UPDATED_AT: 2026-12-11T17:44:09
+#+PUBLISHED_AT: 
+#+PUBLISHED_FILE: 
+
+* 数字人架构思考笔记：动作桥梁、少步模糊与全双工护城河
+
+#+BEGIN_QUOTE
+独立承载跨论文讨论、批判性反思与 ~~/code/CyberVerse~ 实测报告营养，避免污染单一论文精读草稿（如 [[file:motar-2026.org][Motar 精读草稿]]）。对应永久知识节点已沉淀于 ~~/Org/wiki/syntheses/digital-human-moc.org~ 及三张原子概念卡（~concepts/motion-space-representation.org~、~concepts/diffusion-sampling.org~、~concepts/diffusion-distillation.org~）。
+#+END_QUOTE
+
+** 思考 1：「动作 → 画面」与「音频 → 动作」谁更难？能否靠动作指令消除模糊？
+
+1. *音频 → 动作 vs 动作 → 画面*：
+   - 从*视觉重建信息量与算力*看，「动作 → 画面」明显更重（Motar 中 1.7B vs 77M）。“动作跟随”不只是局部 2D 形变，参考图未暴露的牙齿口腔、大幅转头后的耳后轮廓、发丝物理与动态光影全部需要强视觉先验一致地补全。
+   - 从*条件映射的欠定性*看，「音频 → 动作」是典型的*一对多随机过程*：音频决定唇部音素，却不唯一决定眨眼、挑眉、情绪与点头节奏；同时运动空间缺少预训练双向大模型作教师，容易发生暴露偏差与静态均值塌缩。
+2. *动作 → 画面 vs 文字 → 画面*：
+   - 动作指令在时间—空间上远比“一个人笑着说话”确定，消除了「条件本身一对多歧义」带来的跨模态猜测自由度；但它*不能自动消除*架构或采样步数不足导致的解码模糊（例如渲染器自身细节容量或前端 \(\mathcal{E}_m\) 丢掉的微表情）。
+3. *音频 → 动作的有条件多样性*：
+   - 希望唇部高确定性紧跟音频，而眉眼/头部保留自然多样性——这正是 Motar 用 *MAR 连续扩散头*（从高斯噪声采样建模条件分布 \(p(\mathbf{m}_t \mid c_a, c_t, \mathbf{m}_{<t})\)）而非确定性 MSE 回归的原因。
+
+** 思考 2：为什么标准扩散采样不该取平均，Motar 却说端到端 VDM「又重又糊又慢」？
+
+- *理论修正*：
+  - 纯 \(L_2\) 回归（MMSE）由正交投影定理必然收敛到条件期望 \(\mathbb{E}[Y \mid X]\)，多模态场景下会平均成糊或静态均值（Motar 表 2 中 ~SF w/ L_mse~ 的 Std-R 掉到 ~0.494~ 正是直接证据）。
+  - *标准多步扩散/流匹配模型*学的是条件分数 \(\nabla_y \log p_t(y \mid x)\)，单次采样会落向某个具体模态，*理论上不会仅因“一对多”就平均成糊*。
+- *端到端实时 VDM 实践中变糊/掉细节的真实机制*：
+  1. Motar 定量表（Table 1）里端到端基线（LiveAvatar, AvatarForcing）客观 FID/FVD 并不比 Motar 糊，论文主要对比的是被压成*少步因果蒸馏*（如 4 步 DMD/Self-Forcing）的实时端到端模型。
+  2. 在少步蒸馏下，有限去噪步数要同时兼顾「音-动对齐」和「全像素纹理恢复」，加上 DMD 优化 *Reverse KL*（\(\mathrm{KL}(p_\theta \| p_{\text{data}})\)）容易向高密度保守众数收缩（见 ~DynaForcing~ 2608.17707），且交叉注意力让音频直接扫过全图 patch 产生跨模态干扰，导致高频纹理欠采样平滑。
+  3. 「慢与重」则源于视频时空潜空间 token 数远大于每帧 1 个 512D 运动向量（1.4B–16.3B vs 77M+1.7B）。
+
+** 思考 3：对「把视频模型退化成动作渲染器，用动作搭桥」的自我挑战
+
+- *成立的边界*：语音/文字↔视频存在巨大的结构与信息熵鸿沟（视频 >90% 熵属于与音频无关的身份、材质、背景与光照）；在固定视口 talking head 垂直场景里，将语义对齐收口至低维动作空间是高性价比的工程解耦。
+- *必须正视的四条限制*：
+  1. *场景与物理交互失明*：一旦涉及拿杯子、指图表、环境光照反馈等，动作与场景语义强耦合，纯 1D 身份无关向量装不下交互对象。
+  2. *动作编码器是有损瓶颈*：未进入 512D 的细节（微纹理、颈部肌肉、发丝物理）被永久截断，直接锁死 Oracle 上界（Motar Table 1 Oracle 在 Hallo3 上 FID ~50.2~、FVD ~467.6~）。
+  3. *训练不能真正隔离*：Motar 之所以能翻身，恰恰是用 Branch 2 把*视频空间无条件 DMD* 梯度穿回运动生成器——推理是桥梁，训练仍需视频视觉反馈闭环。
+  4. *视频基座规模化吞并风险*：未来高并发轻量实时场景与*全双工状态控制*才是差异化护城河。
+
+** 思考 4：全双工可交互数字人的护城河与 ~/code/CyberVerse 实测营养
+
+- 参考 ~~/Org/wiki/syntheses/interactive-avatar-full-duplex-synthesis.org~ （UUID ~71ff960c-a11d-4de0-a15b-69c73d732dea~）与本机 ~~/code/CyberVerse/management/experiments/~ 实测报告：
+  1. *静默听者表达性坍缩的实测证据*（~CyberVerse/management/experiments/avatarforcing-training/20261206-df-200k-long-rollout-and-cfg-control/report.md~）：14 秒（350 帧）连续对话测试显示，官方 AvatarForcing 权重在强交互听者场景下的 Motion Richness 只有 GT 的 *20%*（~1.335 vs 6.687~），纯听者后半段衰减 33%–38%；强拉 CFG（2.5/2.0）仅提升到 GT 的 26%，却同步损坏身份（ArcFace ~0.763→0.662~）与口型（LSE-C ~6.502→5.869~）。
+  2. *全双工离散意图规划缓解均值坍缩的实测证据*（~CyberVerse/management/experiments/full-duplex-proto/20261208-minimal-speech-motion-loop/report.md~）：在 512D FLOAT 运动空间上加入 5 Hz 离散 FSQ 意图码（625 码 ~CausalFSQTokenizer~）+ 8.46M ~DuplexSpeechIntentPlanner~（~T=0.9, top_k=32~），在 Colab T4（RealTalk + ViCo）四臂评估中，相比 ~official~ 将 Motion Richness 提升 ~+7.3%~（~1.1400 vs 1.0624~，GT ~1.2424~）、Motion Std 提升 ~+9.0%~（~0.1932 vs 0.1773~），且潜在空间 ~L1 to GT~ 下降 ~-2.1%~（~0.2787 vs 0.2847~）；同时也暴露出 8.46M 小模型在 4,816 窗上过拟合（训练 Top-1 ~91.6%~ vs 验证 ~29.2%~）且尚未有效利用对手视觉动作。
+  3. *视频基座难以直接取代的系统层护城河*：
+     - 话轮切换与即时打断（Barge-in / OmniMate GPC 式进度状态机）；
+     - 长程对话静默微反应与不漂移（见 ~avatarforcing-kv-recompute/20261103-long-three-arm~ 的 660 秒 16,500 帧 KV 重算与参考缓存实测，以及 ~contextual-rendering/~、~pasteback-placement/~ 无真值贴回几何工程）；
+     - Agent 工具调用/记忆联动下的低成本重规划与百路高并发推理经济学。
+
+** 思考 5：知识树（LLM Wiki）→ 果实（草稿与博文）的沉淀结构
+
+- 本仓 ~drafts/~ 负责「对外发布文章的孵化」；私人跨文献知识树位于 ~~/Org/wiki/~ （遵循 ~SCHEMA.org~：~sources/~ 单篇摘要、~concepts/~ 跨文献概念卡、~entities/~ 模型与系统实体、~syntheses/~ 专题综合、~domains/~ 学科树、~index.org~ + ~log.org~）。
+- 后续可将「扩散模型追踪」「多模态对齐/Q-Former」等概念卡长期在 ~~/Org/wiki/concepts/~ 生长，成熟后再摘入 ~drafts/~ 写作发布。

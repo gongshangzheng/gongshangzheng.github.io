@@ -1,0 +1,84 @@
+%% openspec-model: scope=persistent target=blogctl-ops
+%% blogctl 核心闭合状态机：显式标注 actor (machine / agent / human) 与分支决策节点
+stateDiagram-v2
+    state "Draft / Idea" as D_Idea
+    state "Draft / Outlining" as D_Outlining
+    state "Draft / Awaiting Outline Approval (human)" as D_OutlineWait
+    state "Draft / Drafting" as D_Drafting
+    state "Draft / Checking (machine)" as D_Checking
+    state "Draft / Decision Pending" as D_Decision
+    state "Draft / Ready" as D_Ready
+    state "Draft / Published" as D_Published
+    state "Draft / Archived" as D_Archived
+
+    [*] --> D_Idea : create_draft [valid_slug] / assign_uuid_and_scaffold # actor=agent|human
+    D_Idea --> D_Outlining : submit_research [has_sources] / record_evidence # actor=agent
+    D_Outlining --> D_OutlineWait : submit_outline [has_headings] / emit_human_prompt # actor=agent
+    D_OutlineWait --> D_Drafting : approve_outline [actor_is_human] / record_approval # actor=human
+    D_OutlineWait --> D_Outlining : reject_outline [has_reason] / record_feedback # actor=human
+    D_Drafting --> D_Checking : submit_draft [file_exists] / run_lint_suite # actor=agent
+    D_Checking --> D_Ready : lint_passed [zero_errors] / mark_ready # actor=machine
+    D_Checking --> D_Decision : lint_failed [has_errors] / emit_decision_prompt # actor=machine
+    D_Decision --> D_Drafting : answer_fix_source [actor_is_agent] / route_to_agent # actor=agent
+    D_Decision --> D_OutlineWait : answer_escalate [valid_reason] / route_to_human # actor=agent|human
+    D_Ready --> D_Published : publish_committed [publish_job_pushed] / record_publish_ref # actor=machine
+    D_Idea --> D_Archived : archive [actor_is_human] / mark_archived # actor=human
+    D_Outlining --> D_Archived : archive [actor_is_human] / mark_archived # actor=human
+    D_Drafting --> D_Archived : archive [actor_is_human] / mark_archived # actor=human
+    D_Published --> [*] : done
+    D_Archived --> [*] : done
+
+    note right of D_Checking
+        machine 自动调用纯无状态 internal/lint（HTML、SVG、sub_id、占位符、断链）。
+        零错误时直接串联进入 D_Ready，不要求 Agent 发送空命令。
+    end note
+
+    note right of D_Decision
+        机器抛出有限互斥选项（decision pending: ...），由 blogctl answer 唯一路由。
+    end note
+
+    state "Report / Editing" as R_Editing
+    state "Report / Auto Pipeline (machine)" as R_Auto
+    state "Report / Decision Pending" as R_Decision
+    state "Report / Awaiting Visual Review (human)" as R_ReviewWait
+    state "Report / Verified" as R_Verified
+    state "Report / Published" as R_Published
+
+    [*] --> R_Editing : init_report [valid_slug] / assign_uuid # actor=agent|human
+    R_Editing --> R_Auto : submit_report [html_exists] / run_media_mermaid_lint_build # actor=agent
+    R_Auto --> R_ReviewWait : auto_passed [zero_errors_and_http_200] / emit_review_prompt # actor=machine
+    R_Auto --> R_Decision : auto_failed [has_errors] / emit_decision_prompt # actor=machine
+    R_Decision --> R_Editing : answer_fix_content [actor_is_agent] / route_to_agent # actor=agent
+    R_Decision --> R_Auto : answer_auto_fix_dims [actor_is_machine_safe] / run_media_register # actor=agent|human
+    R_ReviewWait --> R_Verified : approve_visual [actor_is_human] / record_review # actor=human
+    R_ReviewWait --> R_Editing : request_revision [has_reason] / record_feedback # actor=human
+    R_Verified --> R_Published : publish_committed [publish_job_pushed] / record_publish_ref # actor=machine
+    R_Published --> [*] : done
+
+    state "PublishJob / Preflight (machine)" as P_Preflight
+    state "PublishJob / Testing & Perf (machine)" as P_Testing
+    state "PublishJob / Awaiting Push Auth (human)" as P_AuthWait
+    state "PublishJob / Pushed" as P_Pushed
+    state "PublishJob / Aborted" as P_Aborted
+
+    [*] --> P_Preflight : start_publish [target_clean_or_scoped] / compute_hashes # actor=agent|human
+    P_Preflight --> P_Testing : preflight_ok [no_missing_assets] / run_build_and_tests # actor=machine
+    P_Preflight --> P_Aborted : preflight_failed [has_errors] / emit_diagnostics # actor=machine
+    P_Testing --> P_AuthWait : checks_passed [tests_and_perf_ok] / emit_push_prompt # actor=machine
+    P_Testing --> P_Aborted : checks_failed [has_errors] / emit_diagnostics # actor=machine
+    P_AuthWait --> P_Pushed : approve_push [actor_is_human] / commit_and_push # actor=human
+    P_AuthWait --> P_Aborted : reject_push [actor_is_human] / record_abort # actor=human
+    P_Pushed --> [*] : done
+    P_Aborted --> [*] : done
+
+    state "MediaAsset / Raw" as M_Raw
+    state "MediaAsset / Encoded WebP (machine)" as M_Encoded
+    state "MediaAsset / Registered (machine)" as M_Registered
+    state "MediaAsset / Rejected" as M_Rejected
+
+    [*] --> M_Raw : ingest_media [file_exists] / probe_format # actor=machine|agent
+    M_Raw --> M_Encoded : encode_ok [cwebp_or_vips_ok] / emit_variants # actor=machine
+    M_Raw --> M_Rejected : encode_failed [unsupported_or_margin_fail] / emit_diagnostics # actor=machine
+    M_Encoded --> M_Registered : dims_recorded [dims_json_updated] / mark_ready # actor=machine
+    M_Registered --> [*] : done
+    M_Rejected --> [*] : done

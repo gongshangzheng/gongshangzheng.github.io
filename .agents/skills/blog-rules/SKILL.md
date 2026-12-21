@@ -56,3 +56,16 @@ description: |
 **禁止**在 `~/.agents/skills/` 下建指向库内 skill 的软链接来“兼容”旧路径：既会与库内 skill 撞名，也掩盖真实路径问题。
 
 校验命令：`~/.venv/bin/python3 scripts/check-skill-paths.py`；`tests/agent-text.test.js` 也会检查仓库内路径引用与 skill 描述预算。
+
+## `blogctl` CLI 入口（统一运维与检查）
+
+新增的 Go CLI（`tools/blogctl/`，构建后 `blogctl`）汇总状态机与静态检查入口：
+- `blogctl --skill`：查看全部命令与契约
+- `blogctl lint [--root <dir>] [--file <path>] [--perf] [--json]`：frontmatter / `sub_id` / 内部链接 / skill 路径 / HTML·SVG·占位符 / 性能预算
+- `blogctl media ingest <src> --out-dir <dir> [--dims <path>] [--key <rel>] [--json]`：WebP 与多档派生图生成及尺寸登记
+- `blogctl render mermaid <html> --cache-dir <dir> [--mmdc] [--out <file>] [--json]`：Mermaid 双主题 SVG 缓存替换
+- `blogctl search [--root <dir>] [--query <q>] [--tag <t>] [--category <c>] [--json]`：库内文章/报告检索
+- `blogctl serve [--dir <public>] [--addr <host:port>]`：本地预览服务器
+- `blogctl draft create --title <t> [--store <path>] [--json]`：在状态机中登记草稿实体
+
+旧脚本（`scripts/check-sub-id.py`、`scripts/check-skill-paths.py` 等）暂保留至 `blogctl` 正式安装并确认切换完成。

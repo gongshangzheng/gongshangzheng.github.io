@@ -1,0 +1,287 @@
+#+TITLE: 从 Teacher Forcing 到 Self Forcing：序列生成中的 Forcing 范式演进
+#+SLUG: teacher-diffusion-self-forcing
+#+TYPE: original
+#+STATUS: published
+#+PROGRESS: 100
+#+TARGET_ALIAS: categories/AI/视频生成
+#+TARGET_SUB_ID: auto
+#+PIN: false
+#+SOURCE_URL: 
+#+TAGS: [Teacher Forcing, Diffusion Forcing, Self Forcing, 自回归生成, Exposure Bias]
+#+CREATED_AT: 2026-12-10T19:27:28
+#+UPDATED_AT: 2026-12-11T11:47:52
+#+PUBLISHED_AT: 2026-12-11T11:44:09
+#+PUBLISHED_FILE: src/pages/teacher-diffusion-self-forcing.html
+
+* 从 Teacher Forcing 到 Self Forcing：序列生成中的 Forcing 范式演进
+
+** 引子：为什么序列生成需要 “Forcing”？
+
+“Forcing” 这个词源于 1989 年 RNN 时代的 /Teacher Forcing/。它在今天指代一个核心问题：*训练自回归序列模型时，我们在当前步的上下文里“强行”喂给模型什么输入作为条件*。
+
+之所以要反复折腾这件事，是因为序列生成模型面临一对基本矛盾。一方面，我们希望模型能“边看边吐”，做到自回归、变长生成与低延迟输出。另一方面，我们又希望长序列生成不崩坏，画面连贯、长程不漂移，还能接受目标引导。从 Teacher Forcing 到 Diffusion Forcing、Self Forcing，再到近年的 Causal Forcing 与 Neighbor Forcing，这条演化主线都在围绕这对矛盾做文章。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/self-forcing-2506/overview.webp]]
+图：三种核心训练范式对比（来源：Self Forcing, arXiv:2506.08009, Fig. 1）。(a) Teacher Forcing 用真实干净历史；(b) Diffusion Forcing 用加了独立噪声的真实历史；(c) Self Forcing 在训练中直接跑自回归 rollout，用自己生成的历史，并对完整输出视频做分布匹配。
+
+** 一、Teacher Forcing：并行训练的基石与 Exposure Bias
+
+*** 1.1 基本做法与它解决的问题
+
+Teacher Forcing 的思路很直接：在训练阶段预测第 \(i\) 步时，无论模型前面算得怎么样，我们永远把*真实的地面真值历史（ground-truth \(x^{<i}\)）*当作条件喂给模型。在自回归视频扩散里，这意味着用干净的真值前序帧 \(x^{<i}\) 去去噪当前帧 \(x^i\)。
+
+这样做最大的工程收益是*并行训练*。原本自回归生成在推理时必须一帧一帧串行推进，但因为训练时所有历史位置都已知真值，Transformer 只需加上一层因果注意力掩码，就能把整段序列一次前向算完。
+
+*** 1.2 两个核心缺陷
+
+Parallel 训练虽然快，却留下了两个难题：
+
+1. *训练与推理分布撕裂（Exposure Bias / 曝光偏差）*：训练时，模型只见过 100% 正确的真值上下文。到了推理阶段，模型却只能拿自己上一步吐出来的预测当作上文。一旦连续信号里混入微小误差，下一步就会把这个误差放大，导致长视频越往后越糊或过饱和。
+2. *缺乏未来反向引导能力*：传统自回归模型一旦把第 1 步采样出来，第 1 步就成了彻底写死的历史条件。等后面生成到第 10 步发现走偏或撞墙时，模型没法用未来的目标信息回头去修正前面已经定稿的步骤。
+
+*** 1.3 概念辨析：什么是 Reward / Classifier Guidance？它和双向注意力是一回事吗？
+
+这里容易把“*双向注意力结构*”和“*扩散引导（Diffusion Guidance）*”混为一谈，实际上它们回答的是两个层面的问题。
+
+在扩散模型每一步去噪时，模型本来只沿着“像真实数据”的方向去噪。所谓 Guidance，是在这个方向上额外叠加一个目标函数对当前带噪输入 \(x^k\) 的梯度——例如分类器对数概率 \(\log c(y \mid x^k)\)，或强化学习里的轨迹累计奖励 \(R(x_{1:T})\)。通过这个梯度，采样轨迹会被推向高奖励或符合条件的方向。
+
+为什么传统 Teacher Forcing 很难做这种引导？原因在于它是一帧一帧彻底定稿的，前面帧的噪声已经归零，未来奖励的梯度根本传不回已锁死的历史。双向全序列扩散之所以能引导，是因为它把整段序列一起从纯噪变成清晰，最后一步的梯度可以同步作用在前面所有帧的噪声状态上，但代价是序列长度固定。后面要讲的 Diffusion Forcing 则找到了折中方案：既保留因果结构，又让未来保留较高噪声，从而打通了远期目标向近期步骤回传梯度的通道。
+
+*** 1.4 思考延伸：LLM 的 Next-token Prediction 也是 Teacher Forcing，它有 Exposure Bias 吗？
+
+*有，而且是同一根源，只是在离散空间与连续空间表现不同。*
+
+1. *离散词表自带“每步重置”*：LLM 每一步预测的是有限词表上的概率分布。一旦采样出一个离散的 Token ID，模型再查表就会得到一个精确干净的 Embedding 向量，物理层面上不会把上一帧的浮点噪声直接带进下一帧。相比之下，视频扩散输出的是高维连续潜向量，微小高频误差会直接叠加进下一步输入，迅速滚雪球导致画质崩坏。
+2. *LLM 的曝光偏差表现为“语义雪球”*：在长文本、多步数学推导、长链路代码生成，或早期模型的复读死循环中，一旦模型自己先写错一个前提，后续注意力就会顺着错误上下文越跑越偏。
+3. *LLM 后训练其实早就转向了“自回滚纠偏”*：LLM 在预训练阶段跑 Teacher Forcing，到了 SFT 之后的 RL / RLHF / GRPO（如 DeepSeek-R1），训练时就是让模型自己 rollout 生成整条推理链，再用结果奖励去更新策略。Self Forcing 论文在第 5 节也明确把自己类比为视频领域的*“并行预训练 + 序列自回滚后训练”*。
+
+** 二、Diffusion Forcing：把噪声变成“连续遮罩”
+
+*** 2.1 核心直觉：每帧独立随机噪声
+
+Diffusion Forcing（Chen et al., NeurIPS 2024, arXiv:2407.01392）的目标，是让自回归模型学会“*在本身带着不同程度噪声的历史上预测未来*”。为了做到这一点，作者提出了一个非常统一的视角：把“加噪”看成沿噪声轴的连续部分遮罩（partial masking）。对于单个 token 的噪声等级 \(k \in [0, K]\)，如果设为 \(0\)，就是完全可知；如果设为 \(K\)，就是纯高斯噪声，也就是完全遮住。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/teacher-diffusion-self-forcing/df-overview.webp]]
+图：Diffusion Forcing 与 Teacher Forcing、全序列扩散的统一视角（来源：Diffusion Forcing, arXiv:2407.01392, Fig. 2）。左图把时间轴和噪声轴正交展开；右图对比三者在训练与采样时的噪声状态配置。
+
+具体到训练过程，Diffusion Forcing 不再要求整段序列共享同一个噪声步。相反，它会给序列中的每一帧*独立均匀采样*不同的噪声等级 \(k_t \in [0, K]\)——每一帧的噪声量既不依赖前帧，也不依赖后帧。正是这种“完全独立随机”的设定，将它和把噪声强行绑成时间位置线性函数的 AR-Diffusion、Rolling Diffusion 区分开来。
+
+#+ATTR_ORG: :width 750
+[[file:../media/images/teacher-diffusion-self-forcing/df-method-grid.webp]]
+图：时间轴 \(t\) 与噪声轴 \(k\) 构成的二维采样矩阵（来源：Diffusion Forcing, arXiv:2407.01392）。(a) 在 Minecraft 视频上沿二维网格展开的噪声变化；(b) 三种范式对应的训练与采样网格调度。
+
+*** 2.2 训练定长还是不定长？每次去噪有多少帧参与？
+
+1. *训练传入的是定长切片，推理却能做到任意长度*：
+   为了 GPU batch 对齐，训练时每个样本通常会切成固定长度（例如原文 DMLab 切 48 帧、Minecraft 切 72 帧、机器人任务统一重采样到 40 帧）。之所以推理时既能生成更短的序列，又能一路外推到 2000 帧，靠两点机制：第一，模型结构不绑定总帧数 \(T\)——RNN 版每次只接“当前帧 + 上一步隐状态”，因果 DiT 版靠相对位置编码与因果掩码往前看，网络根本不知道序列总长；第二，训练时随机抽到的高噪声（\(k \approx K\)）天然相当于“把后续帧遮住”，配合 Theorem 3.1 证明的任意子序列联合建模，模型在定长训练中已经练过了所有长度前缀的预测。
+2. *每次去噪到底有多少帧参与计算*？
+   这要按阶段和底层架构区分：
+   - *训练阶段*：DiT 版一次前向会把整段 \(T\) 帧全部塞进网络并行去噪；而原文的 RNN 版在单步单元 \(\epsilon_\theta(\mathbf{z}_{t-1}, \mathbf{x}_t^{k_t}, k_t)\) 里只处理*当前 1 帧 + 浓缩了 \(1 \dots t-1\) 帧信息的隐状态 \(\mathbf{z}_{t-1}\)*，再用循环走完 \(T\) 帧后统一算 MSE 损失。
+   - *推理阶段*：在自回归模式下，正在被去噪更新的只有当前 1 帧（或 1 个 chunk），参与条件计算的是它前面已生成的历史帧；在金字塔或规划窗口模式下，只有处于中间半噪状态的帧需要真正执行降噪更新，停在 \(k=0\)（已清晰）或 \(k=K\)（纯白噪占位）的帧在原文实现里直接拷贝跳过。
+
+*** 2.3 为什么“近处噪声小、远处噪声大”就能保留变长因果与未来引导？
+
+有了独立噪声训练的基础，Diffusion Forcing 在推理时引入了所谓“*金字塔调度（Pyramid / Zig-zag Schedule）*”。假设用二维调度矩阵 \(\mathcal{K}_{m,t}\) 控制生成（行 \(m\) 表示去噪轮次，列 \(t\) 表示帧序号），金字塔调度指的是在每一轮中间状态下，都保持“近处噪声小、远处噪声大”的斜坡形状（以 \(K=3\) 为例）：
+
+#+BEGIN_SRC text
+轮次 1: [ 3,  3,  3 ]   ← 全是纯噪声
+轮次 2: [ 2,  3,  3 ]   ← 第1帧启动，第2、3帧留在3
+轮次 3: [ 1,  2,  3 ]   ← 第1帧降到1，第2帧降到2，第3帧仍在3
+轮次 4: [ 0,  1,  2 ]   ← 第1帧变清晰(0)，第2帧=1，第3帧=2（斜坡稳态）
+轮次 5: [ 0,  0,  1 ]   ← 第2帧变清晰(0)，第3帧=1
+轮次 6: [ 0,  0,  0 ]   ← 全部清晰
+#+END_SRC
+
+这套设计之所以能同时保住*变长因果*和*未来引导*，靠的是两层机制配合：
+
+1. *因果与变长来自架构和纯噪隔离*：Causal DF 底层用因果架构（RNN 隐状态或因果掩码 Transformer），且未来帧设为纯噪声 \(k=K\) 时不泄露任何信号（论文 Appendix B.1 甚至指出，仅靠给未来设为纯白噪，在无因果掩码的 Transformer 上也能实现信息隔离）。因为训练时模型见过了“已知前缀 + 任意噪声未来”的所有组合，推理时想停在任意长度或继续向右滚动都可以。
+2. *“近小远大”组成无限向右推进的稳态流水线*：如果窗口内所有帧永远绑在同一个噪声步，队头变清晰后，队尾新加进来的纯噪声帧就跟不上节奏。而采用“近小远大”斜坡后，每往前推一格，队头降到 \(0\) 的帧输出并转入历史，中间各帧噪声顺次下移，队尾则无缝补进一帧纯噪声 \(K\)。这种结构既符合“近期确定、远期不确定”的因果规律，又让远期目标的 Guidance 梯度能穿过半噪的近期帧，在当前决策彻底落子前拉回一把——甚至还能采样多条未来轨迹求平均梯度，实现 Monte Carlo Guidance（MCG）。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/teacher-diffusion-self-forcing/df-ability-sequence.webp]]
+图：Diffusion Forcing 在序列上的精确噪声控制能力（来源：Diffusion Forcing, arXiv:2407.01392, Fig. 5）。把已知历史设成 \(k=0\)；把不可靠或带误差的历史设成 \(k \in (0,K)\) 让模型谨慎参考；近期未来逐步降噪到 \(0\)，远期未来保持更高噪声 \(k\)，从而把终点处的 Classifier / Reward Guidance 反向传回整条轨迹。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/teacher-diffusion-self-forcing/df-sampling-schemes.webp]]
+图：二维调度矩阵支持的四种典型采样能力（来源：Diffusion Forcing, arXiv:2407.01392, Fig. 1 能力拆解）。依次为：稳定自回归外推、带因果不确定性的规划、全轨迹引导、以受损观测为条件控制。
+
+*** 2.4 调度实战辨析：逐帧还是多帧？能跳帧直接去噪第 5 帧吗？前序带噪更好吗？
+
+1. *逐帧彻底去噪，还是多帧同时推进？每帧步数一样多吗？*
+   在模式 A（标准自回归调度，如 `[K, K, K] → [K/2, K, K] → [0, K, K] → [0, K/2, K]`）下，系统先把第 1 帧彻底去噪到 \(0\)，再处理第 2 帧。纯粹为了流式吐出视频帧或追求最低首帧延迟时，大家常用这种模式。而在模式 B（金字塔斜坡流水线）下，第 1 帧只降 1 步，下一轮第 2 帧就跟着一起启动去噪。需要看清的是，金字塔调度*不是为了节省算力*，在原始 DF 里，每一帧都要完整走完相同的 \(K \to 0\) 步数（例如视频 100 步 DDIM，规划 50 步）；多帧斜坡并进主要是为了让未来轨迹提前介入规划引导。真正用来“多帧同时去噪提速”的，是把连续几帧打包成一个 chunk 做块内双向并行的 *Chunk-wise 自回归*。
+2. *能不能跳过第 2–4 帧，直接去噪第 5 帧？此时有几帧参与计算？*
+   *能，这正是 DF 作为“通用序列任意遮罩补全器”的独门能力。* 只要把第 2–4 帧保持为纯白噪声 \(k=K\)，DF 因为在训练时见过大量类似 `[0, K, K, K, k_5]` 的随机遮罩样本，会自动在概率上边缘化掉未知的中间帧，直接根据第 1 帧生成第 5 帧（即原文的跳步子序列生成）。不过这里有两点约束：一是隔空盲猜的分布很宽，画质不如顺次降噪稳；二是如果底层用了严格因果架构，先定死第 5 帧后，回头补写第 2–4 帧时它们看不到未来的第 5 帧——只有无因果掩码、纯粹靠噪声隔离开关的双向 DiT 版 DF 才能“先出第 1/5 关键帧、再补中间第 2–4 帧”。至于*此时有多少帧参与计算*：真正执行降噪更新的只有*第 5 帧这一帧*；但在状态传递层面，第 1–5 帧全部参与了计算——RNN 版仍需从 \(\mathbf{z}_1\) 开始把第 2–4 帧的纯白噪喂进先验转移推导出 \(\mathbf{z}_4\)，因果 DiT 版则要让第 5 帧的 Query 对前 4 帧（含白噪占位 Token）和自身做一次前向注意力。
+3. *前序帧“有信息丢失”预测并不会更好，真实作用是“给脏历史贴标签纠偏”*：
+   单步来看，如果上一帧是完美真值，预测当然最准。问题在于推理时拿不到真值，只能拿到模型自己上一帧生成出来的、带微扰的脏帧。Teacher Forcing 把脏帧当成 100% 干净的真值，误差就顺着时间轴越滚越大。而 Diffusion Forcing 做稳定外推时（§3.3 & App. B.4），会把刚刚生成的上一帧故意标成一个很小的噪声等级 \(0 < k_{\text{small}} \ll K\)（比如 \(k=1\)）再喂回去。这相当于告诉模型：“这份历史有点噪，别死信它，结合你学到的先验把它修圆。”
+
+*** 2.5 理论高度：为什么只需要训练一次，就能跑所有调度方式？
+
+既然同时学所有噪声组合比只学一条路径更难，为什么模型不仅没被拖垮，反而小模型就能赢，而且训练一次就能切换任意调度？原论文 Appendix A（Theorem A.1、Corollary A.2 与 Theorem A.3）给出了直接回答：
+
+1. *超立方体全覆盖*：把 \(T\) 帧的噪声配置看成 \(T\) 维超立方体 \(\{0,\dots,K\}^T\)。全序列扩散只训练一条对角线，Teacher Forcing 只训练一条边界线，而 DF 均匀独立采样铺满了整个超立方体里的所有部分遮罩状态。
+2. *逐点解耦的最优性（Theorem A.1 & Corollary A.2）*：均匀采样下的训练损失，等价于优化期望对数似然的变分下界（ELBO）。展开成高斯去噪目标后，各时间步与各历史噪声组合上的最优解彼此解耦：\(\hat{\mathbf{x}}_\theta^0(\mathbf{x}_t^{k_t}, \mathbf{z}_{t-1}, k_t) = \mathbb{E}_q[\mathbf{x}_t^0 \mid (\mathbf{x}_s^{k_s})_{1 \le s \le t}, k_{1:t}]\)。只要网络充分表达，模型不需要在不同调度之间做取舍，相当于同时学出了 Bayes 滤波里从先验（\(k=K\)）到后验（\(k=0\)）的完整平滑插值族（Appendix B.7）。
+3. *任意调度都是训练项的子集（Theorem A.3）*：对于推理时选定的*任意*调度分布 \(\mathcal{D}\)（哪怕是调度矩阵 \(\mathcal{K}\) 中某一行对应的单点配置），沿 \(\mathcal{D}\) 计算的对数似然下界展开出来的非负优化项，恰好就是训练阶段均匀采样优化项的一个子集，仅差正权重系数。因此，只要一条路径合法地从全噪声走到全清晰，沿途每一步都落在它训练过的支撑集里，无需重训就能切换调度。
+4. *为什么小参数模型反而也能赢*：原论文的视频预测模型只有 24M–36M 参数，迷宫规划只有 4.33M 参数，却全面击败了同架构基线；在实验性 Transformer 对比中，DF 甚至比全序列扩散用更少步数就收敛得更好（Appendix B.2）。原因在于随机噪声本身提供了强有力的数据增强与正则化，逼着网络去学稳健的时空转移规律，而不是死记完美前缀里的捷径。
+
+*** 2.6 落地分叉与局限：双向滑窗 DF、因果 DF、长历史遗忘与残留的 Gap
+
+把 Diffusion Forcing 从小规模 RNN 搬到大尺寸视频 Transformer（DiT）后，工程上立刻分化出两种架构路线，也把 DF 自身的边界暴露了出来：
+
+1. *什么是双向滑窗版 DF（Bidirectional Sliding Window DF）*：
+   以 History-Guided Video Diffusion、SkyReels-V2 等为代表，模型内部依然采用*双向全注意力*。推理长视频时开一个固定窗口 \(L\)，前半段放已生成的干净帧，后半段放带噪新帧一起去噪，算完再把窗口往右滑。因为新加入的带噪帧会反过来改变前面所有帧的 Key/Value，*历史帧的 KV 完全无法缓存复用*。窗口每滑动一格，整窗 \(L\) 帧必须从头重算，去噪 \(T\) 步的复杂度高达 \(O(TL^2)\)。
+2. *什么是因果 DF（Causal DF）*：
+   以 DF 原文 RNN 版、CausVid、MAGI-1 为代表，在时间维施加因果限制，让第 \(i\) 帧只能看自己和过去 \(1\dots i-1\) 帧。过去帧不被未来改写，于是窗口内可以用上 KV Cache；但一旦视频超出训练长度需要滑动窗口，或者推理时给历史帧重新加噪，旧缓存的位置编码与上下文状态失效，CausVid 等传统因果滑窗方案在移动窗口时仍需重算重叠部分的 KV，复杂度停在 \(O(L^2 + TL)\)。
+3. *Diffusion Forcing 会丢弃过久的历史吗？*
+   *会，而且“怎么丢”取决于底层架构，不是训练目标能豁免的。* 在原始 DF 的 RNN 版里，虽然没有滑动窗口、不会显式踢掉第 1 帧（原文在 DMLab 和 Minecraft 上不用滑窗也滚了 180–2000 帧不爆炸），但全部历史都压在一个固定维度的隐状态向量 \(\mathbf{z}_t\) 里，新信息不断覆盖旧状态，*久远细节依然会随步数自然衰减遗忘*。而在现代 DiT 版（无论双向滑窗还是因果滑窗）里，为了控制显存和位置编码外推边界，超过窗口长度 \(L\) 的旧帧*必须被显式截断丢弃*，除非额外接上记忆压缩或持久锚点机制。
+4. *最核心的残留缺陷*：
+   DF 训练时条件帧仍然来自*真实数据加各向同性高斯噪声*，而不是模型自己吐出来的生成分布。在真实大规模视频（1.3B+）和少步蒸馏下，模型自生成引入的非高斯结构化误差还是会和训练分布错位（例如 CausVid 出现的色彩过饱和）；同时，不同帧处于不同噪声步 \(t \neq t'\) 也让异构依赖对齐和静态 KV 复用变得困难。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/self-forcing-2506/attention.webp]]
+图：三种范式的注意力掩码与 KV 缓存机制对比（来源：Self Forcing, arXiv:2506.08009, Fig. 2）。TF 和 DF 训练时依赖特殊因果掩码并行跑整段视频，而 Self Forcing 在训练时直接按推理时的 KV Caching 顺序逐块生成。
+
+** 三、Self Forcing：在训练里直接跑一遍自回归推理
+
+*** 3.1 核心机制：Self-Rollout、块间串行与“块内吃满 FlashAttention-3”
+
+Self Forcing（Huang et al., NeurIPS 2025, arXiv:2506.08009）正面解决 Exposure Bias：把带 KV Cache 的自回归推理过程直接搬进训练循环里。这里所说的 *Rollout（自回滚展开）*，源于强化学习，在本文里指的就是：*在训练循环中真的模仿推理流程，用模型自己生成第 1 块、写进 KV Cache，再读着第 1 块的 KV 生成第 2 块，直到拼出整段视频*。随后，它再在完整视频层级上用分布匹配损失（DMD / SiD / GAN）把生成分布对齐到真实视频分布。
+
+理解它的并行方式非常关键：*在块与块之间（时间轴），它必须严格串行*，不用 TF 和 DF 那种跨整段视频的特殊 Causal Mask；*但在每个块内部（空间轴），它完全并行计算*。一个 chunk 包含 3 个潜帧、几千个 token，这已经足够把 H100 的 Tensor Core 算力吃满。
+
+反观 TF 和 DF，它们为了“一次前向吞掉整段视频”，不仅序列长（TF 甚至要把干净帧和加噪帧拼成两倍长），还需要在注意力矩阵上挖出阶梯状的不规则稀疏掩码。这类稀疏掩码很难直接套用最快的融合内核，即便用 FlexAttention 编译也有调度开销。Self Forcing 每次只算“当前完整 chunk 对连续历史 KV Cache”的稠密注意力，零掩码浪费，可以直接吃满高度优化的 *FlashAttention-3*。因此它在同等墙钟时间内不仅没有更慢，收敛质量还远超 TF/DF。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/self-forcing-2506/training_efficiency_combined.webp]]
+图：Self Forcing 的训练效率（来源：Self Forcing, arXiv:2506.08009, Fig. 6）。虽然块间是串行 rollout，但块内并行吃满 FlashAttention-3，无需复杂自定义稀疏掩码，单轮速度持平或快于 TF/DF。
+
+*** 3.2 随机梯度截断：为什么不截断会炸显存？为什么必须随机抽步数？
+
+假设一段视频分 7 个块、每块去噪 4 步，串联起来就是 \(7 \times 4 = 28\) 次 1.3B DiT 前向传播。如果对全部 28 步保留计算图做反向传播，80GB 显存卡也会瞬间爆掉，梯度也极不稳定。Self Forcing 为此砍了两刀（见论文 Algorithm 1）：
+
+1. *每块只对随机抽中的最后 1 步开梯度*：每次迭代开头，随机抽一个退出步 \(s \sim \text{Uniform}\{1,2,3,4\}\)。每一块去噪时，前面步数全部关掉梯度（`no_grad` 只管推进状态），走到第 \(s\) 步才开启梯度输出 \(\hat{x}_0^i\)，后面步数直接跳过。之所以必须*随机抽 \(s\)*、不能永远只对第 4 步开梯度，是因为高噪声的前几步决定了画面大构图和大幅度运动；如果永远只给最低噪声的第 4 步反传，前 3 步就永远收不到更新信号。
+2. *截断跨块 KV Cache 的梯度*：算出第 \(i\) 块的 \(\hat{x}_0^i\) 后，在 `no_grad` 下再算一次干净 KV 写入缓存。这样后面块算损失时，梯度只更新当前块那一瞬间的生成网络，不会顺着 KV Cache 倒灌回过去所有块，显存开销大幅下降，同时视频级分布损失依然能监督到每一个块的输出。
+
+*** 3.3 分布匹配核心与 DMD 详解：为什么 4 步少扩散就能有好效果？
+
+Self Forcing 并非从零训视频大模型，而是一个*后训练/蒸馏*方案，其主效果由 *4 步少扩散* + *16k ODE 初始化* + *DMD 分布匹配* 三层接力共同支撑：
+
+1. *第一层：为什么需要双向基模与“16k ODE 轨迹初始化”？*
+   - *双向基模（Wan2.1）承担双重角色*：先借 1.3B 双向模型改造成因果学生作为初始化起点（避免从零串行 rollout 塌缩）；再用冻结的 14B 双向强模型充当“真实分布打分老师”。
+   - *16k ODE 轨迹初始化热身*：扩散采样去掉随机项就是确定性的概率流常微分方程（PF-ODE）。作者先让双向教师模型跑完 50 步 ODE 采样，存下 *16,000 条（噪声—中间步—干净视频）配对轨迹*，用简单的 MSE 回归损失微调因果学生，教它怎样用 `[1000, 750, 500, 250]`（配合 Flow Matching 时间步偏移 `shift=5`）这 4 大步跨回干净帧附近。如果不先做这一步热身，刚改完掩码的学生跑 4 步吐出来的全是糊块，后面的分布匹配梯度根本找不到收敛方向。
+
+2. *第二层：DMD（Distribution Matching Distillation）到底在干嘛？*
+   传统蒸馏逼着学生点对点拟合老师 50 步弯曲线上的位置，步数压到 1–4 步后很容易算出模糊平均解。DMD（Yin et al., arXiv:2311.18828，已收于 WeKnora 论文库）换了思路：*不追单条轨迹，只对齐整批输出的概率分布*。
+
+   由于干净生成分布 \(p_\theta\) 与真实分布 \(p_{\text{data}}\) 在高维空间通常互不重叠、直接算 KL 散度梯度会失效，DMD 先给学生生成的干净视频 \(\hat{x}\) 加上一层高斯噪声变成 \(\hat{x}_t\)，让两个分布弥散重叠。随后，它用两个扩散分数网络之差计算 KL 梯度：
+   \[
+   \nabla_\theta \mathbb{E}_t\big[D_{\text{KL}}(p_{\theta,t} \| p_{\text{data},t})\big] = -\mathbb{E}_{t, \hat{x}_t}\Big[\big(s_{\text{real}}(\hat{x}_t, t) - s_{\text{fake}}(\hat{x}_t, t)\big)\frac{\partial \hat{x}}{\partial \theta}\Big]
+   \]
+   - *\(s_{\text{real}}\)（真实分布打分器，冻结的 14B 双向基模）*：指出“想更像真实视频，应该往哪个方向改”。
+   - *\(s_{\text{fake}}\)（假分布打分器，在线现学）*：克隆一份扩散网络，用学生最新吐出的假视频按标准去噪损失实时拟合学生当前的生成分布，指出“学生现在生成的假货聚集在哪里”。
+   - *两项相减*：把学生拉向真实视频分布的同时，把它从自己当前扎堆塌缩的假模式里推开；直到两者完全重合（\(s_{\text{fake}} \equiv s_{\text{real}}\)），梯度自动归零。
+
+3. *第三层：4 步能打平甚至略超 50 步教师的闭环*
+   16k ODE 初始化先帮学生跨出了 4 步骨架；14B 教师的 DMD 在分布层面直接盯着成品纠偏，替代了传统多步局部打磨；最后 Self-Rollout 在训练期就把“前一块只跑 4 步留下的粗糙小瑕疵”一并消化掉，迫使后续块学会稳稳接住 4 步输出。
+
+#+ATTR_ORG: :width 750
+[[file:../media/images/digital-human-streaming-distillation/dmd-overview.webp]]
+图：DMD（Distribution Matching Distillation）原理示意（来源：站内数字人系列（七））。冻结的真实分数网络（双向基模）与在线训练的学生分数网络之差，直接提供对齐分布的梯度；左下角展示了先用离线 ODE 配对数据做回归初始化的分支。
+
+*** 3.4 长视频外推：Rolling KV Cache 与“首块分布陷阱”
+
+为了做到真正不重算 KV 的长视频外推，Self Forcing 提出了 *Rolling KV Cache*：维持固定容量 \(L\) 的缓存队列，写满后直接淘汰最旧条目并追加新块，推理复杂度降到 \(O(TL)\)（单张 H100 上 Wan2.1-1.3B 做到 17.0 FPS、首帧延迟 0.69s）。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/self-forcing-2506/rolling_kv.webp]]
+图：长视频外推时的滑窗复杂度对比（来源：Self Forcing, arXiv:2506.08009, Fig. 3）。(a) 双向滑窗无 KV 缓存，复杂度 \(O(TL^2)\)；(b) 传统因果滑窗在窗口移动时需重算重叠帧 KV，复杂度 \(O(L^2+TL)\)；(c) Rolling KV Cache 直接淘汰最旧条目，降到 \(O(TL)\)。
+
+不过直接套用 Rolling KV Cache 会立刻严重闪烁，作者称之为*首块分布陷阱*，根源藏在底层 3D 因果 VAE 的时间压缩不对称性里：
+
+1. *第 1 帧和后续帧的潜空间统计不同*：为了兼容单图编码并保持因果性，3D 因果 VAE 对视频第 1 帧*只做空间压缩、不做时间压缩*（1 帧 RGB 编成 1 帧潜变量），而从第 2 个潜帧起则把连续 4 帧 RGB 在时间维压成 1 帧潜变量（包含时序运动信息）。因此第 1 块里的首帧本质上是“纯静态图潜编码”，统计分布异于后续的压缩视频潜帧。
+2. *短训长推导致的分布踩空*：在 5 秒短片段训练期，模型每次前向几乎都能看到挂在缓存最开头的那个“纯图首帧”。到了 10 秒以上的 Rolling KV 推理期，缓存写满执行 `pop(0)` 把第 1 块踢出后，模型忽然发现缓存开头变成了一个“4× 时间压缩的普通潜帧”。这种在训练期从未遇到过的上下文分布偏移，直接诱发严重的发灰与闪烁。
+3. *为什么 StreamingLLM 在这里失灵？* 论文试过像 LLM 那样把第 1 帧永远钉在 KV Cache 开头不淘汰，但在视频里失败了——因为随着镜头推移，一直盯着第 1 秒静态画面与拉长的位置距离会导致鬼影与拖影。Self Forcing 最终的解法简单有效：*在训练期去噪最后一个 chunk 时，刻意用注意力掩码遮掉第 1 个 chunk*，提前让模型适应“没有首块时仅靠普通压缩帧续写”。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/self-forcing-2506/comp_10s-compressed.webp]]
+图：Rolling KV Cache 的首帧统计分布陷阱（来源：Self Forcing, arXiv:2506.08009, Fig. 7）。对比直接淘汰首帧的朴素滑窗（上排明显发灰退化）与训练期屏蔽首块注意力后的稳定外推效果（下排）。
+
+** 四、Self Forcing 之后：三条演进分叉
+
+Self Forcing 跑通了自回归视频的训练—推理对齐，但也留下两个新矛盾：*用双向教师做 ODE 初始化存在理论冲突*，以及*多阶段少步蒸馏算力成本偏高*。随后半年里，这条主线很快分叉出三条演进路线：
+
+*** 路线 A：修补蒸馏理论与成本 —— Causal Forcing 与 Causal Forcing++
+
+1. *Causal Forcing（arXiv:2602.02214）解决“帧级单射性”冲突*：
+   Self Forcing 拿*双向教师*生成的 16k ODE 轨迹去教*因果学生*，违背了帧级单射性（Frame-level Injectivity）。双向教师去噪第 \(i\) 帧时能偷看未来帧，所以同一个带噪第 \(i\) 帧配不同未来，会对应多个不同的干净第 \(i\) 帧；因果学生看不见未来，做 MSE 回归只能学成多种未来的*条件期望均值*，导致画面偏糊、动态幅度下降。
+
+   Causal Forcing 因此把蒸馏拆成三步（看似“套娃”，实则各司其职）：
+   - *Stage 1（双向数据 + TF 微调出多步 AR 教师）*：先让双向 Wan2.1 跑完整采样生成约 3K 条干净视频（或直接用真实视频），再将骨干改成块因果掩码，用 Teacher Forcing 正常按多步扩散目标微调出原生的“因果教师（AR Teacher）”。注意这步得到的依然是个需要约 48 步的慢速模型，且存在 TF 曝光偏差，没法直接当终稿。
+   - *Stage 2（因果 ODE 初始化，解决少步压缩）*：改用上面这个看不见未来的 AR Teacher 采样 PF-ODE 轨迹来初始化 4 步学生——因为老师也是因果的，满足帧级单射，学生不会学糊。论文专门消融验证过：不能跳过这一步直接把 Stage 1 的多步 AR 模型拿去跑 DMD，否则 4 步以下依然会出现严重的块间跳变与崩塌（DMD 是分布精修器，担不起从 48 步压到 1–4 步的重任）。
+   - *Stage 3（接回 Self Forcing DMD）*：最后再以 14B 双向大模型作 Real Score 老师，用自回滚消除曝光偏差。同算力预算下，Dynamic Degree 比 Self Forcing 高 19.3%，Instruction Following 高 16.7%。
+     
+2. *Causal Forcing++（arXiv:2605.15141）解决离线 ODE 轨迹太贵并推向逐帧 1–2 步*：
+   Causal Forcing 需要让 AR 教师跑满 48 步生成完整轨迹并存盘（80K 视频规模下耗费约 11,600 A800 小时、约 1,900 GiB 存储），而且把粒度压到逐帧 1–2 步时很难训稳。Causal Forcing++ 用*在线因果一致性蒸馏（Causal CD）*替代离线 ODE 回归，直接在真实视频上用教师算相邻时间步的 1 步 ODE 作为局部监督。Stage 2 成本降约 4 倍（约 2,900 A800 小时、0 额外轨迹存储），在*逐帧 2 步*下超越 4 步分块版 Causal Forcing，首帧延迟再降 50%。同时论文验证不能直接用 Causal DMD 做初始化，因为 Reverse KL 的 mode-seeking 特性在遇到历史偏移时会放大曝光偏差。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/teacher-diffusion-self-forcing/cfpp-overall.webp]]
+图：Self Forcing、Causal Forcing 与 Causal Forcing++ 三代管线与成本对比（来源：Causal Forcing++, arXiv:2605.15141, Fig. 1）。(a) 三者如何逐步把 Stage 2 替换成“AR 教师 + 在线 Causal CD”；(b) 初始化算力降 4×、额外轨迹存储降至 0、延迟降 2× 且 VBench 最高。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/teacher-diffusion-self-forcing/cfpp-init-comparison.webp]]
+图：跳过少步初始化或用错初始化老师的后果对比（来源：Causal Forcing++, arXiv:2605.15141, Fig. 2）。左列：Self Forcing 的双向教师 ODE 初始化在逐帧少步下严重失真；中列：直接跳过 Stage 2 用多步 AR 模型初始化 DMD 在 1–2 步时糊塌；右列：因果 ODE 初始化稳住了动态与清晰度。
+
+*** 路线 B：改写沿 AR 链传播的表征 —— Neighbor Forcing（SoulX-LiveAct, arXiv:2603.11746）
+
+与“先双向预训练、再重度少步蒸馏”不同，Neighbor Forcing（站内精读见 [[file:../src/pages/paper-liveact.html][paper-liveact.html]]）把问题拉回到“*沿自回归链到底应该传播什么状态*”。
+
+1. *核心直觉：为什么预训练模型零样本切块用 Self Forcing 会糊，用同步骤就稳？*
+   Wan2.1 这类双向扩散模型在预训练时，整段视频的所有帧永远共享同一个噪声步 \(t\)。它从未见过“左边是一张 100% 干净图像、右边是一团纯噪声”的跨噪声步输入。因此直接给预训练模型套上因果掩码并喂入前面块的干净成品（\(t'=0\)）时，信号语义错位导致画面迅速崩糊；而 Diffusion Forcing 让不同帧各自取随机噪声步 \(t' \neq t\)，模型又需要在异构噪声空间里强行对齐时间依赖。Neighbor Forcing 选择在*相同的扩散时间步 \(t\)* 下，把相邻帧的带噪潜向量传给当前块（\(p(\hat{x}_t^f \mid \hat{x}_t^{1:f-1})\)）。因为相邻帧在潜空间天然邻近，同步骤加噪又在期望上保持了相对邻域结构，这恰好贴合预训练模型原有的归纳偏置。
+
+2. *推理时前面块明明先算完了，同一步 \(t\) 的状态从哪来？*
+   秘诀在于*按去噪时间步分层缓存 KV*。以 3 步去噪（\(t_3 \to t_2 \to t_1\)）为例：生成 Block 0 时，模型在第 \(t_3\)、\(t_2\)、\(t_1\) 步算完各自前向后，顺手把 Block 0 的 K/V 分别存进对应的 `缓存层[t_3]`、`缓存层[t_2]`、`缓存层[t_1]`。轮到生成 Block 1 时，当它跑到 \(t_3\) 步就去读 `缓存层[t_3]` 里 Block 0 的历史 K/V 并追加自己的 K/V；跑到 \(t_2\) 步就读 `缓存层[t_2]`，跑到 \(t_1\) 步就读 `缓存层[t_1]`。同一时间步层内部的历史 KV 永久不动（append-only 复用），完全不用重算。
+
+3. *训练与常量显存收益*：
+   训练 Stage 1 不需要串行 self-rollout，也不用 16k 离线 ODE 初始化——直接给整段视频统一加同一个随机步 \(t\) 的噪声、套上块因果掩码就能一次并行前向。Stage 2 则用 *ConvKV Memory* 解决多步缓存叠加后的显存增长：每生成完一个块，用轻量 1D 卷积（压缩比 5）配合 RoPE 位置重置把旧 KV 压进固定长期记忆槽，最终将每个时间步层的上下文锁定在 6 个 chunk（2 个参考图 + 2 个长期压缩记忆 + 2 个近期短期记忆），实现 \(O(1)\) 常量显存，并在 2×H100 上做到 20 FPS、0.94s 延迟的小时级生成（DMD 蒸馏仅需 400 步）。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/liveact-2026/intro.webp]]
+图：Neighbor Forcing 与 Self Forcing 在零样本因果注意力下的对比（来源：SoulX-LiveAct, arXiv:2603.11746 / 站内精读）。左：预训练 Wan2.1 加上因果掩码后，直接套用 Self Forcing 上下文容易迅速崩糊，而同步骤 Neighbor Forcing 上下文能保持连贯；右：SF、DF 与 NF 条件上下文在潜空间邻域关系示意。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/liveact-2026/method_memory.webp]]
+图：Neighbor Forcing 按时间步分层推理与 ConvKV 记忆压缩（来源：SoulX-LiveAct, arXiv:2603.11746, Fig. 3）。右半部分清晰展示 Block 1、Block 2 在每个 SNR 步只读取同一步下前序块的 KV 状态，并用 ConvKV + RoPE reset 维持固定显存窗口。
+
+*** 路线 C：推理期免训练的状态控制 —— Custom Forcing 与命名外延化（arXiv:2610.02914）
+
+到了 2026 年，并非所有叫 “XX Forcing” 的论文都在改训练期曝光偏差。Custom Forcing（站内草稿见 [[file:custom-forcing.org][custom-forcing.org]]）是把 “Forcing” 用作*推理期缓存与注意力控制机制*的代表：它*完全冻结骨干权重（training-free）*，解决的是长视频滚动时特定主体逐渐滑向文本“通用类别”的 *Identity Drift* 问题。
+
+它在冻结自回归骨干上叠了三层推理操作：先把 5 张参考图和生成的场景 anchor 放进不会被滑窗淘汰的持久 KV Sink（Custom K/V）；再用 DINOv2-B 在线测已完成块的身份掉分，通过 DVA 动态放大下一个 chunk 中参考锚点的 Value；最后在每个去噪步计算“带锚点 \(z_+\)”与“屏蔽锚点 \(z_-\)”的注意力输出差，用 ACG 抵消文本类别先验。它在两分钟评测里把 DINO-I 从固定锚点的 0.42 稳在 0.58–0.62，额外耗时约 11%–13%。与之类似只改推理期缓存管理的，还有 Relax Forcing（角色感知稀疏记忆）等工作。
+
+#+ATTR_ORG: :width 800
+[[file:../media/images/custom-forcing/main_figure_v7.webp]]
+图：Custom Forcing 免训练主体定制管线（来源：Custom Forcing, arXiv:2610.02914, Fig. 1 / 站内草稿）。(A) 构造持久 Custom K/V 槽位；(B) DVA 用已完成 chunk 的 DINOv2 相似度动态放大参考锚点 Value；(C) ACG 对比有/无锚点注意力输出抵消类别先验。
+
+** 五、全景对照与定位总结
+
+| 范式 / 方法 | 作用阶段 | 条件上下文 / 核心操作 | 主要解决的问题 | 代表工作 / 站内关联 |
+| :--- | :--- | :--- | :--- | :--- |
+| Teacher Forcing | 训练 | 干净真值 \(x^{<i}\) | 并行训练，但不抗连续暴露偏差 | RNN/LLM、Pyramidal Flow |
+| Diffusion Forcing | 训练 + 采样 | 加噪真值 \(x_{k_j}^{<i}\)（每帧独立噪声 \(k_j\)） | 抗发散外推、变长+Guidance/MCG | DF (2407.01392)、Avatar Forcing |
+| Self Forcing | 后训练蒸馏 | 自生成 KV 历史 \(\hat{x}^{<i}\) + 视频级分布匹配 | 消除曝光偏差，对齐训练与推理 | SF (2506.08009)、Causal Forcing / ++ |
+| Neighbor Forcing | 训练 + 推理 | 同扩散步邻帧 \(\hat{x}_t^{<i}\) + ConvKV 压缩 | 避免异构步失配，低成本长程记忆 | SoulX-LiveAct (paper-liveact) |
+| Custom Forcing | 仅推理（免训练） | 持久参考 KV Sink + DVA + ACG | 长视频滚动中的主体身份漂移 | Custom Forcing (custom-forcing) |
+
+** 参考资料与站内关联
+
+- *为什么站内《视频生成系列（十四）：长视频生成基模》没有讲 Diffusion Forcing？*：[[file:../src/pages/video-models-06-long-video.html][video-models-06-long-video.html]] 梳理的是 CVPR 2024 教程划定的 2022–2023 早期基模线（LVDM → NUWA-XL → VideoGen → VidRD），成文时间早于 DF/SF。本系列原定承接 2024–2026 流式与长时线路的篇章是尚在规划中的 [[file:video-generation/video-generation-long-horizon.org][video-generation-long-horizon.org]]（里面已注明 DF 仅先通过 SF 转述，待补原文）与 [[file:video-generation/video-generation-kv-cache.org][video-generation-kv-cache.org]]；目前已发表篇目里，对 DF/SF/NF 讨论最集中的是下方的数字人与加速专题页面。
+- Diffusion Forcing: Next-token Prediction Meets Full-Sequence Diffusion (NeurIPS 2024, [[https://arxiv.org/abs/2407.01392][arXiv:2407.01392]])
+- Self Forcing: Bridging the Train-Test Gap in Autoregressive Video Diffusion (NeurIPS 2025, [[https://arxiv.org/abs/2506.08009][arXiv:2506.08009]])
+- Causal Forcing: Autoregressive Diffusion Distillation Done Right ([[https://arxiv.org/abs/2602.02214][arXiv:2602.02214]])
+- Causal Forcing++: Scalable Few-Step Autoregressive Diffusion Distillation ([[https://arxiv.org/abs/2605.15141][arXiv:2605.15141]])
+- SoulX-LiveAct: Neighbor Forcing + ConvKV Memory ([[https://arxiv.org/abs/2603.11746][arXiv:2603.11746]] · 站内精读 [[file:../src/pages/paper-liveact.html][paper-liveact.html]])
+- Custom Forcing: Training-Free Subject Customization ([[https://arxiv.org/abs/2610.02914][arXiv:2610.02914]] · 站内精读草稿 [[file:custom-forcing.org][custom-forcing.org]])
+- 站内已发表相关文章：[[file:../src/pages/digital-human-streaming-distillation.html][数字人系列（七）：实时流式与蒸馏]] · [[file:../src/pages/avatar-forcing-2026.html][Avatar Forcing]] · [[file:../src/pages/avatarforcing-2026.html][AvatarForcing]] · [[file:../src/pages/live-avatar-paper.html][Live Avatar]] · [[file:../src/pages/video-gen-acceleration.html][视频生成推理加速]]
+- 站内视频生成草稿衔接：[[file:video-generation/video-generation-long-horizon.org][视频生成的长时稳定与流式生成]] · [[file:video-generation/video-generation-kv-cache.org][视频生成加速：蒸馏、注意力与 KV Cache]]
+- Org 知识库关联卡片：~wiki/syntheses/kv-cache-cross-chunk-state-contract.org~

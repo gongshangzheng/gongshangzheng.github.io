@@ -1,0 +1,35 @@
+#+TITLE: Spec Delta: blogctl/state-machine-core
+
+* Purpose
+
+定义 ~blogctl~ 的闭合状态机内核契约，确保实体状态转移具有唯一结果、显式执行者与无静默回退的错误处理边界。
+
+* ADDED Requirements
+
+** Requirement: Closed transition table with explicit actor
+系统 SHALL 为 ~Draft~、~Report~、~PublishJob~ 与 ~MediaAsset~ 四个实体定义闭合的 ~state × event~ 转移表；每个组合 MUST 恰有一个唯一目标状态或明确 rejection，且每条允许的转移 MUST 声明唯一执行者（~machine~、~agent~ 或 ~human~）。
+
+*** Scenario: Unallowed event is rejected explicitly
+- *WHEN* 调用方对处于 ~D_OutlineWait~ 状态的 ~Draft~ 提交 ~publish_committed~ 事件
+- *THEN* 系统拒绝该转移且不修改持久化状态
+- *AND* 返回结构化错误，指明当前状态、被拒事件与当前允许的转移集合
+
+** Requirement: Machine auto-chaining and fail-fast input boundary
+系统 SHALL 在决策逻辑与 IO 适配器分离的前提下，由机器自动串联执行下一跳归属为 ~machine~ 的确定性步骤；输入缺失、格式无效或缺少必填结构化字段时 MUST 立即报错，不得补默认值或静默回退。
+
+*** Scenario: Machine chains verification to ready without extra command
+- *WHEN* ~agent~ 对 ~Draft~ 提交 ~submit_draft~ 且 ~internal/lint~ 返回零错误
+- *THEN* ~machine~ 自动完成校验并把实体推进至 ~D_Ready~
+- *AND* 持久化新的 revision 与校验 evidence
+
+*** Scenario: Missing required structured field fails immediately
+- *WHEN* 实体文件缺少必填的 YAML 或 Org ~PROPERTIES~ 字段
+- *THEN* 系统立即拒绝并指出缺失字段路径
+- *AND* 不从标题文本或正文 prose 推断状态
+
+** Requirement: Agent write boundary and UUID identity
+每个实体实例 MUST 拥有工具生成的 UUID；~agent~ 只能提交语义事件与不透明正文内容，不得直接修改状态字段、UUID、revision 或内容 hash。
+
+*** Scenario: Duplicate display titles stay distinct
+- *WHEN* 两个 ~Draft~ 具有相同显示标题
+- *THEN* 系统以各自 UUID 区分二者，不发生覆盖或隐式合并

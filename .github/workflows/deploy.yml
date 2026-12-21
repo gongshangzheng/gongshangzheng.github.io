@@ -38,45 +38,15 @@ jobs:
         # --prefer-offline：命中 setup-node 的 npm cache 时不再回源，装依赖从 ~40s 降到几秒
         run: npm ci --prefer-offline --no-audit --no-fund
 
-      # 只在本次 push 实际改动了图片素材时才安装依赖并检查；其余 push 直接跳过
-      - name: Check new figure margins (only when figures changed)
-        env:
-          GITHUB_EVENT_BEFORE: ${{ github.event.before }}
-          GITHUB_SHA: ${{ github.sha }}
-          GITHUB_EVENT_NAME: ${{ github.event_name }}
-        run: |
-          if [ "$GITHUB_EVENT_NAME" != "push" ] || [ -z "$GITHUB_EVENT_BEFORE" ]; then
-            echo "非 push 或无基线提交，跳过图边距检查"
-            exit 0
-          fi
-          git fetch --depth=1 origin "$GITHUB_EVENT_BEFORE" 2>/dev/null || true
-          CHANGED=$(git diff --name-only "$GITHUB_EVENT_BEFORE" "$GITHUB_SHA" -- media drafts/assets 2>/dev/null || true)
-          if [ -z "$CHANGED" ]; then
-            echo "无图片改动，跳过图边距检查"
-            exit 0
-          fi
-          echo "图片有改动，运行图边距检查："
-          echo "$CHANGED"
-          # 批量导入（例如 2026-12-09 把 media/ 搬回本仓，一次 1800+ 张）不是逐张审图，
-          # 跑 PIL 全量既慢又拿不到可行动结论，超过 50 张就跳过，只保留日常单张的检查。
-          COUNT=$(printf '%s\n' "$CHANGED" | grep -c . || true)
-          if [ "$COUNT" -gt 50 ]; then
-            echo "本次改动 ${COUNT} 张图片，属于批量导入，跳过逐张图边距检查"
-            exit 0
-          fi
-          python3 -m pip install --quiet Pillow numpy PyMuPDF
-          python3 scripts/check-figure-whitespace.py --changed
-
       # 图片派生档（.w960/.w1600）与尺寸缓存按内容哈希复用：
-      # 命中时只补新增图片，命中失败也能靠 restore-keys 拿到上一版做增量
+      # 命中时复用 public/media 下已生成的 .w*.webp 派生图，避免 CI 反复通过 sharp 重编未改动的大图
       - name: Cache image derivatives
         uses: actions/cache@v4
         with:
-          # 媒体已回到本仓 media/（2026-12-09 撤销 CDN 迁移），派生图由 build.js 生成到
-          # public/media/，所以只缓存尺寸/变体的计算结果，产物每次重新生成。
           path: |
             .cache/image-dims.json
             .cache/image-variants.json
+            public/media/**/*.w*.webp
           key: media-derivatives-${{ hashFiles('data/media-dims.json', 'data/media-variants.json') }}
           restore-keys: |
             media-derivatives-

@@ -1,6 +1,6 @@
 # Slides
 
-Place standalone HTML presentations here, including single-file output from guizang-ppt-skill. Keep relative assets beside the HTML; nested directories are supported. Files are published without article processing.
+Place standalone HTML presentations here. Keep relative assets beside the HTML; nested directories are supported. Decks authored with the html-ppt skill keep the shared `assets/` directory beside the HTML. Files are published without article processing.
 
 `src/slides/talk.html` becomes `/slides/talk.html`, with the site navigation and a fullscreen button. The original document is served inside an iframe at `/slides/_source/talk.html`. Fullscreen shows only the presentation; Escape restores the site navigation. Browser fullscreen support is required.
 

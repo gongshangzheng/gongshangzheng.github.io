@@ -38,7 +38,7 @@ class FakeEl {
   querySelectorAll() { return []; }
   cloneNode() {
     const clone = new FakeEl(this.textContent);
-    clone.querySelectorAll = (sel) => (sel === '.fn-backref' ? [{ remove: () => { clone.textContent = '脚注正文'; } }] : []);
+    clone.querySelectorAll = (sel) => (sel === '.fn-backref' && this.textContent.includes('↩') ? [{ remove: () => { clone.textContent = '脚注正文'; } }] : []);
     return clone;
   }
   fire(type) {
@@ -55,10 +55,14 @@ function loadFootnotePage() {
   backrefTarget.id = 'fnref-h1';
   const footnoteItem = new FakeEl('脚注正文 ↩');
   footnoteItem.id = 'fn-h1';
+  const termRef = new FakeEl('?');
+  termRef.attrs['data-term'] = 'term-h2b';
+  const termItem = new FakeEl('H2b :: 静听回应');
+  termItem.id = 'term-h2b';
   const backLink = new FakeEl('↩');
   backLink.attrs.href = '#fnref-h1';
 
-  const byId = { 'fn-h1': footnoteItem, 'fnref-h1': backrefTarget };
+  const byId = { 'fn-h1': footnoteItem, 'fnref-h1': backrefTarget, 'term-h2b': termItem };
   let popover = null;
   const replaced = [];
 
@@ -71,6 +75,7 @@ function loadFootnotePage() {
       if (sel === 'cite') return [];
       if (sel.includes('fn-ref')) return [fnLink];
       if (sel.includes('fn-backref')) return [backLink];
+      if (sel.includes('term-ref')) return [termRef];
       return [];
     },
     addEventListener() {},
@@ -88,7 +93,7 @@ function loadFootnotePage() {
   };
   vm.createContext(sandbox);
   new vm.Script(js).runInContext(sandbox);
-  return { fnLink, backLink, footnoteItem, backrefTarget, getPopover: () => popover, replaced };
+  return { fnLink, termRef, backLink, footnoteItem, termItem, backrefTarget, getPopover: () => popover, replaced };
 }
 
 const tests = {
@@ -97,6 +102,12 @@ const tests = {
     assert(footnoteCss.includes('vertical-align: super'));
     assert(footnoteCss.includes('.fn-ref a'));
     assert(footnoteCss.includes('var(--link-color)'));
+  },
+
+  'footnotes CSS: .term-ref shares footnote link styling and larger marker': () => {
+    assert(footnoteCss.includes('.fn-ref a {'));
+    assert(footnoteCss.includes('.fn-ref a.term-ref {'));
+    assert(footnoteCss.includes('font-size: 1.18em'));
   },
 
   'footnotes CSS: .footnotes region has divider, scroll margin, highlight transition': () => {
@@ -147,6 +158,17 @@ const tests = {
     assert(page.backrefTarget.scrolled && page.backrefTarget.scrolled.behavior === 'smooth');
     assert(page.backrefTarget.classList.contains('fn-highlight'));
     assert.deepEqual(page.replaced, [[null, '', '#fnref-h1']]);
+  },
+
+  'terms JS: hover previews the term definition and click does not navigate': () => {
+    const page = loadFootnotePage();
+    page.termRef.fire('mouseenter');
+    const pop = page.getPopover();
+    assert(pop && pop.hidden === false, 'popover should be shown');
+    assert(pop.innerHTML.includes('H2b :: 静听回应'));
+    const event = page.termRef.fire('click');
+    assert.equal(event.prevented, true);
+    assert.equal(page.termItem.scrolled, null, 'term reference must not jump');
   },
 };
 

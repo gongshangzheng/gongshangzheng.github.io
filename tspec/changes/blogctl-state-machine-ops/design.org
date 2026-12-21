@@ -1,0 +1,99 @@
+#+TITLE: Design: Blogctl 状态机运维 CLI、Lint 分离与 Skill 收口
+
+* Context
+
+本设计落实 ~proposal.org~ 中确定的目标：以 ~torcho~ 自带的 ~tspec~ 管理变更，构建 Go 单二进制运维 CLI（~blogctl~），用闭合状态机与三类执行者（~machine~ / ~agent~ / ~human~）重构博客运维流程，保留全部现有功能与前端样式，并逐步消除 CI 对图片重编码与临时 Python 依赖的开销。
+
+核心状态机与执行流转换详见同目录 ~model.mmd~，本文件只说明架构分层、模块职责、技术权衡、脚本归属与风险边界。
+
+* Architecture & Module Breakdown
+
+整体采用「有状态编排层（~blogctl~） + 无状态纯规则层（~internal/lint~） + 外部媒体与渲染后端」三层结构，避免把纯检查或文本变换硬塞进状态机。
+
+** 目录布局（拟新增）
+
+#+BEGIN_SRC text
+tools/blogctl/
+├── go.mod
+├── cmd/blogctl/main.go        # 命令行入口、--skill 手册、错误退出码
+├── internal/
+│   ├── sm/                    # 纯函数闭合状态机内核（无 IO、无进程）
+│   │   ├── machine.go         # state × event × actor 转移表与显式拒绝
+│   │   ├── entities.go        # Draft / Report / PublishJob / MediaAsset 定义
+│   │   └── decision.go        # 分支决策节点（有限互斥选项、升级策略）
+│   ├── store/                 # 实体状态与追加式 evidence 持久化（JSON/UUID/revision）
+│   ├── disclosure/            # 渐进式披露渲染（inspect / decision pending 单行提示 / 单一参考路径）
+│   ├── lint/                  # 纯无状态 Go 检查引擎（供 blogctl lint 与 machine 转移复用）
+│   │   ├── html.go            # HTML 组件、未展开占位符、SVG 空 <tspan dy> 检查
+│   │   ├── frontmatter.go     # 必填元信息、sub_id 唯一性与连续性
+│   │   ├── links.go           # 站内引用、死链、skill 路径口径检查
+│   │   ├── media.go           # data/media-dims.json 覆盖率与白边阈值检查
+│   │   └── perf.go            # public/ 产物体积与性能预算检查
+│   ├── media/                 # 方案 A 入库适配器（调用外部 cwebp/gif2webp/pdftoppm/vips）
+│   ├── render/                # 渲染与 Mermaid 预渲染调度适配器 + 分阶段耗时统计
+│   ├── serve/                 # Go net/http 本地预览与文件监听刷新
+│   ├── search/                # 只读全文检索（迁入 scripts/blog-search.py，无状态机）
+│   └── ops/                   # 发布事务与 git 门禁编排
+#+END_SRC
+
+** ~lint~ 与 ~blogctl~ 的职责边界
+
+| 能力 | 归属 | 是否有状态机 | 说明 |
+| --- | --- | --- | --- |
+| ~sub_id~ 校验、skill 路径校验、HTML/SVG/占位符 lint、性能预算、断链检查 | ~internal/lint~（暴露为 ~blogctl lint~） | 否（纯函数） | 确定性断言，零状态持久化；可独立运行，也可被 ~machine~ 状态转移自动调用 |
+| ~scripts/blog-search.py~ 检索 | ~internal/search~（暴露为 ~blogctl search~） | 否（只读查询） | 无生命周期，独立于状态机 |
+| 图片转 WebP、派生 ~.w960.webp~ / ~.w1600.webp~、尺寸登记 | ~internal/media~（调用 ~cwebp~ / ~vips~ 等） | 由 ~MediaAsset~ 编排 | 入库阶段一次性执行，部署阶段不再运行 ~sharp~ |
+| 草稿推进、活报告验证与发布、发布事务 | ~internal/sm~ + ~internal/ops~ | 是 | 存在审批、驳回、分支修复与外部副作用 |
+| Mermaid 静态 SVG 预渲染 | ~internal/render~ | 否（纯变换） | 构建期生成静态 SVG，移除页面 3.4 MB ~mermaid.min.js~ |
+
+** 渐进式披露与分支问答契约
+
+- ~blogctl inspect <entity>~（只读）：输出实体 UUID、当前状态、待行动方（~machine~ / ~agent~ / ~human~）、未满足的 guard、允许的转移事件，以及当前状态对应的单一参考文档路径。
+- ~blogctl transition <entity> <event>~（推进）：执行显式状态转移；若目标状态的下一跳归 ~machine~，自动串联执行并持久化结果，直到终态或停在需要 ~agent~ / ~human~ 的节点。
+- ~blogctl answer <entity> <option-slug>~（分支作答）：回答机器在分叉节点抛出的有限互斥选项问题。单行提示格式对齐 ~torcho decision~：
+  ~decision pending: <machine>/<question> | target=<id> | actor=<agent|human> | options: <opt1> | <opt2> | escalate-human~
+- ~blogctl --skill~：输出最小离线 CLI 契约手册；~.agents/skills/~ 仅保留极薄路由 stub、写作方法论、视觉规范与模板。
+
+** 现有 Skill 清理与整合清单（23 个目录全覆盖）
+
+| 分类 | Skill 目录 | 处置方式 |
+| --- | --- | --- |
+| 直接清理（13 个） | ~openspec~、~openspec-apply-change~、~openspec-archive-change~、~openspec-bulk-archive-change~、~openspec-continue-change~、~openspec-explore~、~openspec-ff-change~、~openspec-new-change~、~openspec-onboard~、~openspec-propose~、~openspec-sync-specs~、~openspec-update-change~、~openspec-verify-change~ | 删除（同步删除 ~.agents/skills/.openspec-target~ 与根级 ~openspec/~；历史文档如需保留，清理前仓外归档） |
+| 迁入并删除（2 个） | ~blog-search~、~blog-drafts~ | ~blog-search~ 迁入 ~blogctl search~；~blog-drafts~ 迁入 ~blogctl draft~（~Draft~ 状态机）；完成后删除旧目录 |
+| 拆分收口（5 个） | ~blog-rules~、~blog-categories~、~blog-syntax~、~site-report~、~html-blog~ | 门禁/发布/机械校验迁入 ~blogctl~ 与 ~internal/lint~；写作方法论、分类约定、语法、视觉规范与模板留作按状态挂载参考文档 |
+| 完整保留（3 个） | ~read-article~、~academic-survey~、~site-design-language~ | 非博客运维状态机范围，原样保留 |
+
+** 现有脚本迁移对照
+
+| 现有脚本 | 目标位置 | 处理方式 |
+| --- | --- | --- |
+| ~.agents/skills/blog-drafts/scripts/draft.py~ | ~internal/sm~ + ~internal/ops~（~blogctl draft~） | 迁入 ~Draft~ 状态机后移除旧入口 |
+| ~scripts/check-sub-id.py~ | ~internal/lint/frontmatter.go~ | 迁入 ~blogctl lint~ 后移除旧脚本 |
+| ~scripts/check-skill-paths.py~ | ~internal/lint/links.go~ | 迁入 ~blogctl lint~ 后移除旧脚本 |
+| ~scripts/cross-link.py~（只读检查部分） | ~internal/lint/links.go~ | 迁入 ~blogctl lint~；写入操作由显式命令承载 |
+| ~lib/lint-html.js~ | ~internal/lint/html.go~ | 以现有 ~tests/lint-html.test.js~ 用例对齐后迁移 |
+| ~scripts/check-perf-budget.js~ | ~internal/lint/perf.go~ | 以现有 ~tests/perf-budget.test.js~ 用例对齐后迁移 |
+| ~scripts/check-figure-whitespace.py~ | ~internal/lint/media.go~ 或入库检查 | 移至本地 ~blogctl media~ 入库门禁，从 CI 移除 ~pip install~ |
+| ~scripts/blog-search.py~ | ~internal/search~（~blogctl search~） | 迁为只读子命令 |
+| ~build.js~ / ~lib/*.js~ 渲染层 | 阶段一保留，阶段二按耗时评估迁移 | 先记录分阶段耗时并对比 ~public/~ 基线 |
+
+* Technical Trade-offs
+
+- *选用 Go 而不选 Rust / Zig*：参考 ~Zig, C, Rust and Go: Which One for Which Job~，多子命令长期维护的运维 CLI（如 ~hugo~、~docker~）是 Go 的典型场景；Go 1 长期向后兼容、编译产出静态单二进制、脱离外置盘 conda/venv；仓库文件属于可信输入，不需要 Rust 的无 GC 安全边界；Zig 尚未 1.0，不适合长期稳定运维工具。
+- *~lint~ 迁入 Go 且保持纯函数*：~lint~ 与状态机共用同一个 Go 二进制，并发文件扫描速度快、无进程单测容易编写，但不混入状态机转移表，避免为无状态规则虚构生命周期。
+- *方案 A（图片处理前移到入库期）*：现网 ~.github/workflows/deploy.yml~ 只缓存了 ~.cache/image-dims.json~ 与 ~.cache/image-variants.json~，未缓存生成的 ~.w*.webp~，导致每次 CI 部署都重跑 ~sharp~（~libvips~）。改为入库期调用 ~cwebp~ / ~vips~ 一次性产生成品后，CI 不再依赖 ~sharp~，Go 也就不需要 ~cgo~。
+- *Mermaid 前移至构建期*：自有浏览器端 JS 均为 0.5–17 KB，唯一重资产是 3.4 MB ~assets/js/mermaid.min.js~。在构建期预渲染为静态 SVG（同时保留暗亮主题 CSS 变量）比引入 Go/Rust Wasm 收益高得多。
+- *清理旧 ~openspec/~ 并统一到 ~tspec~（支持后续迁入 ~.torcho/tspec/~）*：当前仓库不再使用 ~openspec~；本变更明确清理根级 ~openspec/~ 与 13 个 ~.agents/skills/openspec*~ 目录。清理完成后，~tspec~ 与 ~torcho graph~ 可统一使用单一目录（当前保持 ~tspec/~，如后续需与 ~torcho-core~ 完全一致，可在无旧 ~openspec/~ 阻拦时迁至 ~.torcho/tspec/~）。
+
+* Risks & Boundaries
+
+- *样式与功能零回归风险*：所有模板、CSS 与浏览器原生 JS 保持不动。迁移期以现有 ~node build.js~ 生成的 ~public/~ 作为基线快照，对 HTML 结构、资源引用、占位符展开、SVG 主题与性能预算做自动对比。
+- *双轨维护风险*：每收编一个 Python 或 JS 检查脚本，必须在同一个提交内移除旧入口并更新引用，不允许长期保留两套实现。
+- *CI 缓存过渡*：在方案 A 完全覆盖存量宽图前，可先在 ~.github/workflows/deploy.yml~ 增加对 ~public/media~ 派生图目录的 ~actions/cache@v4~ 缓存作为过渡。
+- *~cgo~ 禁令*：~tools/blogctl~ 默认使用纯 Go（~CGO_ENABLED=0~）构建；WebP 编解码和 PDF 栅格化一律通过外部 CLI 边界调用。
+
+* Open Questions
+
+- Go 二进制安装路径：是否统一安装到 ~$HOME/.local/bin/blogctl~ 并在 CI 中按固定版本下载或编译？
+- Mermaid 预渲染具体实现：在构建期调用本地无头 ~mmdc~（Node 一次性工具并缓存 SVG 哈希）还是使用纯 Go/外部 ~mermaid-cli~ 二进制？在对应任务启动前实测对比耗时与暗亮主题兼容性。
+- 存量 ~media/~ 派生图是提交进 git（仅 ~.w960.webp~ / ~.w1600.webp~）还是仅通过 GitHub Actions cache 持久化？需按当前仓库体积评估后决定。

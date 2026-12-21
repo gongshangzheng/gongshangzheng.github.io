@@ -29,7 +29,7 @@ sub_id: 10
 - Hub 页用 `/index` 别名接管 taxonomy 索引页，并同时写入普通路径：`aliases: ["动作识别", "categories/AI/动作识别/index", "categories/AI/动作识别"]`，`sub_id: 0`；同样适用于 `tags/Mamba/index`。
 - 短代码 `{{< sortable-list "categories/AI" >}}`、`{{< post-graph "categories/数学" >}}` 在构建时展开为文章列表/关系图。
 
-现有分类查询：`~/.venv/bin/python3 scripts/blog-search.py --list-categories`。新建或判断归类前，读取 `references/subcategory-organization.md` 查看对应分类的描述、谱段、已发布文章与 `sub_id` 清单。
+现有分类查询：`blogctl search --root . --json`。新建或判断归类前，读取 `references/subcategory-organization.md` 查看对应分类的描述、谱段、已发布文章与 `sub_id` 清单。
 
 ## 归类与新建规则
 
@@ -55,6 +55,6 @@ sub_id: 10
 | 系列章节 / 正文 | `10, 20, 30...` |
 | 同路径多谱段 | 正文 `10–90`，精读 `100+` |
 
-- 分配前先查已有编号：`~/.venv/bin/python3 scripts/check-sub-id.py --category <分类关键词> --suggest`，并对照 `references/subcategory-organization.md`；冲突先修旧文。
+- 分配前先查已有编号：`blogctl lint --root . --json`（检查 `sub-id-missing` / `sub-id-conflict` / `sub-id-step`），并对照 `references/subcategory-organization.md`；冲突先修旧文。
 - 系列文章每篇必须填 `sub_id`；总览篇 `sub_id: 0` 并用 `categories/.../index` 接管索引页。
 - 禁止步长 ≠ 10，禁止旧版跨系列分段编号（`1000-1999` 等）。

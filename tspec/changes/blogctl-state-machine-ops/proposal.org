@@ -1,0 +1,65 @@
+#+TITLE: Proposal: Blogctl 状态机运维 CLI 与 Skill 收口
+
+* Why
+
+当前博客仓库 ~gongshangzheng.github.io~ 的构建、校验与写作运维脚本约 9,800 行，分散在 Node.js（~build.js~、~lib/*.js~、~scripts/*.js~）与 Python（~scripts/*.py~、~.agents/skills/*/scripts/*.py~）两套运行时中，规则则分布在 ~blog-rules~、~blog-syntax~、~blog-drafts~、~html-blog~、~site-report~ 与 ~read-article~ 多个 Skill 目录里。Agent 执行任务前需要自行拼接跨文档规则与脚本参数，既增加上下文负担，也容易遗漏 ~data/media-dims.json~ 登记、~sub_id~ 校验、占位符展开或 SVG 基线检查。
+
+本变更以 ~torcho~ 自带的 ~tspec~ 取代旧的 ~openspec~ 作为唯一规划与规范工具，并参考 ~torcho-core/docs/design-principles.org~ 的闭合状态机与渐进式披露原则，设计统一的 Go 运维 CLI（~blogctl~），在保留现有全部功能和前端样式的前提下，提升执行速度、长期可维护性与 Agent 交互可靠性。
+
+* What Changes
+
+- 引入 ~tspec~ 规划体系并彻底清理旧 ~openspec~：新变更统一落在 ~tspec/changes/~，清理当前仓库中的旧 ~openspec/~ 目录、~.agents/skills/.openspec-target~ 以及 13 个 ~.agents/skills/openspec*~ 目录，不再保留两套规划工具。
+- 新增 Go 单二进制运维 CLI ~blogctl~：
+  - 作为多子命令统一入口（如 ~inspect~、~transition~、~answer~、~draft~、~report~、~media~、~check~、~serve~、~publish~、~--skill~），脱离 Python ~venv~ 与外置盘 conda 环境。
+  - 实现闭合状态机内核，首批覆盖四个具备独立生命周期的核心实体：~Draft~（草稿）、~Report~（活报告）、~PublishJob~（发布事务）、~MediaAsset~（媒体资产）。
+  - 显式划分三类执行者职责（~machine~ / ~agent~ / ~human~）：每个状态转移都声明唯一触发角色；确定性工作（转 WebP、派生图生成、~data/media-dims.json~ 登记、校验、Mermaid 预渲染、构建与测试、hash/revision 计算、可串联的自动转移）全部由机器自动执行；Agent 只负责语义写作、修复并提交语义事件；人负责大纲确认、最终视觉验收与对外发布授权。
+  - 遵循决策与 IO 分离、UUID 身份、结构化输入边界（YAML/Org ~PROPERTIES~ drawer/JSON 注册表）、显式拒绝无静默回退、Agent 只提交语义事件而不直接手改状态字段。
+- 实现状态机驱动的渐进式披露：
+  - ~blogctl --skill~ 提供最小 CLI 使用手册。
+  - 语义自明的查询与推进命令：用只读 ~blogctl inspect <entity>~ 查看当前状态、当前待行动方（~machine~ / ~agent~ / ~human~）、未满足的 guard 原因与允许转移；用 ~blogctl transition <entity> <event>~ 提交状态推进事件；避免使用语义含混的 ~next~。
+  - 状态机分支决策节点（对齐 ~torcho decision~）：当流程遇到必须选路的分叉点时，机器进入显式等待态并主动向目标执行方（~agent~ 或 ~human~）抛出单行结构化问题（含有限、互斥的选项列表），由 ~blogctl answer <entity> <option-slug>~ 给出回答并唯一路由至目标状态；Agent 无权决定或超出选项范围时自动升级至 ~human~。
+  - 遇到可由机器自动执行的阶段时直接串联推进，仅在需要 ~agent~ 或 ~human~ 参与时停下并返回最小上下文与单一参考路径；非法状态转移直接拒绝并给出最小修复动作。
+- 逐步收编现有 Python 运维脚本：
+  - 计划迁入 ~blogctl~ 的脚本包括 ~.agents/skills/blog-drafts/scripts/draft.py~、~scripts/check-sub-id.py~、~scripts/check-skill-paths.py~、~scripts/cross-link.py~、~scripts/blog-search.py~ 等；每收编一个脚本，在同一次变更内移除旧入口，避免双轨维护。
+- 精简与清理 ~.agents/skills/~：
+  - 删除 13 个旧 ~openspec*~ skill 目录与 ~.openspec-target~，并清理仓库根级旧 ~openspec/~ 目录（如需保留历史文本，先移至仓外归档路径）。
+  - 将 ~blog-search~ 并入 ~blogctl search~，将 ~blog-drafts~ 并入 ~blogctl draft~（~Draft~ 状态机），两个 skill 目录在迁移后移除。
+  - 拆分 ~blog-rules~、~blog-categories~、~blog-syntax~、~site-report~、~html-blog~：运维门禁与机械校验迁入 ~blogctl~ / ~internal/lint~，写作方法论、分类约定、语法与视觉参考及模板保留为按状态挂载文档。
+  - 完整保留 ~read-article~、~academic-survey~、~site-design-language~ 三个非运维类 skill。
+- 保留现有前端样式，并将构建与图片处理解耦：
+  - 采用方案 A：将原图转 WebP 与响应式派生图（~.w960.webp~、~.w1600.webp~）前移至 ~blogctl media~ 入库阶段（调用外部 ~cwebp~ / ~gif2webp~ / ~pdftoppm~ / ~vips~），过渡期可在 CI 中同时缓存 ~public/media~ 派生图；部署构建阶段不再运行 ~sharp~ 重编码。
+  - 在去掉构建期 ~sharp~ 依赖后，分阶段将 ~build.js~ 与校验逻辑迁入 Go 单二进制 ~blogctl~，最终消除 CI 对 ~setup-node~、~npm ci~ 与临时 ~pip install~ 的依赖。
+  - 将 Mermaid 图表渲染从浏览器端前移至构建期，预渲染为静态 SVG 并移除页面对 3.4 MB ~assets/js/mermaid.min.js~ 的运行时加载。
+  - 浏览器端继续保持 HTML、CSS 与轻量原生 JavaScript（自有脚本均在 0.5–17 KB），以现有 ~node build.js~ 生成的 ~public/~ 作为基线，确保全部现有功能和前端样式零改动。
+
+* Non-Goals
+
+- 本变更不重写 ~assets/css/~、~assets/js/~ 或 ~src/~ 模板中的前端样式与视觉结构。
+- 本变更不将浏览器端轻量原生 JS 替换为 Go/Rust Wasm。
+- 本变更不把 ~parser.js~、~math.js~、~numbering.js~、~toc.js~、~replace.js~、~lint-html.js~ 规则集等无状态纯函数建模为状态机。
+- 本变更不在同一个里程碑内一次性重写并删掉 ~build.js~；必须先完成状态机内核与 ~public/~ 基线回归对比，再按阶段切换构建入口。
+- 本变更不把历史 ~openspec/changes/~ 逐篇转写为新 ~tspec~ 变更；清理旧目录前仅按需仓外归档。
+
+* Capabilities
+** New Capabilities
+- ~blogctl/state-machine-core~: 基于 ~tspec~ 设计的闭合状态机内核、UUID 身份、转换拒绝与纯函数决策边界。
+- ~blogctl/progressive-disclosure~: 基于实体当前状态的 ~inspect~、~transition~、~answer~（分支问答节点）、~--skill~ 渐进式引导与精简报错契约。
+- ~blogctl/ops-commands~: 统一子命令入口（草稿、活报告、媒体检查、并发校验、本地预览、发布事务）与分阶段构建耗时记录。
+
+** Modified Capabilities
+- ~blog-skills/routing-and-gates~: 库内 Skill 从静态大文档收口为指向 ~blogctl~ 的薄路由与按状态挂载的写作/视觉参考。
+- ~blog-render/mermaid-prerender~: Mermaid 图表由浏览器端 3.4 MB ~mermaid.min.js~ 改为构建期静态 SVG 预渲染（保留现有暗亮主题切换样式）。
+
+* Impact
+
+- 规划目录：新增 ~tspec/~（~tspec/config.yaml~、~tspec/changes/blogctl-state-machine-ops/~）。
+- 代码与脚本：未来实施阶段将新增 Go 模块与 ~blogctl~ 源码目录，并逐步替换 ~scripts/~ 及 ~.agents/skills/blog-drafts/scripts/~ 下被收编的 Python 运维脚本。
+- 前端与产物：~assets/css/~、~assets/js/~、~src/~、~public/~ 的 HTML 结构与视觉样式保持不变；~blogctl~ 不耦合任何 CSS 类名或 DOM 布局细节。
+- CI 与部署：后续阶段可在 ~.github/workflows/deploy.yml~ 中记录各阶段耗时，并评估是否将 Go 校验与缓存优化接入部署流水线。
+
+* Open Questions
+
+- Go 模块与源码存放位置：放在仓库根级 ~tools/blogctl/~ 还是独立目录 ~cmd/blogctl/~ 与 ~internal/~？（可在 ~design.org~ 阶段确认）
+- 第一批收编的 Python 脚本顺序：优先从 ~draft.py~ + ~check-sub-id.py~ 开始，还是先落地 ~PublishJob~ 发布门禁与 ~Report~ 状态机？（可在 ~design.org~ 阶段确认）
+- ~.github/workflows/deploy.yml~ 中的图片派生档位（~.w960.webp~、~.w1600.webp~）后续是否需要跨 CI 运行缓存产物本身，而不仅仅是缓存 ~.cache/image-dims.json~ 与 ~.cache/image-variants.json~？
+- 历史 ~openspec/~ 目录何时只读归档并从日常提示中完全移除？

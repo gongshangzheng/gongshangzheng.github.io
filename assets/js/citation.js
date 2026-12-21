@@ -224,6 +224,41 @@
     placePopover(pop, linkEl);
   }
 
+  function renderTermPopover(pop, refEl, targetEl) {
+    var dt = targetEl.querySelector ? targetEl.querySelector('dt') : null;
+    var dd = targetEl.querySelector ? targetEl.querySelector('dd') : null;
+    var label = dt ? (dt.textContent || '').replace(/\s+/g, ' ').trim() : ((refEl.textContent || '').replace(/\s+/g, ' ').trim() || targetEl.id || '');
+    var preview = dd ? (dd.textContent || '').replace(/\s+/g, ' ').trim() : buildPreview(targetEl);
+    var escapedLabel = label.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    var escapedPreview = preview.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    pop.innerHTML = '' +
+      '<div class="cite-popover-key">' + escapedLabel + '</div>' +
+      (escapedPreview ? '<div class="cite-popover-text">' + escapedPreview + '</div>' : '');
+    pop.hidden = false;
+    placePopover(pop, refEl);
+  }
+
+  function enhanceTerms() {
+    var refs = document.querySelectorAll('.term-ref[data-term]');
+    if (!refs.length) return;
+
+    var pop = ensurePopover();
+    refs.forEach(function (refEl) {
+      function show() {
+        var target = document.getElementById(refEl.getAttribute('data-term') || '');
+        if (!target) return;
+        window.clearTimeout(pop.__hideTimer);
+        renderTermPopover(pop, refEl, target);
+      }
+      refEl.tabIndex = 0;
+      refEl.addEventListener('mouseenter', show);
+      refEl.addEventListener('mouseleave', function () { hidePopoverSoon(pop); });
+      refEl.addEventListener('focus', show);
+      refEl.addEventListener('blur', function () { hidePopoverSoon(pop); });
+      refEl.addEventListener('click', function (event) { event.preventDefault(); });
+    });
+  }
+
   function enhanceFootnotes() {
     var refLinks = document.querySelectorAll('.fn-ref a[href*="#fn-"], a.fn-ref[href*="#fn-"]');
     var backrefs = document.querySelectorAll('.fn-backref[href*="#"]');
@@ -271,6 +306,7 @@
   function init() {
     enhanceCitations();
     enhanceFootnotes();
+    enhanceTerms();
   }
 
   if (document.readyState === 'loading') {

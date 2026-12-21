@@ -31,6 +31,8 @@
   async function initMermaid() {
     var pres = document.querySelectorAll('pre.mermaid');
     if (!pres.length) return;
+    /* Pages shipping prerendered .mermaid-dual static SVG omit mermaid.min.js. */
+    if (typeof mermaid === 'undefined') return;
 
     mermaid.initialize({ startOnLoad: false, securityLevel: 'loose' });
 
