@@ -44,7 +44,6 @@ const BUDGETS = {
     'player.bilibili.com',
     'www.youtube.com',
     'docs.google.com',
-    'viewer.diagrams.net',
     'upload.wikimedia.org',
     'fonts.googleapis.com',
     'fonts.gstatic.com',
@@ -70,7 +69,7 @@ const BUDGETS = {
  */
 const BAND = 0.02;
 
-const MATHJAX_MARKER = 'mathjax@3/es5/tex-svg';
+const MATHJAX_MARKER = 'assets/js/mathjax/tex-svg.js';
 const HEAVY_PAGES_FILE = path.join(ROOT, 'data', 'perf-heavy-pages.txt');
 const PRISM_MARKER = 'prismjs@1.29.0';
 
