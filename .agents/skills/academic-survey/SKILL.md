@@ -82,9 +82,9 @@ metadata:
 
 ## Stage 4 · 轻量审校与发布
 
-1. **自动化检查**：运行 `node lib/lint-html.js src/pages/<slug>.html`（检查标签配对、废弃 frontmatter 与元素统计）、`node build.js`、`npm test` 与 `blogctl lint`。
+1. **自动化检查**：运行 `blogctl build --full --json`（构建并内置 lint）与 `blogctl lint --json`。
 2. **主 agent 一次过聚焦审校**：回原始论文/简报抽查 ≥ 5 项具体数值与核心公式；逐一确认双 Taxonomy 分离、对比矩阵、所有重要论文都有正文论述与图示、`.sources` 一一对应、`read` 工具视觉检查核心图片/SVG。大型或系列综述可按需委派 [`subagents/review.md`](subagents/review.md) 输出 P0/P1/P2 清单。
-3. **发布收尾**：修复 P0 后重跑 `node build.js`；更新匹配 Hub 页与相邻 `.chapter-nav`；运行 `~/.venv/bin/python3 ~/gongshangzheng.github.io/scripts/cross-link.py` 补全回链；按 `blog-rules/references/publishing.md` 完成发布校验。
+3. **发布收尾**：修复 P0 后重跑 `blogctl build --full`；更新匹配 Hub 页与相邻 `.chapter-nav`；运行 `~/.venv/bin/python3 ~/gongshangzheng.github.io/scripts/cross-link.py` 补全回链；按 `blog-rules/references/publishing.md` 完成发布校验。
 
 ---
 

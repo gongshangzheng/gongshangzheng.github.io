@@ -98,14 +98,14 @@ metadata:
 
 1. **自动化检查前置**：先运行 `node lib/lint-html.js src/pages/<slug>.html`、`node build.js`、`npm test`、检查图片文件存在且 `> 1KB`。
 2. **主 agent 一次过聚焦复核**：对照原文与 `design.md`/草稿核查核心贡献、抽查 5 项数值 + 核心公式与损失系数、推理硬件不臆造、来自 `.tex` `%` 注释代码的事实显式注明非发表正文、训练 10 项/实验 6 项披露表、草稿覆盖、术语译法，并用 `read` 视觉抽查 ≥ 2 张图/关键 SVG。
-3. **按需升级**：仅当文章很长或高密度数值逐条核对工作量大时，按需委派 [`subagents/review-fidelity.md`](subagents/review-fidelity.md)（只出 P0/P1/P2 清单，不改文件）。P0 问题必须全部修复并重跑 `node build.js` 才能进入 Stage 4。
+3. **按需升级**：仅当文章很长或高密度数值逐条核对工作量大时，按需委派 [`subagents/review-fidelity.md`](subagents/review-fidelity.md)（只出 P0/P1/P2 清单，不改文件）。P0 问题必须全部修复并重跑 `blogctl build --full` 才能进入 Stage 4。
 
 ### Stage 4 · 发布与维护（`full`）
 
 遵照 [`publishing.md`](../blog-rules/references/publishing.md) 与 [`references/cross-linking.md`](references/cross-linking.md)：
-1. 用 `~/.venv/bin/python3 ~/gongshangzheng.github.io/scripts/check-sub-id.py --category <关键词> --suggest` 检查并分配 `sub_id`；若匹配同分类专题 Hub 页，同步更新 `chapter-list` 与相邻文章的 `.chapter-nav` 双向卡片。
+1. 用 `blogctl lint --json`（`sub-id-missing` / `sub-id-conflict` / `sub-id-step` 规则）检查并分配 `sub_id`；若匹配同分类专题 Hub 页，同步更新 `chapter-list` 与相邻文章的 `.chapter-nav` 双向卡片。
 2. 运行 `~/.venv/bin/python3 ~/gongshangzheng.github.io/scripts/cross-link.py` 补全站内 `.sources` 与正文首次出现链接。
-3. 最后运行 `node build.js`、`npm test` 并检查 `git diff` 范围。
+3. 最后运行 `blogctl build --full --json` 并检查 `git diff` 范围。
 
 ---
 

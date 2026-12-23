@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -157,6 +158,9 @@ func TestTransformHTML_AllBlockFormats(t *testing.T) {
 }
 
 func TestMMDCRenderer_ExecutesExternalBinary(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake mmdc is a #! shell script; unix only")
+	}
 	tmp := t.TempDir()
 	fakeBin := filepath.Join(tmp, "fake-mmdc")
 	script := `#!/bin/sh

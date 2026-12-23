@@ -10,16 +10,16 @@
 ## 检索步骤
 
 1. **抽取主题关键词 + 同义词**（中英文、缩写、别名）。如"Ditto / 扩散分词器 / discrete diffusion tokenizer"。
-2. **调用 `blogctl search`**（默认扫描 `src/pages/` 与 `src/reports/`）：
+2. **调用 `blogctl search`**（默认扫描 page / report / slide / draft 四个 scope，即 `src/pages/`、`src/reports/`、`src/slides/` 与 `drafts/`；可用 `--in draft` 限定范围）：
    ```bash
-   blogctl search --root . --query "<主题>" --json
-   blogctl search --root . --query "<同义词>" --json
+   blogctl search --query "<主题>" --json
+   blogctl search --query "<同义词>" --in draft --json
    ```
-3. **实时 grep 正文**（不依赖 build，刚写的内容也能搜到）：
+3. **定位并读取匹配到的文章/草稿**（章节号与构建管线一致，草稿同样适用）：
    ```bash
-   grep -rl "<关键词>" src/pages/ drafts/ --include="*.html" --include="*.org" --include="*.md"
+   blogctl file show <slug>            # 列出章节编号
+   blogctl file show <slug> 3.2        # 读取第 3.2 节正文
    ```
-4. **读取匹配到的文章/草稿**，判断主题关系（专题 vs 零散提及 vs 草稿 brainstorming）。
 
 ## 三种结果 → 三种动作
 

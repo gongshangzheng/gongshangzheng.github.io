@@ -13,7 +13,12 @@ import (
 const (
 	SourcePage   = "page"
 	SourceReport = "report"
+	SourceSlide  = "slide"
+	SourceDraft  = "draft"
 )
+
+// Scopes is the ordered default set searched when no --in filter is given.
+var Scopes = []string{SourcePage, SourceReport, SourceSlide, SourceDraft}
 
 type Result struct {
 	Slug       string   `json:"slug"`
@@ -30,15 +35,51 @@ type Query struct {
 	Keyword  string
 	Tag      string
 	Category string
+	// Scopes restricts the content types searched; nil or empty means all.
+	Scopes []string
 }
 
 var (
-	fmBlockRe     = regexp.MustCompile(`(?s)^---\r?\n(.*?)\r?\n---\r?\n?`)
-	inlineListRe  = regexp.MustCompile(`^\[(.*)\]$`)
-	htmlTitleRe   = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
-	htmlTagStrip  = regexp.MustCompile(`(?s)<[^>]+>`)
-	whitespaceRe  = regexp.MustCompile(`\s+`)
+	fmBlockRe    = regexp.MustCompile(`(?s)^---\r?\n(.*?)\r?\n---\r?\n?`)
+	orgKeywordRe = regexp.MustCompile(`(?m)^#\+([A-Z0-9_]+):\s*(.*)$`)
+	orgTitleRe   = regexp.MustCompile(`(?m)^#\+TITLE:\s*(.*)$`)
+	inlineListRe = regexp.MustCompile(`^\[(.*)\]$`)
+	htmlTitleRe  = regexp.MustCompile(`(?is)<title[^>]*>(.*?)</title>`)
+	htmlTagStrip = regexp.MustCompile(`(?s)<[^>]+>`)
+	whitespaceRe = regexp.MustCompile(`\s+`)
 )
+
+func ParseScopes(raw []string) ([]string, error) {
+	if len(raw) == 0 {
+		return nil, nil
+	}
+	seen := make(map[string]bool, len(raw))
+	out := make([]string, 0, len(raw))
+	for _, part := range raw {
+		for _, name := range strings.Split(part, ",") {
+			name = strings.ToLower(strings.TrimSpace(name))
+			if name == "" {
+				continue
+			}
+			valid := false
+			for _, s := range Scopes {
+				if s == name {
+					valid = true
+					break
+				}
+			}
+			if !valid {
+				return nil, fmt.Errorf("unknown scope %q (valid: %s)", name, strings.Join(Scopes, ", "))
+			}
+			if seen[name] {
+				continue
+			}
+			seen[name] = true
+			out = append(out, name)
+		}
+	}
+	return out, nil
+}
 
 func Scan(repoRoot string) ([]Result, error) {
 	info, err := os.Stat(repoRoot)
@@ -55,8 +96,10 @@ func Scan(repoRoot string) ([]Result, error) {
 		source string
 		exts   map[string]bool
 	}{
-		{dir: filepath.Join(repoRoot, "src", "pages"), source: SourcePage, exts: map[string]bool{".md": true}},
+		{dir: filepath.Join(repoRoot, "src", "pages"), source: SourcePage, exts: map[string]bool{".md": true, ".html": true}},
 		{dir: filepath.Join(repoRoot, "src", "reports"), source: SourceReport, exts: map[string]bool{".md": true, ".html": true}},
+		{dir: filepath.Join(repoRoot, "src", "slides"), source: SourceSlide, exts: map[string]bool{".md": true, ".html": true}},
+		{dir: filepath.Join(repoRoot, "drafts"), source: SourceDraft, exts: map[string]bool{".md": true, ".org": true}},
 	}
 
 	for _, src := range sources {
@@ -117,9 +160,16 @@ func Filter(items []Result, q Query) []Result {
 	if strings.HasPrefix(cat, "categories/") {
 		cat = strings.TrimPrefix(cat, "categories/")
 	}
+	scopes := map[string]bool{}
+	for _, s := range q.Scopes {
+		scopes[strings.ToLower(strings.TrimSpace(s))] = true
+	}
 
 	out := make([]Result, 0)
 	for _, item := range items {
+		if len(scopes) > 0 && !scopes[item.Source] {
+			continue
+		}
 		if tag != "" && !hasExactFold(item.Tags, tag) {
 			continue
 		}
@@ -135,6 +185,9 @@ func Filter(items []Result, q Query) []Result {
 }
 
 func parseEntry(content, relPath, source, ext string) Result {
+	if ext == ".org" {
+		return parseOrgEntry(content, relPath, source)
+	}
 	slug := strings.TrimSuffix(filepath.Base(relPath), ext)
 	if ext == ".html" {
 		title := slug
@@ -181,6 +234,49 @@ func parseEntry(content, relPath, source, ext string) Result {
 		Path:       relPath,
 		bodyLower:  strings.ToLower(body),
 	}
+}
+
+func parseOrgEntry(content, relPath, source string) Result {
+	slug := strings.TrimSuffix(filepath.Base(relPath), ".org")
+	title := slug
+	if m := orgTitleRe.FindStringSubmatch(content); m != nil {
+		if t := strings.TrimSpace(m[1]); t != "" {
+			title = t
+		}
+	}
+	var tags []string
+	for _, m := range orgKeywordRe.FindAllStringSubmatch(content, -1) {
+		switch strings.ToUpper(m[1]) {
+		case "SLUG":
+			if s := strings.TrimSpace(m[2]); s != "" {
+				slug = s
+			}
+		case "TAGS":
+			tags = parseListValues(splitInlineList(m[2]))
+		}
+	}
+	body := orgKeywordRe.ReplaceAllString(content, "")
+	if idx := strings.Index(body, "\n* "); idx >= 0 {
+		body = body[idx:]
+	}
+	return Result{
+		Slug:       slug,
+		Title:      title,
+		Tags:       tags,
+		Categories: []string{},
+		Summary:    firstSnippet(body),
+		Source:     source,
+		Path:       relPath,
+		bodyLower:  strings.ToLower(body),
+	}
+}
+
+func splitInlineList(raw string) []string {
+	raw = strings.TrimSpace(raw)
+	if m := inlineListRe.FindStringSubmatch(raw); m != nil {
+		raw = m[1]
+	}
+	return strings.Split(raw, ",")
 }
 
 func parseYAMLFrontmatter(content string) (map[string][]string, string) {

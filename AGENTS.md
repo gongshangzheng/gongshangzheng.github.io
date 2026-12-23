@@ -3,6 +3,8 @@
 ## Environment
 
 - Run repository Python scripts with `~/.venv/bin/python` and `~/.venv/bin/pip`.
+- `blogctl` (Go, source in `tools/blogctl/`) is the single CLI for build, lint, search, serve, and file inspection. Its saved repo root (`~/.blogctl/root`, set once via `blogctl root init <dir>`) lets every command run from any directory; scopes `page|report|slide|draft` restrict search and file listings via `--in`.
+- Windows install: from `tools/blogctl`, `go build -o "$env:USERPROFILE\go\bin\blogctl.exe" ./cmd/blogctl`; macOS install target is `~/.local/bin/blogctl`.
 
 ## Durable knowledge and skills
 
@@ -28,7 +30,7 @@
 
 ## Media assets
 
-- Media lives in `media/` (`media/images/<topic>/`, `media/audio/`, `media/pdf/`, `media/videos/`); pages reference repo-relative paths such as `media/images/<slug>/<file>.webp`. `node build.js` generates WebP derivatives; register new image pixel sizes in `data/media-dims.json` (`blogctl lint` enforces coverage).
+- Media lives in `media/` (`media/images/<topic>/`, `media/audio/`, `media/pdf/`, `media/videos/`); pages reference repo-relative paths such as `media/images/<slug>/<file>.webp`. `blogctl build` generates WebP derivatives; register new image pixel sizes in `data/media-dims.json` (`blogctl lint` enforces coverage).
 - Keep untouched source files in `media/images/<topic>/originals/`; they are never published or converted.
 
 ## Writing requirements

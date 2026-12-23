@@ -15,7 +15,9 @@ import (
 
 	"gongshangzheng.github.io/tools/blogctl/internal/build"
 	"gongshangzheng.github.io/tools/blogctl/internal/disclosure"
+	"gongshangzheng.github.io/tools/blogctl/internal/filequery"
 	"gongshangzheng.github.io/tools/blogctl/internal/lint"
+	"gongshangzheng.github.io/tools/blogctl/internal/localroot"
 	"gongshangzheng.github.io/tools/blogctl/internal/media"
 	"gongshangzheng.github.io/tools/blogctl/internal/ops"
 	"gongshangzheng.github.io/tools/blogctl/internal/render"
@@ -67,6 +69,10 @@ func run(args []string) int {
 		return cmdSearch(args[1:])
 	case "serve":
 		return cmdServe(args[1:])
+	case "root":
+		return cmdRoot(args[1:])
+	case "file":
+		return cmdFile(args[1:])
 	default:
 		fmt.Fprintf(os.Stderr, "unknown command %q\n", args[0])
 		return 2
@@ -348,22 +354,26 @@ func cmdDraft(args []string) int {
 
 func cmdLint(args []string) int {
 	fs := flag.NewFlagSet("lint", flag.ContinueOnError)
-	root := fs.String("root", ".", "repository root directory")
+	root := fs.String("root", "", "repository root directory")
 	filePath := fs.String("file", "", "single HTML file to lint")
 	perf := fs.Bool("perf", false, "run performance budget checks against <root>/public")
 	asJSON := fs.Bool("json", false, "output JSON")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
+	repoRoot, err := localroot.Resolve(*root)
+	if err != nil {
+		return writeErr(err, *asJSON)
+	}
 
 	var findings []lint.Finding
 	if *filePath == "" && !*perf {
 		home, _ := os.UserHomeDir()
 		repoFindings, err := ops.RunLint(ops.LintOptions{
-			PagesDir:    filepath.Join(*root, "src", "pages"),
-			RepoRoot:    *root,
+			PagesDir:    filepath.Join(repoRoot, "src", "pages"),
+			RepoRoot:    repoRoot,
 			HomeDir:     home,
-			StaticRoots: []string{filepath.Join(*root, "public"), *root},
+			StaticRoots: []string{filepath.Join(repoRoot, "public"), repoRoot},
 		})
 		if err != nil {
 			return writeErr(err, *asJSON)
@@ -379,8 +389,8 @@ func cmdLint(args []string) int {
 	}
 	if *perf {
 		perfFindings, _, err := lint.CheckPerfBudget(
-			filepath.Join(*root, "public"),
-			filepath.Join(*root, "data", "perf-heavy-pages.json"),
+			filepath.Join(repoRoot, "public"),
+			filepath.Join(repoRoot, "data", "perf-heavy-pages.json"),
 			lint.DefaultBudgets(),
 		)
 		if err != nil {
@@ -530,15 +540,24 @@ func cmdRender(args []string) int {
 
 func cmdSearch(args []string) int {
 	fs := flag.NewFlagSet("search", flag.ContinueOnError)
-	root := fs.String("root", ".", "repository root directory")
+	root := fs.String("root", "", "repository root directory")
 	query := fs.String("query", "", "keyword query")
 	tag := fs.String("tag", "", "tag filter")
 	category := fs.String("category", "", "category filter")
+	inRaw := fs.String("in", "", "comma-separated scopes: page,report,slide,draft")
 	asJSON := fs.Bool("json", false, "output JSON")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
-	items, err := search.Scan(*root)
+	scopes, err := search.ParseScopes(strings.Split(*inRaw, ","))
+	if err != nil {
+		return writeErr(err, *asJSON)
+	}
+	repoRoot, err := localroot.Resolve(*root)
+	if err != nil {
+		return writeErr(err, *asJSON)
+	}
+	items, err := search.Scan(repoRoot)
 	if err != nil {
 		return writeErr(err, *asJSON)
 	}
@@ -546,6 +565,7 @@ func cmdSearch(args []string) int {
 		Keyword:  *query,
 		Tag:      *tag,
 		Category: *category,
+		Scopes:   scopes,
 	})
 	if matched == nil {
 		matched = []search.Result{}
@@ -554,22 +574,26 @@ func cmdSearch(args []string) int {
 		return writeJSON(matched)
 	}
 	for _, item := range matched {
-		fmt.Printf("%s\t%s\t%s\n", item.Source, item.Slug, item.Title)
+		fmt.Printf("%s\t%s\t%s\t%s\n", item.Source, item.Slug, item.Title, item.Path)
 	}
 	return 0
 }
 
 func cmdBuild(args []string) int {
 	fs := flag.NewFlagSet("build", flag.ContinueOnError)
-	root := fs.String("root", ".", "repository root directory")
+	root := fs.String("root", "", "repository root directory")
 	full := fs.Bool("full", false, "force full rebuild ignoring cache")
 	verbose := fs.Bool("verbose", false, "enable verbose build output")
 	asJSON := fs.Bool("json", false, "output JSON summary")
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
+	repoRoot, err := localroot.Resolve(*root)
+	if err != nil {
+		return writeErr(err, *asJSON)
+	}
 	summary, err := build.Run(build.Options{
-		Root:    *root,
+		Root:    repoRoot,
 		Full:    *full,
 		Verbose: *verbose,
 	})
@@ -592,7 +616,7 @@ func cmdBuild(args []string) int {
 
 func cmdServe(args []string) int {
 	fs := flag.NewFlagSet("serve", flag.ContinueOnError)
-	root := fs.String("root", ".", "repository root directory")
+	root := fs.String("root", "", "repository root directory")
 	dir := fs.String("dir", "", "static root directory (default: <root>/public)")
 	addr := fs.String("addr", "127.0.0.1:8080", "listen address")
 	port := fs.Int("port", 0, "listen port (overrides port in --addr)")
@@ -600,9 +624,13 @@ func cmdServe(args []string) int {
 	if _, err := parseInterspersed(fs, args); err != nil {
 		return 2
 	}
+	repoRoot, err := localroot.Resolve(*root)
+	if err != nil {
+		return writeErr(err, false)
+	}
 	serveDir := *dir
 	if serveDir == "" {
-		serveDir = filepath.Join(*root, "public")
+		serveDir = filepath.Join(repoRoot, "public")
 	}
 	listenAddr := *addr
 	if *port > 0 {
@@ -619,12 +647,12 @@ func cmdServe(args []string) int {
 	}
 	if *watch {
 		cfg.WatchDirs = []string{
-			filepath.Join(*root, "src"),
-			filepath.Join(*root, "assets"),
-			filepath.Join(*root, "config.json"),
+			filepath.Join(repoRoot, "src"),
+			filepath.Join(repoRoot, "assets"),
+			filepath.Join(repoRoot, "config.json"),
 		}
 		cfg.OnChange = func(_ context.Context) error {
-			_, err := build.Run(build.Options{Root: *root})
+			_, err := build.Run(build.Options{Root: repoRoot})
 			return err
 		}
 	}
@@ -634,4 +662,136 @@ func cmdServe(args []string) int {
 		return writeErr(err, false)
 	}
 	return 0
+}
+
+func cmdRoot(args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: blogctl root init <dir> | root show | root clear")
+		return 2
+	}
+	switch args[0] {
+	case "init":
+		if len(args) != 2 {
+			fmt.Fprintln(os.Stderr, "usage: blogctl root init <dir>")
+			return 2
+		}
+		saved, err := localroot.Save(args[1])
+		if err != nil {
+			return writeErr(err, false)
+		}
+		fmt.Printf("saved blog root: %s\n", saved)
+		return 0
+	case "show":
+		flagRoot := ""
+		if len(args) == 2 {
+			flagRoot = args[1]
+		}
+		root, source, err := localroot.Show(flagRoot)
+		if err != nil {
+			return writeErr(err, false)
+		}
+		fmt.Printf("%s (%s)\n", root, source)
+		return 0
+	case "clear":
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return writeErr(err, false)
+		}
+		if err := os.Remove(localroot.SavePath(home)); err != nil && !os.IsNotExist(err) {
+			return writeErr(err, false)
+		}
+		fmt.Println("cleared saved blog root")
+		return 0
+	default:
+		fmt.Fprintf(os.Stderr, "unknown root subcommand %q\n", args[0])
+		return 2
+	}
+}
+
+func parseScopesFlag(inRaw string) ([]string, bool) {
+	scopes, err := search.ParseScopes(strings.Split(inRaw, ","))
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "error: %v\n", err)
+		return nil, false
+	}
+	return scopes, true
+}
+
+func cmdFile(args []string) int {
+	if len(args) == 0 {
+		fmt.Fprintln(os.Stderr, "usage: blogctl file list | file tree | file show <ref> [chapter]")
+		return 2
+	}
+	fs := flag.NewFlagSet("file", flag.ContinueOnError)
+	root := fs.String("root", "", "repository root directory")
+	inRaw := fs.String("in", "", "comma-separated scopes: page,report,slide,draft")
+	depth := fs.Int("depth", 0, "tree depth limit (0 = unlimited)")
+	asJSON := fs.Bool("json", false, "output JSON")
+	sub := args[0]
+	pos, err := parseInterspersed(fs, args[1:])
+	if err != nil {
+		return 2
+	}
+	scopes, ok := parseScopesFlag(*inRaw)
+	if !ok {
+		return 2
+	}
+	repoRoot, err := localroot.Resolve(*root)
+	if err != nil {
+		return writeErr(err, *asJSON)
+	}
+	switch sub {
+	case "list":
+		entries, err := filequery.List(repoRoot, scopes)
+		if err != nil {
+			return writeErr(err, *asJSON)
+		}
+		if *asJSON {
+			return writeJSON(entries)
+		}
+		for _, e := range entries {
+			fmt.Printf("%s\t%s\t%s\t%s\t%dkB\t%s\n", e.Source, e.Slug, e.Title, e.Path, e.Size/1024, e.Modified)
+		}
+		return 0
+	case "tree":
+		out, err := filequery.Tree(repoRoot, scopes, *depth)
+		if err != nil {
+			return writeErr(err, false)
+		}
+		fmt.Print(out)
+		return 0
+	case "show":
+		if len(pos) < 1 || len(pos) > 2 {
+			fmt.Fprintln(os.Stderr, "usage: blogctl file show <slug|title|path> [chapter] [--in <scopes>] [--json]")
+			return 2
+		}
+		ref := pos[0]
+		if len(pos) == 2 {
+			section, entry, err := filequery.ShowSection(repoRoot, ref, pos[1], scopes)
+			if err != nil {
+				return writeErr(err, false)
+			}
+			fmt.Printf("# %s — %s (%s)\n\n", ref, entry.Title, entry.Path)
+			fmt.Print(section)
+			return 0
+		}
+		headings, entry, err := filequery.Sections(repoRoot, ref, scopes)
+		if err != nil {
+			return writeErr(err, *asJSON)
+		}
+		if *asJSON {
+			return writeJSON(map[string]any{
+				"file":     entry,
+				"sections": headings,
+			})
+		}
+		fmt.Printf("%s — %s (%s)\n", ref, entry.Title, entry.Path)
+		for _, h := range headings {
+			fmt.Printf("  %s%s\n", h.Number, h.Text)
+		}
+		return 0
+	default:
+		fmt.Fprintf(os.Stderr, "unknown file subcommand %q\n", sub)
+		return 2
+	}
 }

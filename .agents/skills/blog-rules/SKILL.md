@@ -55,17 +55,20 @@ description: |
 
 **禁止**在 `~/.agents/skills/` 下建指向库内 skill 的软链接来“兼容”旧路径：既会与库内 skill 撞名，也掩盖真实路径问题。
 
-校验命令：`blogctl lint --root . --json`（覆盖仓库路径引用、skill 元信息/预算、重复目录软链、`data/media-dims.json`、`sub_id` 与断链）。
+校验命令：`blogctl lint --json`（覆盖仓库路径引用、skill 元信息/预算、重复目录软链、`data/media-dims.json`、`sub_id` 与断链）。
 
 ## `blogctl` CLI 入口（统一运维与检查）
 
-新增的 Go CLI（`tools/blogctl/`，构建后 `blogctl`）汇总状态机与静态检查入口：
-- `blogctl --skill`：查看全部命令与契约
+新增的 Go CLI（`tools/blogctl/`，构建后 `blogctl`）汇总状态机与静态检查入口。根目录解析优先级：`--root` > `$BLOGCTL_ROOT` > 已保存根（`~/.blogctl/root`，`blogctl root init <dir>` 一次） > 从当前目录向上找 `config.json`。保存后可在任意目录运行。
+内容范围（scope）：`page`（src/pages 已发布文章）、`report`（src/reports 报告）、`slide`（src/slides 幻灯片）、`draft`（drafts 草稿，.md/.org）。需要范围限制的命令用 `--in <逗号分隔 scope>`，默认全部。
+- `blogctl --skill`：查看全部命令与契约（按 Scope 分组）
 - `blogctl lint [--root <dir>] [--file <path>] [--perf] [--json]`：frontmatter / `sub_id` / 内部链接 / skill 路径 / agent-text 不变量 / HTML·SVG·占位符 / 性能预算
 - `blogctl media ingest <src> --out-dir <dir> [--dims <path>] [--key <rel>] [--json]`：WebP 与多档派生图生成及尺寸登记
 - `blogctl render mermaid <html> --cache-dir <dir> [--mmdc] [--out <file>] [--json]`：Mermaid 双主题 SVG 缓存替换
-- `blogctl search [--root <dir>] [--query <q>] [--tag <t>] [--category <c>] [--json]`：库内文章/报告检索
-- `blogctl serve [--dir <public>] [--addr <host:port>]`：本地预览服务器
+- `blogctl search [--query <q>] [--tag <t>] [--category <c>] [--in <scopes>] [--root <dir>] [--json]`：库内文章/报告/幻灯片/草稿检索，默认覆盖全部 scope
+- `blogctl file list [--in <scopes>] [--json]`：内容文件清单；`blogctl file tree [--in <scopes>] [--depth <n>]`：目录树；`blogctl file show <slug|title|path> [chapter] [--in <scopes>]`：列出章节编号，或打印某一节正文（如 `blogctl file show motar-2026 2.1 --in draft`）
+- `blogctl serve [--root <dir>] [--dir <public>] [--addr <host:port>] [--port <n>] [--watch]`：本地预览服务器
 - `blogctl draft create --title <t> [--store <path>] [--json]`：在状态机中登记草稿实体
+- `blogctl root init <dir>` / `root show` / `root clear`：保存、查看与清除全局博客根目录
 
-`blogctl` 已安装至 `~/.local/bin/blogctl`；旧的 Python 校验/检索脚本、`agent-text` 旧测试以及 `blog-search` / `blog-drafts` skill 已全部退役移除。
+Windows 下用 `go build -o "$env:USERPROFILE\go\bin\blogctl.exe" ./cmd/blogctl` 安装（`go\bin` 已在 PATH）；Mac 上位于 `~/.local/bin/blogctl`。旧的 Python 校验/检索脚本、`agent-text` 旧测试以及 `blog-search` / `blog-drafts` skill 已全部退役移除。

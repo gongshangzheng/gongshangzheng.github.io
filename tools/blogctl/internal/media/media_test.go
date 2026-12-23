@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -166,6 +167,9 @@ func TestUpdateDimsRejectsMalformedJSON(t *testing.T) {
 }
 
 func TestIngestFailFastMissingAndNonZeroTool(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("fake cwebp is a #! shell script; unix only")
+	}
 	dir := t.TempDir()
 	src := filepath.Join(dir, "sample.png")
 	writeTestPNG(t, src, 64, 32)
