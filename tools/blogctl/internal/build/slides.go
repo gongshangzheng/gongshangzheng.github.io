@@ -116,7 +116,7 @@ func (b *builder) buildSlides() (int, error) {
 		}
 		escTitle := html.EscapeString(title)
 		source := "slides/_source/" + encodePathSegments(rel)
-		content := fmt.Sprintf(`<main class="slides-stage"><h1 class="slides-title">%s</h1><button class="slides-fullscreen" type="button">全屏</button><span class="slides-error" role="status"></span><iframe class="slides-frame" title="%s" src="%s" allow="fullscreen" allowfullscreen></iframe></main><script defer src="assets/js/slides.js"></script>`,
+		content := fmt.Sprintf(`<main class="slides-stage"><h1 class="slides-title">%s</h1><button class="slides-fullscreen" type="button">全屏</button><span class="slides-error" role="status"></span><iframe class="slides-frame" title="%s" src="%s" allow="autoplay; fullscreen" allowfullscreen></iframe></main><script defer src="assets/js/slides.js"></script>`,
 			escTitle, escTitle, source)
 		outRel := "slides/" + route
 		expected[outRel] = true

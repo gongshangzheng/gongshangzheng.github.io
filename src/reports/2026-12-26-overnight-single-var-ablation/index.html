@@ -1,0 +1,241 @@
+---
+title: "四流动作基线隔夜单变量消融实验报告（13 组）"
+description: "在 pet（2×RTX 4090 D，提交 46279594）上完成的 13 组四流动作基线单变量实验结果汇总：覆盖判别器正则与负样本、速度与位置损失分解、预测目标参数化以及容量与数据规模缩放。"
+date: 2026-12-26
+toc: true
+mathjax: true
+css_modules: []
+hero_title: "四流动作基线隔夜单变量消融实验报告"
+hero_sub: "判别器正则 · 速度/方向解耦 · 预测目标 · 容量与数据缩放"
+hero_tagline: "独立实验报告 · 13 组单变量实验 · pet（2×RTX 4090 D）· commit 46279594"
+---
+
+<div class="info-box">
+<strong>实验元数据、体系定位与评测协议。</strong>本报告是<a href="reports/2026-12-20-four-stream-face-crop-and-reconstruction/">四流数字人动作基线实验报告</a>的独立单变量筛选与集成复评子报告，对应<a href="reports/2026-12-25-facial-motion-manifold-and-trajectory/#top-level-pipeline-problems">技术报告五大顶层问题</a>中的 P4（闭环塌缩与出界两难）与 P5（双工条件判别耦合），阶段成果总结见<a href="reports/2026-12-30-annual-summary/">2026 年度研究总结报告</a>与<a href="slides/2026-annual-summary.html">13 页年度总结幻灯片</a>。全部 13 组初筛实验均运行于远程主机 <code>pet</code>（<code>2×NVIDIA GeForce RTX 4090 D</code>），代码提交 <code>46279594</code>，数据源为 <code>feature_store</code>（102 组双人对话，其中 <code>train=78</code> 组、<code>val=11</code> 组、<code>19552</code> 个验证窗口；150 步长时滚动评测使用均匀步长采样的 128 个 <code>val</code> 窗口）。公共超参数固定为 <code>mode=adv</code>、<code>window=25</code>、<code>context_len=100</code>、<code>rollout_steps=8</code>、<code>fm_steps=10</code>、<code>steps=12000</code>、<code>batch_size=64</code>、<code>lr=0.001</code>、<code>d_lr=0.0005</code>、<code>adv_weight=0.10</code>（<code>adv_warmup_steps=2000</code>，<code>adv_ramp_steps=2000</code>）、<code>eval_every=2000</code>、<code>seed=0</code>。原始汇总文件为 <code>results/four-stream-motion-baseline/overnight-20261226a/all_13_summary.json</code> 与 <code>eval_150_steps_val.json</code>。
+</div>
+
+<section class="ch" id="summary" data-auto-sec><h2 data-sec-id="summary">核心结论</h2>
+<p>本轮 13 组单变量实验总计耗时 <code>41360.4 s</code>（约 <code>11.5 h</code>）。以 150 步滚动均方误差 <code>mse_150</code>、末段 30 帧误差 <code>late30 (120–150)</code> 及 150 步速度比 <code>vel150</code> 为主要判据，主要结果如下：</p>
+<ol>
+<li><strong>判别器 R1 梯度正则取得最低综合长时误差。</strong><code>exp_disc_grad_reg</code>（<code>disc_r1_weight=1.0</code>）达到最低 <code>mse_150 = 3.3172</code>，同时保持 <code>vel150 = 0.769</code> 与最低 12k 步 <code>K=8</code> 位置误差（不含增量参数化运行）<code>12k_K8 = 1.2702</code>。</li>
+<li><strong>速度模长与方向余弦解耦（FM-4）显著优于标量 Sobolev 速度项。</strong><code>exp_loss_vel_dir_decoupled</code>（<code>velocity_weight=0.5</code>，<code>vel_loss_decomp=speed_direction</code>）取得第 2 名 <code>mse_150 = 3.3966</code> 与全部 13 组中最高 <code>vel150 = 0.795</code>。相比同样权重（<code>0.5</code>）但采用 MSE 速度损失的 <code>exp_loss_sobolev_vel</code>（<code>mse_150 = 4.1435</code>，<code>late30 = 4.9821</code>，<code>12k_K8 = 1.3919</code>），<code>mse_150</code> 降低 <strong>18.0%</strong>，<code>late30</code> 降低 <strong>18.5%</strong>，<code>12k_K8</code> 降低 <strong>7.7%</strong>。该结果直接验证了切断 \(2\hat{v}v^*(1-\cos\theta)\) 缩小幅值捷径的数学预期。</li>
+<li><strong>滚动漂移负样本与 softplus 判别器损失最有效抑制末段漂移。</strong><code>exp_disc_rollout_neg</code>（<code>disc_rollout_neg_weight=0.5</code>）取得全部 13 组最低 <code>late30 = 3.6946</code>（<code>mse_150 = 3.4377</code>，<code>vel150 = 0.740</code>）；<code>exp_disc_loss_softplus</code> 位列第 2 低末段误差（<code>late30 = 3.7193</code>，<code>mse_150 = 3.5145</code>），但其速度幅值出现回落（<code>vel150 = 0.625</code>）。</li>
+<li><strong>增量预测（<code>pred_target=delta</code>）短窗最优、长窗剧烈漂移。</strong><code>exp_pred_delta_motion</code> 取得最低短窗误差（<code>12k_K8 = 0.9097</code>，<code>12k_1s = 0.3364</code>），但在 150 步滚动中迅速积累漂移，<code>late30</code> 升至 <code>6.3722</code>（<code>mse_150 = 4.1685</code>），证实无恢复力的纯积分（\(\rho=1\)）在长时闭环中发散。</li>
+<li><strong>容量与数据缩放呈清晰的非对称响应。</strong>数据量减半（<code>exp_scale_data_half</code>，39 组对话）导致严重退化（<code>12k_K8 = 1.6545</code>，<code>mse_150 = 4.3804</code>）；加宽网络至 <code>trunk_dim=512</code>（<code>exp_scale_width_512</code>）严重过拟合（<code>mse_150 = 5.4380</code>，<code>late30 = 7.3060</code>，13 组最差）；加深至 <code>num_layers=8</code>（<code>exp_scale_depth_8l</code>）表现为中等水平（<code>mse_150 = 3.6893</code>，<code>late30 = 4.1034</code>）。</li>
+<li><strong>零阶锚点强度–方向分解导致速度塌缩。</strong><code>exp_loss_anchor_intensity_dir</code>（<code>pos_loss_decomp=intensity_direction</code>）将 <code>vel150</code> 压低至 <code>0.374</code>（13 组最低），<code>late30</code> 升至 <code>5.9444</code>。</li>
+<li><strong>额外判别器语义负样本与双人条件在 11 组验证 MSE 上收益微弱。</strong><code>exp_disc_cross_id_neg</code>（<code>mse_150 = 4.0602</code>）、<code>exp10_12k_disc_dyadic_cond</code>（<code>4.0624</code>）与 <code>exp10_12k_disc_dyadic_mismatch</code>（<code>4.3220</code>）均落后于上述正则与速度解耦方案。</li>
+</ol>
+</section>
+
+<section class="ch" id="results-table" data-auto-sec><h2 data-sec-id="results-table">13 组实验完整对比表</h2>
+<p>下表按 <code>mse_150</code> 升序排列。默认结构与基线配置为 <code>L=4</code>、<code>D=256</code>、<code>train_video_fraction=1.0</code>（78 组对话）、<code>disc_cond=agent_audio</code>、<code>disc_loss_type=hinge</code>、<code>pred_target=position</code>、<code>pos_loss_decomp=mse</code>、<code>velocity_weight=0.0</code>、<code>vel_loss_decomp=mse</code>；“单变量变更”列仅列出相对默认配置改变的字段。</p>
+<div class="table-wrap wrap-table" id="tab-all-13">
+<table>
+<thead>
+<tr>
+<th>排名</th>
+<th>实验名</th>
+<th>单变量变更</th>
+<th>mse_150</th>
+<th>late30 (120–150)</th>
+<th>vel150</th>
+<th>12k_K8</th>
+<th>12k_1s</th>
+<th>12k_vel</th>
+<th>12k_std</th>
+<th>best_val_step</th>
+<th>wall_s</th>
+</tr>
+</thead>
+<tbody>
+<tr><td>1</td><td><code>exp_disc_grad_reg</code></td><td><code>disc_r1_weight=1.0</code></td><td><strong>3.3172</strong></td><td>3.9961</td><td>0.769</td><td>1.2702</td><td>0.9798</td><td>0.990</td><td>0.769</td><td>2000</td><td>3200.3</td></tr>
+<tr><td>2</td><td><code>exp_loss_vel_dir_decoupled</code></td><td><code>v_w=0.5, speed_direction</code></td><td>3.3966</td><td>4.0592</td><td><strong>0.795</strong></td><td>1.2852</td><td>0.8540</td><td>1.023</td><td>0.799</td><td>2000</td><td>3123.7</td></tr>
+<tr><td>3</td><td><code>exp_disc_rollout_neg</code></td><td><code>rollout_neg_w=0.5</code></td><td>3.4377</td><td><strong>3.6946</strong></td><td>0.740</td><td>1.3673</td><td>0.9342</td><td>0.954</td><td>0.775</td><td>2000</td><td>1027.3</td></tr>
+<tr><td>4</td><td><code>exp_disc_loss_softplus</code></td><td><code>disc_loss_type=softplus</code></td><td>3.5145</td><td>3.7193</td><td>0.625</td><td>1.3370</td><td>0.9098</td><td>0.857</td><td>0.704</td><td>2000</td><td>3170.5</td></tr>
+<tr><td>5</td><td><code>exp_scale_depth_8l</code></td><td><code>num_layers=8</code></td><td>3.6893</td><td>4.1034</td><td>0.780</td><td>1.4723</td><td>1.0436</td><td>1.037</td><td>0.813</td><td>2000</td><td>4530.0</td></tr>
+<tr><td>6</td><td><code>exp_disc_cross_id_neg</code></td><td><code>cross_id_neg_w=0.5</code></td><td>4.0602</td><td>4.6677</td><td>0.711</td><td>1.3597</td><td>0.9029</td><td>0.922</td><td>0.752</td><td>2000</td><td>3203.3</td></tr>
+<tr><td>7</td><td><code>exp10_12k_disc_dyadic_cond</code></td><td><code>disc_cond=dyadic_audio_motion</code></td><td>4.0624</td><td>4.5880</td><td>0.762</td><td>1.4771</td><td>1.0504</td><td>1.039</td><td>0.826</td><td>2000</td><td>3161.1</td></tr>
+<tr><td>8</td><td><code>exp_loss_sobolev_vel</code></td><td><code>velocity_weight=0.5</code></td><td>4.1435</td><td>4.9821</td><td>0.654</td><td>1.3919</td><td>0.9988</td><td>0.905</td><td>0.749</td><td>2000</td><td>3126.0</td></tr>
+<tr><td>9</td><td><code>exp_pred_delta_motion</code></td><td><code>pred_target=delta</code></td><td>4.1685</td><td>6.3722</td><td>0.667</td><td><strong>0.9097</strong></td><td><strong>0.3364</strong></td><td>0.676</td><td>0.615</td><td>2000</td><td>3157.4</td></tr>
+<tr><td>10</td><td><code>exp10_12k_disc_dyadic_mismatch</code></td><td><code>dyadic_cond, user_mm_w=0.5</code></td><td>4.3220</td><td>5.0794</td><td>0.719</td><td>1.4054</td><td>1.0088</td><td>0.978</td><td>0.776</td><td>2000</td><td>3178.7</td></tr>
+<tr><td>11</td><td><code>exp_loss_anchor_intensity_dir</code></td><td><code>pos_decomp=intensity_direction</code></td><td>4.3594</td><td>5.9444</td><td>0.374</td><td>1.4584</td><td>0.8334</td><td>0.667</td><td>0.627</td><td>2000</td><td>3126.5</td></tr>
+<tr><td>12</td><td><code>exp_scale_data_half</code></td><td><code>train_video_fraction=0.5 (39d)</code></td><td>4.3804</td><td>5.2015</td><td>0.786</td><td>1.6545</td><td>1.2820</td><td>1.026</td><td>0.793</td><td>2000</td><td>3111.2</td></tr>
+<tr><td>13</td><td><code>exp_scale_width_512</code></td><td><code>trunk_dim=512</code></td><td>5.4380</td><td>7.3060</td><td>0.568</td><td>1.4400</td><td>1.0131</td><td>0.936</td><td>0.691</td><td>2000</td><td>4244.5</td></tr>
+</tbody>
+</table>
+</div>
+<p>全部 13 组实验的 <code>best_val_step</code> 均为 <code>2000</code>，对应预对抗预热（<code>adv_warmup_steps=2000</code>，期间对抗权重为 0）的末尾。因此，<code>all_13_summary.json</code> 中共享同一架构与位置损失设置的 4 组判别器变体（<code>exp_disc_loss_softplus</code>、<code>exp_disc_grad_reg</code>、<code>exp_disc_cross_id_neg</code>、<code>exp_disc_rollout_neg</code>）记录到完全相同的 <code>best_val</code> 指标（<code>1s=0.6436</code>、<code>K8=1.0531</code>、<code>vel=0.449</code>、<code>std=0.357</code>）。各变体间的真实差异体现在 12k 步检查点（<code>step_12k</code>）与 150 步滚动评测结果上。</p>
+</section>
+
+<section class="ch" id="chart" data-auto-sec><h2 data-sec-id="chart">长时滚动误差对比图</h2>
+<p>下图以 150 步总体均方误差（<code>mse_150</code>）与末段 30 帧误差（<code>late30</code>，第 120–150 帧）展示全部 13 组实验的长时稳定性分布，按 <code>mse_150</code> 升序排列。柱越短表示误差越低。</p>
+<div class="photo" id="fig-mse150-late30" role="figure">
+<svg viewBox="0 0 880 468" role="img" aria-label="13 组单变量实验的 mse_150 与 late30 条形对比图" style="width:100%;height:auto;display:block;border:1px solid var(--border-color);border-radius:10px;background:var(--bg-card);">
+  <!-- Header & Legend -->
+  <text x="20" y="28" fill="var(--text-color)" font-size="14" font-weight="700">150 步验证集滚动误差：mse_150 与 late30 (120–150)</text>
+  <rect x="615" y="16" width="14" height="10" rx="2" fill="var(--accent)"/>
+  <text x="634" y="25" fill="var(--text-muted)" font-size="11">mse_150</text>
+  <rect x="705" y="16" width="14" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="724" y="25" fill="var(--text-muted)" font-size="11">late30 (120–150)</text>
+
+  <!-- Vertical Gridlines (x=245..820 maps 0..8, scale=71.875 px/unit) -->
+  <line x1="245" y1="44" x2="245" y2="424" stroke="var(--border-color)" stroke-width="1"/>
+  <line x1="388.8" y1="44" x2="388.8" y2="424" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="532.5" y1="44" x2="532.5" y2="424" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="676.3" y1="44" x2="676.3" y2="424" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="3 3"/>
+  <line x1="820" y1="44" x2="820" y2="424" stroke="var(--border-color)" stroke-width="1" stroke-dasharray="3 3"/>
+
+  <!-- Axis Labels -->
+  <text x="245" y="444" text-anchor="middle" fill="var(--text-muted)" font-size="11">0.0</text>
+  <text x="388.8" y="444" text-anchor="middle" fill="var(--text-muted)" font-size="11">2.0</text>
+  <text x="532.5" y="444" text-anchor="middle" fill="var(--text-muted)" font-size="11">4.0</text>
+  <text x="676.3" y="444" text-anchor="middle" fill="var(--text-muted)" font-size="11">6.0</text>
+  <text x="820" y="444" text-anchor="middle" fill="var(--text-muted)" font-size="11">8.0</text>
+  <text x="532.5" y="460" text-anchor="middle" fill="var(--text-muted)" font-size="11">原始动作空间 MSE（越低越好）</text>
+
+  <!-- Row 1: exp_disc_grad_reg -->
+  <text x="237" y="64" text-anchor="end" fill="var(--text-color)" font-size="11">exp_disc_grad_reg</text>
+  <rect x="245" y="50" width="238.4" height="10" rx="2" fill="var(--accent)"/>
+  <text x="488.4" y="59" fill="var(--text-color)" font-size="10">3.317</text>
+  <rect x="245" y="62" width="287.2" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="537.2" y="71" fill="var(--text-muted)" font-size="10">3.996</text>
+
+  <!-- Row 2: exp_loss_vel_dir_decoupled -->
+  <text x="237" y="93" text-anchor="end" fill="var(--text-color)" font-size="11">exp_loss_vel_dir_decoupled</text>
+  <rect x="245" y="79" width="244.1" height="10" rx="2" fill="var(--accent)"/>
+  <text x="494.1" y="88" fill="var(--text-color)" font-size="10">3.397</text>
+  <rect x="245" y="91" width="291.8" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="541.8" y="100" fill="var(--text-muted)" font-size="10">4.059</text>
+
+  <!-- Row 3: exp_disc_rollout_neg -->
+  <text x="237" y="122" text-anchor="end" fill="var(--text-color)" font-size="11">exp_disc_rollout_neg</text>
+  <rect x="245" y="108" width="247.1" height="10" rx="2" fill="var(--accent)"/>
+  <text x="497.1" y="117" fill="var(--text-color)" font-size="10">3.438</text>
+  <rect x="245" y="120" width="265.5" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="515.5" y="129" fill="var(--text-muted)" font-size="10">3.695</text>
+
+  <!-- Row 4: exp_disc_loss_softplus -->
+  <text x="237" y="151" text-anchor="end" fill="var(--text-color)" font-size="11">exp_disc_loss_softplus</text>
+  <rect x="245" y="137" width="252.6" height="10" rx="2" fill="var(--accent)"/>
+  <text x="502.6" y="146" fill="var(--text-color)" font-size="10">3.514</text>
+  <rect x="245" y="149" width="267.3" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="517.3" y="158" fill="var(--text-muted)" font-size="10">3.719</text>
+
+  <!-- Row 5: exp_scale_depth_8l -->
+  <text x="237" y="180" text-anchor="end" fill="var(--text-color)" font-size="11">exp_scale_depth_8l</text>
+  <rect x="245" y="166" width="265.2" height="10" rx="2" fill="var(--accent)"/>
+  <text x="515.2" y="175" fill="var(--text-color)" font-size="10">3.689</text>
+  <rect x="245" y="178" width="294.9" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="544.9" y="187" fill="var(--text-muted)" font-size="10">4.103</text>
+
+  <!-- Row 6: exp_disc_cross_id_neg -->
+  <text x="237" y="209" text-anchor="end" fill="var(--text-color)" font-size="11">exp_disc_cross_id_neg</text>
+  <rect x="245" y="195" width="291.8" height="10" rx="2" fill="var(--accent)"/>
+  <text x="541.8" y="204" fill="var(--text-color)" font-size="10">4.060</text>
+  <rect x="245" y="207" width="335.5" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="585.5" y="216" fill="var(--text-muted)" font-size="10">4.668</text>
+
+  <!-- Row 7: exp10_12k_disc_dyadic_cond -->
+  <text x="237" y="238" text-anchor="end" fill="var(--text-color)" font-size="11">exp10_12k_disc_dyadic_cond</text>
+  <rect x="245" y="224" width="292.0" height="10" rx="2" fill="var(--accent)"/>
+  <text x="542.0" y="233" fill="var(--text-color)" font-size="10">4.062</text>
+  <rect x="245" y="236" width="329.8" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="579.8" y="245" fill="var(--text-muted)" font-size="10">4.588</text>
+
+  <!-- Row 8: exp_loss_sobolev_vel -->
+  <text x="237" y="267" text-anchor="end" fill="var(--text-color)" font-size="11">exp_loss_sobolev_vel</text>
+  <rect x="245" y="253" width="297.8" height="10" rx="2" fill="var(--accent)"/>
+  <text x="547.8" y="262" fill="var(--text-color)" font-size="10">4.144</text>
+  <rect x="245" y="265" width="358.1" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="608.1" y="274" fill="var(--text-muted)" font-size="10">4.982</text>
+
+  <!-- Row 9: exp_pred_delta_motion -->
+  <text x="237" y="296" text-anchor="end" fill="var(--text-color)" font-size="11">exp_pred_delta_motion</text>
+  <rect x="245" y="282" width="299.6" height="10" rx="2" fill="var(--accent)"/>
+  <text x="549.6" y="291" fill="var(--text-color)" font-size="10">4.168</text>
+  <rect x="245" y="294" width="458.0" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="708.0" y="303" fill="var(--text-muted)" font-size="10">6.372</text>
+
+  <!-- Row 10: exp10_12k_disc_dyadic_mismatch -->
+  <text x="237" y="325" text-anchor="end" fill="var(--text-color)" font-size="11">exp10_12k_disc_dyadic_mismatch</text>
+  <rect x="245" y="311" width="310.6" height="10" rx="2" fill="var(--accent)"/>
+  <text x="560.6" y="320" fill="var(--text-color)" font-size="10">4.322</text>
+  <rect x="245" y="323" width="365.1" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="615.1" y="332" fill="var(--text-muted)" font-size="10">5.079</text>
+
+  <!-- Row 11: exp_loss_anchor_intensity_dir -->
+  <text x="237" y="354" text-anchor="end" fill="var(--text-color)" font-size="11">exp_loss_anchor_intensity_dir</text>
+  <rect x="245" y="340" width="313.3" height="10" rx="2" fill="var(--accent)"/>
+  <text x="563.3" y="349" fill="var(--text-color)" font-size="10">4.359</text>
+  <rect x="245" y="352" width="427.3" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="677.3" y="361" fill="var(--text-muted)" font-size="10">5.944</text>
+
+  <!-- Row 12: exp_scale_data_half -->
+  <text x="237" y="383" text-anchor="end" fill="var(--text-color)" font-size="11">exp_scale_data_half</text>
+  <rect x="245" y="369" width="314.8" height="10" rx="2" fill="var(--accent)"/>
+  <text x="564.8" y="378" fill="var(--text-color)" font-size="10">4.380</text>
+  <rect x="245" y="381" width="373.9" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="623.9" y="390" fill="var(--text-muted)" font-size="10">5.202</text>
+
+  <!-- Row 13: exp_scale_width_512 -->
+  <text x="237" y="412" text-anchor="end" fill="var(--text-color)" font-size="11">exp_scale_width_512</text>
+  <rect x="245" y="398" width="390.9" height="10" rx="2" fill="var(--accent)"/>
+  <text x="640.9" y="407" fill="var(--text-color)" font-size="10">5.438</text>
+  <rect x="245" y="410" width="525.1" height="10" rx="2" fill="var(--accent-blue)"/>
+  <text x="775.1" y="419" fill="var(--text-muted)" font-size="10">7.306</text>
+</svg>
+<div class="cap">[[fig:mse150-late30]]　全部 13 组单变量实验在 128 个均匀采样验证窗口上的 150 步滚动 MSE（<code>mse_150</code>）与末段 30 帧误差（<code>late30</code>）。数值直接取自 <code>eval_150_steps_val.json</code>。</div>
+</div>
+</section>
+
+<section class="ch" id="analysis" data-auto-sec><h2 data-sec-id="analysis">分维度结果分析</h2>
+
+<h3><span id="disc-ablation"></span>判别器正则、损失与负样本</h3>
+<p>在共享相同生成器（<code>L=4</code>、<code>D=256</code>、位置 MSE 预测）的 6 组判别器变体中，梯度正则与滚动漂移负样本表现最突出。<code>exp_disc_grad_reg</code>（<code>disc_r1_weight=1.0</code>）同时保持高动态幅度（<code>vel150=0.769</code>、<code>12k_vel=0.990</code>）与最低 <code>mse_150</code>（<code>3.3172</code>）。<code>exp_disc_rollout_neg</code> 在对抗负样本中加入累积随机游走扰动（<code>fake_std.detach() + cumsum(randn_like * 0.1, dim=1)</code>），把 <code>late30</code> 压至 13 组最低的 <code>3.6946</code>，且记录耗时为 <code>1027.3 s</code>（其余 4 层/256 维运行约为 <code>3111–3203 s</code>）。<code>exp_disc_loss_softplus</code> 同样把 <code>late30</code> 压低至 <code>3.7193</code>，但代价是速度比降至 <code>0.625</code>（<code>12k_vel=0.857</code>）。相比之下，增加跨身份负样本（<code>exp_disc_cross_id_neg</code>）、双人条件输入（<code>exp10_12k_disc_dyadic_cond</code>）或对方动作失配负样本（<code>exp10_12k_disc_dyadic_mismatch</code>）均使 <code>mse_150</code> 回升至 <code>4.06–4.32</code> 区间。</p>
+
+<h3><span id="loss-and-pred"></span>速度与位置损失分解及预测目标</h3>
+<p>在相同速度损失权重（<code>velocity_weight=0.5</code>）下，<code>exp_loss_vel_dir_decoupled</code>（标量速率误差与带掩码的方向余弦损失解耦）将 <code>mse_150</code> 从标量 MSE 速度项 <code>exp_loss_sobolev_vel</code> 的 <code>4.1435</code> 降至 <code>3.3966</code>，同时将 <code>vel150</code> 从 <code>0.654</code> 提升至 <code>0.795</code>（13 组最高），<code>12k_K8</code> 也从 <code>1.3919</code> 降至 <code>1.2852</code>。标量 MSE 速度损失包含交叉项 \(2\hat{v}v^*(1-\cos\theta)\)，方向不准时优化会通过压低预测速率 \(\hat{v}\) 来减少惩罚；解耦方案消除该捷径后，速度幅值与长时轨迹精度同步改善。</p>
+<p>将同一解耦思想应用于零阶位置相对于锚点的偏移 \(X - m_S\)（<code>exp_loss_anchor_intensity_dir</code>）则导致 <code>vel150</code> 塌缩至 <code>0.374</code>、<code>late30</code> 升至 <code>5.9444</code>。切换预测目标为帧间增量（<code>exp_pred_delta_motion</code>，<code>pred_target=delta</code>）虽然把短窗误差降至最低（<code>12k_1s=0.3364</code>，<code>12k_K8=0.9097</code>），但 150 步滚动中末段误差跃升至 <code>6.3722</code>，符合纯积分（\(\rho=1\)）缺乏向中性或历史状态回归项的动力学预期。</p>
+
+<h3><span id="scaling"></span>容量与数据规模缩放</h3>
+<p>以 <code>L=4</code>、<code>D=256</code>、78 组训练对话为基准，三组缩放实验给出了明确的瓶颈信号：把训练视频比例减半至 39 组（<code>exp_scale_data_half</code>）使 <code>12k_K8</code> 升至 13 组最差的 <code>1.6545</code>、<code>mse_150</code> 升至 <code>4.3804</code>，说明当前 78 组对话仍处于数据受限区间；把隐层宽度翻倍至 <code>512</code>（<code>exp_scale_width_512</code>）产生严重过拟合（<code>mse_150=5.4380</code>、<code>late30=7.3060</code>、<code>vel150=0.568</code>）；把层数加深至 <code>8</code>（<code>exp_scale_depth_8l</code>）维持了较高速度比（<code>vel150=0.780</code>）和中等误差（<code>mse_150=3.6893</code>），但训练耗时增至 <code>4530.0 s</code>。</p>
+</section>
+
+<section class="ch" id="limitations" data-auto-sec><h2 data-sec-id="limitations">局限性与后续实验队列</h2>
+<p>本轮实验存在以下已知局限：</p>
+<ul>
+<li>全部 13 组实验均为单随机种子（<code>seed=0</code>），尚未评估跨种子方差。</li>
+<li>150 步长时滚动评测基于 <code>val</code> 集中均匀步长采样的 128 个窗口，样本覆盖有限。</li>
+<li>目前仅完成动作空间客观指标评测，尚未进行渲染视频的人工盲评或唇形同步指标（如 LSE-C）评估。</li>
+<li><code>best_val_step=2000</code> 均落在对抗权重为 0 的预热结束点，现有早停判据无法区分对抗训练阶段的检查点。</li>
+</ul>
+<p>围绕上述局限，后续工作按两条线收束：<strong>（1）组合消融与全 24 段同口径复评</strong>——已在下文[[sec:followup-20261228]]完成执行与视频补渲，确认在现有 78 组对话规模下继续叠加局部损失难以全面超越 <code>exp13_adv010</code>；<strong>（2）转向长时面部结构保真专项（实验线 A，原 <code>ANC-1</code> 升级）</strong>——在扩大对话训练数据的同时，优先验证免旋转常驻参考 KV 槽、独立非语义汇聚槽与医学类 Score 近流形回吸损失对 300 秒身份漂移（ID Drift）与非刚体结构失真（PI-LMD）的抑制效果。</p>
+</section>
+
+<section class="ch" id="followup-20261228" data-auto-sec><h2 data-sec-id="followup-20261228">追记：2026-12-28 全 24 段补评（C2）与 Tier-1 集成实验（C3 / C4 #1）</h2>
+<p>2026-12-28 在 <code>pet</code> GPU 1（提交 <code>680a9980</code>）完成了本轮 Top-5 权重（<code>final.pt@12000</code>）在全 24 段 <code>val+test</code>（4 个独立参与者组）上的实际滚动 KV 回放（<code>max_abs_kv &le; 5.78×10⁻⁶</code>），以及 Tier-1 集成训练 <code>exp_combined_best_20261228a</code>（未捆绑 overnight 开关）与 <code>softplus</code> 单变量对照：</p>
+<div class="table-wrap wrap-table" id="tab-followup-20261228">
+<table>
+<thead>
+<tr><th>实验 / 配置</th><th>aligned_mse ↓</th><th>shift8_mse</th><th>delta_mse ↑（正敏感组）</th><th>vel_ratio（→1.0）</th><th>裁决</th></tr>
+</thead>
+<tbody>
+<tr><td><code>exp13_adv010</code>（<code>D(m,a) w=0.10 hinge</code>）</td><td>3.59283</td><td>3.76512</td><td>+0.17229 [4/4]</td><td><strong>0.99063</strong></td><td>维持均衡最佳基线</td></tr>
+<tr><td><code>C2: exp_disc_loss_softplus</code></td><td><strong>3.25329</strong></td><td>3.51613</td><td>+0.26284 [3/4]</td><td>0.76847</td><td>MSE 最低，速度偏低</td></tr>
+<tr><td><code>C2: exp_disc_grad_reg</code>（R1）</td><td>3.47354</td><td>3.56312</td><td>+0.08959 [3/4]</td><td>1.00024</td><td><code>S0221</code> 负敏感，降级</td></tr>
+<tr><td><code>C2: exp_disc_rollout_neg</code></td><td>3.57595</td><td>3.72049</td><td>+0.14454 [3/4]</td><td>0.87623</td><td><code>S0220</code> 负敏感，降级</td></tr>
+<tr><td><code>C2: exp_loss_vel_dir_decoupled</code></td><td>4.10132</td><td>4.26133</td><td>+0.16001 [4/4]</td><td>1.00515</td><td><code>S0243</code> 离群 6.720，降级</td></tr>
+<tr><td><code>C2: exp_scale_depth_8l</code>（<code>ctx=200</code>）</td><td>4.20877</td><td>4.32960</td><td>+0.12083 [3/4]</td><td>0.84850</td><td>非同口径，未胜 4 层</td></tr>
+<tr><td><code>C3: exp_combined_best_20261228a</code></td><td>4.46023</td><td>4.81662</td><td><strong>+0.35639 [3/4]</strong></td><td>1.07306</td><td>速度过冲，不替代基线（已补 V3 视频）</td></tr>
+<tr><td><code>C4 #1: exp_combined_softplus_20261228a</code></td><td>4.82484</td><td>4.81064</td><td>−0.01421 [1/4]</td><td>0.84131</td><td>与 <code>gt_recon L1</code> 负交互淘汰</td></tr>
+</tbody>
+</table>
+</div>
+<p><strong>结论更新：</strong>全 24 段口径下，此前基于 11 段 <code>val</code>（128 窗口）筛选出的三项单变量（R1 / <code>vel_dir</code> / <code>rollout_neg</code>）均未全面超越 <code>exp13_adv010</code> 并已降级；<code>C3</code> 集成实验（<code>RoPE+SWA100</code> + <code>K=8</code> + <code>D(m,a) w=0.10 hinge</code> + <code>gt_recon L1 w=0.2</code>）获得最高整体 <code>delta_mse</code>（<code>+0.35639</code>），但整体 <code>aligned_mse</code> 退化至 <code>4.46023</code> 且速度过冲（<code>1.07306</code>），不晋升替代 <code>exp13_adv010</code>。原始回执见 CyberVerse <code>results/four-stream-motion-baseline/{overnight-top5-eval24-20261228a,exp-combined-best-20261228a,exp-combined-softplus-20261228a}/</code>。</p>
+<h3><span id="v3-combined-video"></span>V3 集成对比视频（2026-12-30 补渲）</h3>
+<p>使用 <code>stitch_comparison_videos.py</code>（提交 <code>680a9980</code>）在 3 个既有验证案例（12.0 s、25 fps、AAC 音轨，无黑帧）上完成 <code>GT Recon | EXP-13 D(m,a) w=0.10 | C3 exp_combined_best</code> 对比渲染；[[fig:v3-combined]]嵌入 <code>case1</code>（<code>V00_S0220_I00000132</code>，<code>span_start=746</code>）：</p>
+<div class="photo" id="fig-v3-combined" role="figure" style="margin:0.8rem 0;">
+  <video controls preload="metadata" playsinline style="width:100%;max-width:960px;display:block;border-radius:8px;"><source src="reports/2026-12-26-overnight-single-var-ablation/assets/v3_combined_vs_exp13_1x3_val_case1.mp4" type="video/mp4"/></video>
+  <div class="cap" style="font-size:0.86rem;color:var(--text-muted);margin-top:0.35rem;">[[fig:v3-combined]]：视频栏序（1536×564，300 帧，含音轨）：GT Recon ｜ EXP-13 D(m,a) w=0.10 ｜ C3 exp_combined_best。3 案例窗口单段指标：<code>case1</code>（<code>S0220_I00000132</code>）EXP-13 2.777 / +0.338 / 0.780 vs C3 3.052 / +1.099 / 0.675；<code>case2</code>（<code>S0220_I00000127</code>）EXP-13 2.823 / +0.248 / 0.587 vs C3 4.146 / +0.492 / 0.678；<code>case3</code>（<code>S0246_I00000484</code>）EXP-13 3.835 / −0.289 / 1.107 vs C3 3.299 / +0.323 / 0.954。产物与哈希回执见 CyberVerse <code>results/four-stream-motion-baseline/v3-combined-gallery-20261230a/v3_manifest.json</code>。</div>
+</div>
+</section>

@@ -197,6 +197,8 @@
 
     let idx = 0;
     const total = slides.length;
+    const SLIDE_STORAGE_KEY = 'slides:pos:' + location.pathname;
+    let slideInitDone = false;
 
     /* ===== BroadcastChannel for presenter sync ===== */
     const CHANNEL_NAME = 'html-ppt-presenter-' + location.pathname;
@@ -324,10 +326,16 @@
       const note = slides[n].querySelector(NOTE_SEL);
       notes.innerHTML = note ? note.innerHTML : '';
 
-      // hash
+      // hash + localStorage (and notify outer wrapper iframe if embedded)
       const hashTarget = '#/'+(n+1);
       if (location.hash !== hashTarget && !isPresenterWindow) {
-        history.replaceState(null,'', hashTarget);
+        history.replaceState(null,'', location.pathname + location.search + hashTarget);
+      }
+      if (!isPresenterWindow && slideInitDone) {
+        try { localStorage.setItem(SLIDE_STORAGE_KEY, String(n + 1)); } catch(e) {}
+      }
+      if (window.parent && window.parent !== window && !isPresenterWindow && slideInitDone) {
+        try { window.parent.postMessage({ type: 'slide-change', slide: n + 1 }, '*'); } catch(e) {}
       }
 
       // re-trigger entry animations
@@ -1150,13 +1158,41 @@
       document.addEventListener('touchcancel', function(){ tracking = false; }, { passive: true });
     })();
 
-    // hash deep-link
+    // hash + localStorage deep-link (priority: URL hash -> localStorage -> 1)
     function fromHash(){
-      const m = /^#\/(\d+)/.exec(location.hash||'');
-      if (m) go(Math.max(0, parseInt(m[1],10)-1));
+      const m = /^#(?:\/|slide=)(\d+)/.exec(location.hash||'');
+      if (m) {
+        idx = Math.max(0, Math.min(total-1, parseInt(m[1],10)-1));
+        return true;
+      }
+      return false;
     }
-    window.addEventListener('hashchange', fromHash);
-    fromHash();
+    function fromStorage(){
+      try {
+        const v = parseInt(localStorage.getItem(SLIDE_STORAGE_KEY) || '', 10);
+        if (Number.isFinite(v) && v >= 1) {
+          idx = Math.max(0, Math.min(total-1, v-1));
+          return true;
+        }
+      } catch(e) {}
+      return false;
+    }
+    window.addEventListener('hashchange', function(){
+      if (fromHash()) go(idx);
+    });
+    window.addEventListener('message', function(e){
+      if (!e.data) return;
+      if (e.data.type === 'slide-goto' && typeof e.data.slide === 'number') {
+        go(Math.max(0, Math.min(total-1, Math.floor(e.data.slide)-1)));
+      } else if (e.data.type === 'slide-nav' && typeof e.data.delta === 'number') {
+        go(Math.max(0, Math.min(total-1, idx + Math.trunc(e.data.delta))));
+      }
+    });
+    if (!fromHash()) fromStorage();
     go(idx);
+    slideInitDone = true;
+    if (window.parent && window.parent !== window && !isPresenterWindow) {
+      try { window.parent.postMessage({ type: 'slide-ready', slide: idx + 1 }, '*'); } catch(e) {}
+    }
   });
 })();
