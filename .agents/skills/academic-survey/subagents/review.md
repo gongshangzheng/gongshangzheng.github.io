@@ -15,7 +15,7 @@ trigger: academic-survey Stage 4 大型/系列综述按需审校
 
 ## 检查清单
 
-1. **自动化验证**：确认已通过 `node lib/lint-html.js <file>`、`node build.js`、`npm test`，图片引用存在且 `> 1 KB`。
+1. **自动化验证**：确认已通过 `blogctl lint --file <file>`、`node build.js`、`npm test`，图片引用存在且 `> 1 KB`。
 2. **结构与深度覆盖**：
    - 开头清晰交代领域建模问题、输入输出、约束、优化目标与最小术语表（非论文罗列）；
    - **任务 Taxonomy 与技术路线 Taxonomy 分离**，每类均有边界、不适用场景、代表作（≥ 2 篇或 1 core-survey + 1 代表作）与评测重点；

@@ -15,7 +15,7 @@ description: |
 - **alias 路径即分类**：每个非 `/index` 的 `categories/` alias 是一条分类路径；一篇文章可属于多条路径。
 - **翻译注册表**：`data/category-names.json` 存中文名→英文 slug；无翻译时回退拼音。显示用中文，URL 用 slug。
 - **sub_id** 只用于同父节点下的排序。
-- 废弃 frontmatter 字段 `categories` / `subcategory` / `subsubcategory` / `hub` 会被 `lib/lint-html.js` 报错，一律改用 `aliases`。
+- 废弃 frontmatter 字段 `categories` / `subcategory` / `subsubcategory` / `hub` 会被 `blogctl lint` 报错，一律改用 `aliases`。
 
 ## 路径与 aliases
 
@@ -42,7 +42,7 @@ sub_id: 10
 | 其他 | 按主题归入已有路径 |
 
 - 优先归入已有路径；确实无合适路径时新建。新分类名用中文 2–6 字或英文专有名词，必须是可复用领域名。
-- 新增分类名后：在 `data/category-names.json` 添加 `"中文名": "english-slug"`，删除 `data/taxonomy-slugs.json` 缓存，运行 `node build.js`，确认 `public/categories/` 生成英文 slug。只改注册表不删缓存会复用旧拼音 slug（`tests/properties.test.js` 检查缓存与注册表一致）。
+- 新增分类名后：在 `data/category-names.json` 添加 `"中文名": "english-slug"`，删除 `data/taxonomy-slugs.json` 缓存，运行 `node build.js`，确认 `public/categories/` 生成英文 slug。只改注册表不删缓存会复用旧拼音 slug（`tools/blogctl/internal/taxonomy` 检查缓存与注册表一致）。
 - 未在 `references/subcategory-organization.md` 登记的路径按“无系列组织”处理：不填 `sub_id`，标题不加编号前缀。
 
 ## sub_id 同级编号

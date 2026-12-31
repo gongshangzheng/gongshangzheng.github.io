@@ -134,4 +134,4 @@ cp /tmp/doc-intake-arxiv/<slug>/images/<selected-fig>.webp media/images/<slug>/
 </div>
 ```
 
-> `.nav-card` 必须带方向类（`nav-prev` / `nav-hub` / `nav-next`）；无对应前后篇时可用 `<div class="nav-card current">` 或省略。写完即跑 `node lib/lint-html.js src/pages/<slug>.html` 检查结构与元素统计，再进入 Stage 3。
+> `.nav-card` 必须带方向类（`nav-prev` / `nav-hub` / `nav-next`）；无对应前后篇时可用 `<div class="nav-card current">` 或省略。写完即跑 `blogctl lint --file src/pages/<slug>.html` 检查结构与元素统计，再进入 Stage 3。

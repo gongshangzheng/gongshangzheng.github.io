@@ -4,8 +4,8 @@
 
 1. 按用户要求逐节复核内容完整性、数字口径、版本、推导和来源，确认假设编号与关键专业术语（如编解码器、骨干模块、评测指标）已配齐原生脚注、所有来源均已用 `#key#` 引用并在 `.sources` 中配有 `data-cite-key`，且正文正向推进、无未解决占位内容。
 2. 核查图表格式与视觉检查记录：确认模型架构图已按 CVPR 神经网络架构图范式使用 `.drawio.svg`（每阶段独立成图、单图体积 `< 2 MiB`、未用状态图或扁平 Mermaid 替代），图内公式使用 LaTeX 而非纯文本近似，连线横平竖直、结构与结构间距约 40–60 px，且已通过导出的 2× PNG 完成目视检查；同时确认涉及对比的先行论文在 WeKnora 资产库或仓库 `media/` 存有原图时，页面已直接嵌入原论文插图（`>1600px` 大图纳入 `media/` 并登记 `data/media-dims.json`），全文图号严格单调递增。图内自明性逐图检查：没有未解释的缩写、代码标识符或悬空公式符号；系统示意图与源码实核图没有堆具体层数、维度、命中率、时长或阈值；官方已有架构图时已保留官方图，重绘细化图与之并列并说明层级；图注和 alt 与图内术语同步。
-3. 运行 `node lib/lint-html.js src/reports/<slug>/index.html`。
-4. 后台依次运行 `node build.js`、`node tests/run.js`、`node scripts/check-perf-budget.js --check`，核对报告产物、目录页链接、本地附件及可选机制加载，并校验 `public/reports/<slug>/index.html` 内所有页内 `#anchor` 链接均有对应目标元素（0 断链）。
+3. 运行 `blogctl lint --file src/reports/<slug>/index.html`。
+4. 后台依次运行 `node build.js`、`go test ./tools/blogctl/...`、`blogctl lint --perf`，核对报告产物、目录页链接、本地附件及可选机制加载，并校验 `public/reports/<slug>/index.html` 内所有页内 `#anchor` 链接均有对应目标元素（0 断链）。
 5. 使用已有预览服务，或启动有日志和清理机制的临时服务。构建后按 `AGENTS.md` 用 impeccable 检测报告，检查桌面和窄屏，核查公式、图表、目录与亮/暗主题。服务冲突时保护现有进程。
 6. 检查变更范围，避免提交其他人的改动或构建副产物。仅在用户授权时提交与部署，报告中的构建成功和线上可用分别记录。
 7. 聊天交付报告路径、可用的预览/线上链接、简短结论与实质未验证项。给出完整页面后无需在聊天重复整篇报告。

@@ -32,7 +32,7 @@ node ~/gongshangzheng.github.io/.agents/skills/html-blog/capture.js <slug> [--hu
 
 `capture.js` 生成 `src/pages/<slug>.html`，按参数选择模板并写入 `created_at` / `updated_at`。两个时间戳格式为 `YYYY-MM-DDTHH:mm:ss`；`created_at` 首次写入后不改，`updated_at` 每次编辑后手动更新（构建不会自动更新）。`--course` 会预填 `categories/课程/<课程名>`，数学型课程必须改为 `categories/数学/<课程名>`。`--algorithm` 预填 `categories/编程/算法` 与 `mathjax: true`。
 
-必填与常用字段：`title`、`description`、`created_at`、`updated_at`、`aliases`（分类路径，见 blog-categories）、`tags`（3-5 个）、`sub_id`（系列文章必填）、`mathjax`（含公式必须 `true`）、`css_modules`、`hero_title` / `hero_sub` / `hero_tagline`、`papers`（论文解读必填 arXiv/DOI）、`repos`（源码解读必填 GitHub）、`pin`、`notify`。废弃字段 `categories` / `subcategory` / `subsubcategory` / `hub` 会被 `lib/lint-html.js` 报错。
+必填与常用字段：`title`、`description`、`created_at`、`updated_at`、`aliases`（分类路径，见 blog-categories）、`tags`（3-5 个）、`sub_id`（系列文章必填）、`mathjax`（含公式必须 `true`）、`css_modules`、`hero_title` / `hero_sub` / `hero_tagline`、`papers`（论文解读必填 arXiv/DOI）、`repos`（源码解读必填 GitHub）、`pin`、`notify`。废弃字段 `categories` / `subcategory` / `subsubcategory` / `hub` 会被 `blogctl lint` 报错。
 
 Hub 页（同一专题 ≥5 篇文章的索引页）使用 `--hub` 模板 `templates/hub-template.html`，保留其三标签结构（`sortable-list` / `.period-card` 卡片 / `post-graph`）；别名与 `sub_id` 规则见 blog-categories。
 
@@ -48,6 +48,6 @@ Hub 页（同一专题 ≥5 篇文章的索引页）使用 `--hub` 模板 `templ
 
 ## 修订与发布
 
-1. 每完成或实质改写一篇，运行 `node lib/lint-html.js src/pages/<slug>.html` 并核对输出的元素统计。
+1. 每完成或实质改写一篇，运行 `blogctl lint --file src/pages/<slug>.html` 并核对输出的元素统计。
 2. 运行 `node build.js` 验证构建；发布流程与 `notify` 邮件通知见 [`blog-rules/references/publishing.md`](../blog-rules/references/publishing.md)。
 3. 内容发布时：用 `capture.js` 建骨架，frontmatter 以本 skill 为准，组件以 blog-syntax 为准；`papers` / `repos` 按文章类型填入；系列文章保持同一 `aliases` 路径与核心 tag，导航与 `sub_id` 规则见 blog-categories。手动维护的 Hub 页在分类路径新增文章时需同步更新卡片/列表并重新构建。

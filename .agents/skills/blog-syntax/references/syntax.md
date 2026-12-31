@@ -115,7 +115,7 @@ board.create('functiongraph', [x => Math.sin(x)]);
 {{< /plot >}}
 
 {{< doc src="pdf/course/ch01.pdf" page=12 title="第 12 页" >}}
-{{< embed type="video" src="media/videos/demo/intro.mp4" >}}
+{{< embed type="video" src="media/videos/<slug>/<file>.mp4" >}}
 {{< list category="AI" >}}
 {{< graph category="AI" >}}
 ```

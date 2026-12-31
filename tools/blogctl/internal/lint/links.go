@@ -141,6 +141,9 @@ func ScanSkillPaths(repoRoot, homeDir string) (SkillPathReport, error) {
 					continue
 				}
 				base := filepath.Join(homeDir, filepath.FromSlash(tree), "skills")
+				if !isDir(base) && !isDir(filepath.Join(homeDir, ".agents", "skills")) {
+					continue
+				}
 				hit := SkillPathHit{
 					Path:      rel,
 					Line:      lineNo,

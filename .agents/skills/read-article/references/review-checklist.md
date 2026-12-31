@@ -10,7 +10,7 @@
 
 ```bash
 cd ~/gongshangzheng.github.io && \
-  node lib/lint-html.js src/pages/<slug>.html && \
+  blogctl lint --file src/pages/<slug>.html && \
   node build.js && \
   npm test
 ```

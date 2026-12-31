@@ -9,7 +9,7 @@
 每写完或实质改写一篇 `src/pages/<slug>.html` 后，**固定执行**单文件语法校验与元素构成统计：
 
 ```bash
-node lib/lint-html.js src/pages/<slug>.html
+blogctl lint --file src/pages/<slug>.html
 ```
 
 单文件运行时脚本会自动检查 frontmatter、标签/Shortcode 闭合、图片格式，并在末尾向 agent 汇报本页元素统计（视觉元素：位图 / SVG / Mermaid / 绘图；结构组件：Admonition / Callout / 知识框 / 表格；正文 `#key#` 引用次数与 `.sources` 条目数）。发现 error 必须修复后重跑，直到返回码为 0 并确认统计结果与文章内容相符。
@@ -23,7 +23,7 @@ node lib/lint-html.js src/pages/<slug>.html
 | # | 检查项 | 验证方法 |
 |---|--------|---------|
 | 1 | Review 已全部完成并处理 | 所有 P0/P1 问题已修复 |
-| 2 | 单页语法校验与统计通过 | `node lib/lint-html.js src/pages/<slug>.html` 退出码 0，并核对自动汇报的元素统计 |
+| 2 | 单页语法校验与统计通过 | `blogctl lint --file src/pages/<slug>.html` 退出码 0，并核对自动汇报的元素统计 |
 | 3 | 引用使用 `#key#` 语法 | `grep -c '#[^#\n]\+#' src/pages/<slug>.html` > 0（且已去掉 `<pre>/<code>` 误计，可对照第 2 项 stats 输出） |
 | 4 | `.sources` 列表每条有 `data-cite-key` | `grep 'data-cite-key'` 数量与正文引用来源对应（参考第 2 项 stats 输出） |
 | 5 | 视觉元素已本地化并完成自查 | 位图位于 assets 仓的 `media/images/<slug>/` 且为 `.webp`；`.svg`/内联 SVG/Mermaid/JSXGraph 渲染无遮挡或越界 |
